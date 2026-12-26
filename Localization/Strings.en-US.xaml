@@ -1,0 +1,423 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- App Chrome -->
+    <sys:String x:Key="AppTitle">Untweak</sys:String>
+    <sys:String x:Key="BtnLangToggle">中文</sys:String>
+    <sys:String x:Key="BtnThemeDark">Dark</sys:String>
+    <sys:String x:Key="BtnThemeLight">Light</sys:String>
+
+    <!-- Left Sidebar Nav -->
+    <sys:String x:Key="NavCheck">System Check</sys:String>
+    <sys:String x:Key="NavWindows">Windows</sys:String>
+    <sys:String x:Key="NavGpu">GPU</sys:String>
+    <sys:String x:Key="NavVerify">Verification</sys:String>
+
+    <!-- Common Controls -->
+    <sys:String x:Key="BtnRefresh">Recheck</sys:String>
+    <sys:String x:Key="BtnRecommendedPreset">Use Recommended</sys:String>
+    <sys:String x:Key="BtnRestoreAll">Restore All</sys:String>
+    <sys:String x:Key="BtnRestoreOne">Restore</sys:String>
+    <sys:String x:Key="BtnDiscard">Discard</sys:String>
+    <sys:String x:Key="BtnApplyCount">Apply ({0})</sys:String>
+    <sys:String x:Key="BtnCreateRestorePointShort">Create</sys:String>
+    <sys:String x:Key="BtnCreating">Creating…</sys:String>
+    <sys:String x:Key="BtnCreated">Created</sys:String>
+    <sys:String x:Key="BtnOpenSysProtection">System Protection</sys:String>
+    <sys:String x:Key="BtnOpenBackupFolder">Backup Folder</sys:String>
+    <sys:String x:Key="BtnOpenDnd">Do Not Disturb</sys:String>
+    <sys:String x:Key="BtnOpenNvidiaApp">Open NVIDIA App</sys:String>
+    <sys:String x:Key="BtnDownloadNvidiaApp">Get NVIDIA App</sys:String>
+    <sys:String x:Key="BtnOpenSettings">Open Settings</sys:String>
+    <sys:String x:Key="BtnViewSettings">View Settings</sys:String>
+    <sys:String x:Key="BtnGoAdjust">Adjust</sys:String>
+    <sys:String x:Key="BtnEnableTrim">Enable TRIM</sys:String>
+    <sys:String x:Key="BtnEnabling">Enabling…</sys:String>
+    <sys:String x:Key="BtnEnabled">Enabled</sys:String>
+    <sys:String x:Key="BtnLog">Log</sys:String>
+    <sys:String x:Key="BtnOk">OK</sys:String>
+    <sys:String x:Key="BtnCancel">Cancel</sys:String>
+    <sys:String x:Key="TagReboot">Restart</sys:String>
+    <sys:String x:Key="TagLocked">Locked</sys:String>
+    <sys:String x:Key="LabelNow">Now</sys:String>
+    <sys:String x:Key="LabelRecommended">Rec.</sys:String>
+    <sys:String x:Key="LabelFpsUnit">FPS</sys:String>
+    <sys:String x:Key="LabelMouseNotchFmt">Notch {0}</sys:String>
+
+    <!-- Dynamic Help First Line -->
+    <sys:String x:Key="HelpFmtRecOnly">Recommended: {0}</sys:String>
+    <sys:String x:Key="HelpFmtRecAndDef">Recommended: {0}, {1} default: {2}</sys:String>
+    <sys:String x:Key="HelpFmtPrefOnly">Personal preference</sys:String>
+    <sys:String x:Key="HelpFmtPrefAndDef">Personal preference, {0} default: {1}</sys:String>
+    <sys:String x:Key="HelpDefPrefixSys">Windows</sys:String>
+    <sys:String x:Key="HelpDefPrefixDrv">driver</sys:String>
+
+    <!-- Status & Dialogs -->
+    <sys:String x:Key="StatusWorking">Working…</sys:String>
+    <sys:String x:Key="StatusUacCanceled">Admin prompt canceled. No changes made.</sys:String>
+    <sys:String x:Key="StatusDoneOk">Applied {0}</sys:String>
+    <sys:String x:Key="StatusDoneOkReboot">Applied {0}. Restart to apply.</sys:String>
+    <sys:String x:Key="StatusDonePartial">{0} applied, {1} failed</sys:String>
+    <sys:String x:Key="StatusRestoredOk">Restored {0}</sys:String>
+    <sys:String x:Key="StatusRestorePartial">{0} restored, {1} failed</sys:String>
+    <sys:String x:Key="ConfirmRestoreTitle">Restore All</sys:String>
+    <sys:String x:Key="ConfirmRestoreBody">All modified settings with saved snapshots will revert to their original values. Continue?</sys:String>
+    <sys:String x:Key="ConfirmCloseUnsavedTitle">Unsaved Changes</sys:String>
+    <sys:String x:Key="ConfirmCloseUnsavedBody">You have {0} unapplied change(s) that will not take effect if you close now. Exit anyway?</sys:String>
+    <sys:String x:Key="ErrorDialogTitle">Action failed</sys:String>
+    <sys:String x:Key="LogDialogTitle">Operation Log</sys:String>
+    <sys:String x:Key="NoLogYet">No operations yet.</sys:String>
+
+    <!-- Tab 1: System Check -->
+    <sys:String x:Key="HomePendingTitle">{0} to review</sys:String>
+    <sys:String x:Key="HomeAllGoodTitle">All good</sys:String>
+    <sys:String x:Key="HomeBackToPending">{0} pending</sys:String>
+    <sys:String x:Key="HomeFreshNormalValue">Fresh install</sys:String>
+
+    <!-- Home Detail Labels & Values -->
+    <sys:String x:Key="HomeDetailResolution">Resolution</sys:String>
+    <sys:String x:Key="HomeDetailRefreshRate">Refresh rate</sys:String>
+    <sys:String x:Key="HomeDetailVrr">VRR</sys:String>
+    <sys:String x:Key="HomeDetailFreeSpace">Free space</sys:String>
+    <sys:String x:Key="HomeDetailTrim">TRIM</sys:String>
+    <sys:String x:Key="HomeDetailRebar">Resizable BAR</sys:String>
+    <sys:String x:Key="HomeDetailCapacity">Capacity</sys:String>
+    <sys:String x:Key="HomeDetailChannel">Channel</sys:String>
+    <sys:String x:Key="HomeDetailSpeed">Speed</sys:String>
+    <sys:String x:Key="HomeDetailSecureBoot">Secure Boot</sys:String>
+    <sys:String x:Key="HomeDetailHvci">Memory integrity</sys:String>
+    <sys:String x:Key="HomeSecurityBothOn">Both on</sys:String>
+    <sys:String x:Key="HomeSecuritySbOff">Secure Boot off</sys:String>
+    <sys:String x:Key="HomeSecurityHvciOff">Memory integrity off</sys:String>
+    <sys:String x:Key="HomeSecurityBothOff">Both off</sys:String>
+
+    <!-- Home Part Tiles -->
+    <sys:String x:Key="HomePartGpu">GPU</sys:String>
+    <sys:String x:Key="HomePartCpu">CPU</sys:String>
+    <sys:String x:Key="HomePartRam">Memory</sys:String>
+    <sys:String x:Key="HomePartMonitor">Monitor</sys:String>
+    <sys:String x:Key="HomePartDisk">System drive</sys:String>
+    <sys:String x:Key="HomePartWired">Ethernet</sys:String>
+    <sys:String x:Key="HomePartWifi">Wi-Fi</sys:String>
+    <sys:String x:Key="HomeDiskFreeFmt">{0} GB free</sys:String>
+
+    <!-- Home Pending Action Tiles -->
+    <sys:String x:Key="HomeActionCreateRestore">Create restore point</sys:String>
+    <sys:String x:Key="HomeActionEnableVrr">Enable VRR</sys:String>
+    <sys:String x:Key="HomeActionChangePower">Change power plan</sys:String>
+    <sys:String x:Key="HomeActionRaiseHz">Raise refresh rate</sys:String>
+    <sys:String x:Key="HomeActionEnableRebar">Enable Resizable BAR</sys:String>
+    <sys:String x:Key="HomeActionAddRam">Add a RAM stick</sys:String>
+    <sys:String x:Key="HomeActionUpgradeWin11">Upgrade to Windows 11</sys:String>
+    <sys:String x:Key="HomeActionDisableMouseAccel">Turn off mouse accel</sys:String>
+    <sys:String x:Key="HomeActionEnableTrim">Enable TRIM</sys:String>
+    <sys:String x:Key="HomeActionCleanDisk">Free up drive space</sys:String>
+    <sys:String x:Key="HomeActionEnablePagefile">Enable pagefile</sys:String>
+    <sys:String x:Key="HomeActionCheckCable">Check cable</sys:String>
+    <sys:String x:Key="HomeActionUseEthernet">Switch to Ethernet</sys:String>
+
+    <!-- Home Pending Guides & Values -->
+    <sys:String x:Key="HomeVrrTitle">Variable refresh rate</sys:String>
+    <sys:String x:Key="HomeVrrGuideNv" xml:space="preserve">Ignore if your monitor does not support it.&#10;1. Turn on FreeSync or Adaptive-Sync in your monitor menu&#10;2. Click "View Settings" and turn on "Variable refresh rate" under Advanced graphics settings&#10;3. Turn on G-SYNC in GPU settings</sys:String>
+    <sys:String x:Key="HomeVrrGuideAmd" xml:space="preserve">Ignore if your monitor does not support it.&#10;1. Turn on FreeSync or Adaptive-Sync in your monitor menu&#10;2. Click "View Settings" and turn on "Variable refresh rate" under Advanced graphics settings&#10;3. Turn on FreeSync in GPU settings</sys:String>
+    <sys:String x:Key="HomePowerGuide">Switch to Balanced + Best Performance for full performance and lower idle power.</sys:String>
+    <sys:String x:Key="HomeRestoreGuide" xml:space="preserve">Save a backup first so you can roll back if anything goes wrong.&#10;If creation fails, click "System Protection", select C:, click "Configure", choose "Turn on system protection", and try again.</sys:String>
+    <sys:String x:Key="HomeRecMinDisk">At least 20 GB</sys:String>
+    <sys:String x:Key="HomeRecAutoManage">Auto-managed</sys:String>
+    <sys:String x:Key="HomeRecDualChannel">Dual-channel</sys:String>
+    <sys:String x:Key="HomeRecWired">Ethernet</sys:String>
+    <sys:String x:Key="HomeRecOn">On</sys:String>
+    <sys:String x:Key="HomeStateOff">Off</sys:String>
+    <sys:String x:Key="HomeStateDisabled">Disabled</sys:String>
+    <sys:String x:Key="HomeStateClosed">Off</sys:String>
+
+    <!-- 16 Check Titles -->
+    <sys:String x:Key="ChkFormFactor">Device Type</sys:String>
+    <sys:String x:Key="ChkFreshness">Install State</sys:String>
+    <sys:String x:Key="ChkRefreshRate">Refresh Rate</sys:String>
+    <sys:String x:Key="ChkVrr">Variable Refresh Rate</sys:String>
+    <sys:String x:Key="ChkRebar">Resizable BAR / SAM</sys:String>
+    <sys:String x:Key="ChkHags">HAGS</sys:String>
+    <sys:String x:Key="ChkRam">Memory</sys:String>
+    <sys:String x:Key="ChkPowerPlan">Power Plan</sys:String>
+    <sys:String x:Key="ChkCpu">CPU</sys:String>
+    <sys:String x:Key="ChkGpu">GPU</sys:String>
+    <sys:String x:Key="ChkMouse">Mouse Acceleration</sys:String>
+    <sys:String x:Key="ChkTrim">SSD TRIM</sys:String>
+    <sys:String x:Key="ChkSystemDrive">System Drive</sys:String>
+    <sys:String x:Key="ChkPagefile">Pagefile</sys:String>
+    <sys:String x:Key="ChkNetwork">Network</sys:String>
+    <sys:String x:Key="ChkSecurity">Anti-Cheat Security</sys:String>
+
+    <!-- Action Guides -->
+    <sys:String x:Key="ChkRefreshRateGuide">Click "Open Settings", select your monitor's highest rate under "Choose a refresh rate", then click "Keep changes". If higher rates are missing, check that the cable is plugged into your discrete GPU.</sys:String>
+    <sys:String x:Key="ChkRebarGuide">Reboot into BIOS (Del or F2), enable both "Above 4G Decoding" and "Re-Size BAR Support" under Advanced or PCIe settings, then save and reboot.</sys:String>
+    <sys:String x:Key="ChkRamGuide">Only 1 RAM stick (single-channel) detected. Adding a matching stick for dual-channel significantly improves gaming FPS and smoothness.</sys:String>
+    <sys:String x:Key="ChkPowerPlanHybridWin10Guide">Intel hybrid (P+E core) CPU detected on Windows 10. Windows 11 includes full Thread Director scheduling for better core allocation and gaming consistency.</sys:String>
+    <sys:String x:Key="ChkMouseGuide">Click "Adjust" to open Windows, turn off "Enhance Pointer Precision (Mouse Accel)", then click "Apply" at the bottom right.</sys:String>
+    <sys:String x:Key="ChkTrimGuide">Disabling TRIM slows SSDs down over time. Click "Enable TRIM" to turn it back on automatically, no reboot needed.</sys:String>
+    <sys:String x:Key="ChkSystemDriveGuide">Low free space on your system drive can slow caching and game loading. Clear temp files or move large games to another drive, keeping at least 20 GB free.</sys:String>
+    <sys:String x:Key="ChkPagefileGuide">Disabling the pagefile can cause demanding games to crash. Press Win+R, run sysdm.cpl, open Advanced → Performance Settings → Advanced → Change, check "Automatically manage paging file size", and reboot.</sys:String>
+    <sys:String x:Key="ChkNetworkWifiGuide">Currently using Wi-Fi. If you run into ping spikes or packet loss in online games, switching to an Ethernet cable when practical usually offers steadier latency.</sys:String>
+    <sys:String x:Key="ChkNetworkSlowLanGuide">Your Ethernet link is running at 100 Mbps. If your router supports Gigabit, check for a loose or worn cable, or try a Cat5e / Cat6 cable.</sys:String>
+    <sys:String x:Key="TipDndGuide">Open System &gt; Notifications, expand "Turn on do not disturb automatically", and check "When playing a game" to block popups while gaming.</sys:String>
+    <sys:String x:Key="TipNvidiaAppGuide" xml:space="preserve">NVIDIA App is the modern hub integrating NVIDIA Control Panel and driver updates, with no login required.&#10;NVIDIA Control Panel is retired and no longer bundled with new drivers; install NVIDIA App instead.&#10;Low Latency Mode (Graphics → Global Settings), Scaling, and G-SYNC (System → Displays) are all inside NVIDIA App.</sys:String>
+
+    <!-- Shared Option Labels -->
+    <sys:String x:Key="OptOff">Off</sys:String>
+    <sys:String x:Key="OptOffShort">Off</sys:String>
+    <sys:String x:Key="OptOn">On</sys:String>
+    <sys:String x:Key="OptUltra">Ultra</sys:String>
+    <sys:String x:Key="OptAuto">Auto</sys:String>
+    <sys:String x:Key="OptUseApp">Use application settings</sys:String>
+    <sys:String x:Key="OptAppControlled">Application-controlled</sys:String>
+    <sys:String x:Key="OptCustom">Custom</sys:String>
+    <sys:String x:Key="OptGsyncFullscreen">Full screen</sys:String>
+    <sys:String x:Key="OptGsyncWindowed">Full screen and windowed</sys:String>
+    <sys:String x:Key="OptNvScalingAspect">Aspect Ratio</sys:String>
+    <sys:String x:Key="OptNvScalingNone">No Scaling</sys:String>
+    <sys:String x:Key="OptNvScalingFull">Full-screen</sys:String>
+    <sys:String x:Key="OptNvScalingInteger">Integer Scaling</sys:String>
+    <sys:String x:Key="OptNvScalingDevGpu">GPU</sys:String>
+    <sys:String x:Key="OptNvScalingDevDisplay">Display</sys:String>
+    <sys:String x:Key="OptAmdScalingAspect">Preserve aspect ratio</sys:String>
+    <sys:String x:Key="OptAmdScalingFull">Full panel</sys:String>
+    <sys:String x:Key="OptAmdScalingCenter">Center</sys:String>
+
+    <!-- Tab 2: Windows Tweaks -->
+    <sys:String x:Key="GroupWinGeneral">General &amp; Power</sys:String>
+    <sys:String x:Key="GroupWinInput">Input</sys:String>
+    <sys:String x:Key="GroupWinMedia">Graphics &amp; Audio</sys:String>
+    <sys:String x:Key="GroupWinSystem">System</sys:String>
+    <sys:String x:Key="GroupWinAdvanced">Advanced</sys:String>
+
+    <sys:String x:Key="OptPowerBalancedBest">Balanced + Best Performance</sys:String>
+    <sys:String x:Key="OptPowerBalanced">Balanced + Balanced</sys:String>
+    <sys:String x:Key="OptPowerHigh">High Performance</sys:String>
+    <sys:String x:Key="OptPowerUltimate">Ultimate Performance</sys:String>
+    <sys:String x:Key="OptDuckNone">Do nothing</sys:String>
+    <sys:String x:Key="OptDuck50">Reduce other sounds by 50%</sys:String>
+    <sys:String x:Key="OptDuck80">Reduce other sounds by 80%</sys:String>
+    <sys:String x:Key="OptDuckMute">Mute other sounds</sys:String>
+    <sys:String x:Key="SliderSlow">Slow</sys:String>
+    <sys:String x:Key="SliderFast">Fast</sys:String>
+
+    <sys:String x:Key="TwWinPowerTitle">Power Plan &amp; Mode</sys:String>
+    <sys:String x:Key="TwWinPowerHelp">Delivers full performance with lower idle power and does not disrupt how modern CPUs schedule tasks.</sys:String>
+    <sys:String x:Key="TwWinPowerHelpX3D">Delivers full performance with lower idle power. Legacy High and Ultimate plans are hidden on AMD 12/16-core X3D CPUs so games stay scheduled on the 3D V-Cache cores.</sys:String>
+
+    <sys:String x:Key="TwWinGameModeTitle">Game Mode</sys:String>
+    <sys:String x:Key="TwWinGameModeHelp">Reduces background updates and popups while gaming and prioritizes active games.</sys:String>
+
+    <sys:String x:Key="TwWinGameDvrTitle">Record in the Background (GameDVR)</sys:String>
+    <sys:String x:Key="TwWinGameDvrHelp">Stops continuous background capture to lower GPU usage and micro-stutter. Some Windows 10 versions default to On.</sys:String>
+    <sys:String x:Key="TwWinGameDvrHelpX3D">Stops continuous background replay recording to cut GPU load. On AMD 12/16-core X3D CPUs, only the replay buffer is disabled so Game Bar can still detect games.</sys:String>
+
+    <sys:String x:Key="TwWinMouseTitle">Enhance Pointer Precision (Mouse Accel)</sys:String>
+    <sys:String x:Key="TwWinMouseHelp">Disables Windows mouse acceleration so pointer travel stays consistent in games.</sys:String>
+
+    <sys:String x:Key="TwWinMouseSpeedTitle">Mouse Pointer Speed</sys:String>
+    <sys:String x:Key="TwWinMouseSpeedHelp">Center notch 6 is raw pointer speed without speeding up or slowing down cursor movement.</sys:String>
+
+    <sys:String x:Key="TwWinAccessTitle">Sticky / Filter / Toggle Keys Popups</sys:String>
+    <sys:String x:Key="TwWinAccessHelp">Prevents repeated Shift presses in games from popping up dialogs and minimizing the game.</sys:String>
+
+    <sys:String x:Key="TwWinAudioDuckTitle">Communications Audio Ducking</sys:String>
+    <sys:String x:Key="TwWinAudioDuckHelp">Stops voice chat apps from suddenly lowering game volume.</sys:String>
+
+    <sys:String x:Key="TwWinWindowedTitle">Optimizations for Windowed Games</sys:String>
+    <sys:String x:Key="TwWinWindowedHelp">Lowers display latency in borderless windowed games so they behave closer to fullscreen.</sys:String>
+
+    <sys:String x:Key="TwWinHagsTitle">Hardware-Accelerated GPU Scheduling</sys:String>
+    <sys:String x:Key="TwWinHagsHelp">Lets the GPU manage display scheduling directly and is required for features like DLSS Frame Generation.</sys:String>
+
+    <sys:String x:Key="TwWinDoP2pTitle">Windows Update Delivery Optimization</sys:String>
+    <sys:String x:Key="TwWinDoP2pHelp">Stops Windows from uploading update files to other PCs in the background and taking up bandwidth, without affecting normal updates.</sys:String>
+
+    <sys:String x:Key="TwWinVisualTitle">Animation &amp; Transparency Effects</sys:String>
+    <sys:String x:Key="TwWinVisualHelp">Turning off makes desktop actions feel snappier, removes animations and transparency, and barely affects gaming FPS.</sys:String>
+
+    <sys:String x:Key="TwWinTipsAdsTitle">System Suggestions &amp; Tips</sys:String>
+    <sys:String x:Key="TwWinTipsAdsHelpWin10">Turns off Windows 10 Lock Screen tips, Start menu app suggestions, File Explorer sync ads, and post-update prompts.</sys:String>
+    <sys:String x:Key="TwWinTipsAdsHelpWin11">Turns off Windows 11 Start menu recommendations, Lock Screen and Settings tips, File Explorer sync ads, and post-update prompts.</sys:String>
+
+    <sys:String x:Key="TwWinWsearchTitle">Windows Search Indexing (WSearch)</sys:String>
+    <sys:String x:Key="TwWinWsearchHelp">Keeps Start and File Explorer search fast; disabling barely affects FPS but noticeably slows file search.</sys:String>
+
+    <sys:String x:Key="TwWinSvchostTitle">Group Service Hosts (SvcHost)</sys:String>
+    <sys:String x:Key="TwWinSvchostHelp">Enabling only reduces process count in Task Manager, gives no gaming boost, and lowers stability.</sys:String>
+
+    <sys:String x:Key="TwWinThrottleTitle">Background Power Throttling (EcoQoS)</sys:String>
+    <sys:String x:Key="TwWinThrottleHelp">Automatically reduces power and heat from background tabs and apps without limiting active games.</sys:String>
+
+    <sys:String x:Key="TwWinGameBarShortcutTitle">Game Bar Shortcut</sys:String>
+    <sys:String x:Key="TwWinGameBarShortcutHelp" xml:space="preserve">Windows has no native switch to disable Win+G alone, so this item stays locked.&#10;To avoid accidental presses while gaming, use your keyboard's Win-lock key.&#10;On other CPUs, you can limit Game Bar under Settings → System → System components.&#10;If you use an AMD Ryzen 7900X3D, 7950X3D, 9900X3D, or 9950X3D CPU, keep Game Bar active so games stay on the 3D V-Cache cores and avoid FPS drops (7800X3D, 9800X3D, etc. are not affected).</sys:String>
+    <sys:String x:Key="LockReasonDualCcd">AMD 12/16-core X3D CPU detected — must stay On so games stay scheduled on the 3D V-Cache cores.</sys:String>
+    <sys:String x:Key="LockReasonWin10_2004Only">Requires Windows 10 (version 2004 or newer) or Windows 11.</sys:String>
+    <sys:String x:Key="LockReasonWin11Only">Requires Windows 11 (22H2 or newer).</sys:String>
+    <sys:String x:Key="LockReasonNvLlmDriver">Current NVIDIA driver blocks third-party sync for this setting. Change it in NVIDIA App (Graphics → Global Settings) or NVIDIA Control Panel (Manage 3D Settings → Global Settings).</sys:String>
+    <sys:String x:Key="LockReasonNvScalingDriver">NVIDIA drivers do not expose display scaling to third-party tools. Adjust it in NVIDIA App (System → Displays → Scaling) or NVIDIA Control Panel (Display → Adjust desktop size and position).</sys:String>
+
+    <!-- Tab 3: GPU Settings -->
+    <sys:String x:Key="GroupGpuCompat">Compatibility</sys:String>
+    <sys:String x:Key="GroupGpuCore">Latency &amp; Power</sys:String>
+    <sys:String x:Key="GroupGpuSync">Sync &amp; Frame Rate</sys:String>
+    <sys:String x:Key="GroupGpuQuality">Quality &amp; Presentation</sys:String>
+    <sys:String x:Key="GpuNoDiscreteTitle">No supported discrete GPU driver detected</sys:String>
+    <sys:String x:Key="GpuNoDiscreteDesc">Only official NVIDIA or AMD driver interfaces are supported.</sys:String>
+
+    <!-- NVIDIA Options & Tweaks -->
+    <sys:String x:Key="OptNvPowerNormal">Normal</sys:String>
+    <sys:String x:Key="OptNvPowerMax">Prefer Maximum Performance</sys:String>
+    <sys:String x:Key="OptNvPowerAdaptive">Adaptive</sys:String>
+    <sys:String x:Key="OptNvCacheDisabled">Disabled</sys:String>
+    <sys:String x:Key="OptNvCacheDefault">Driver Default</sys:String>
+    <sys:String x:Key="OptNvCacheDefaultApprox">~16 GB</sys:String>
+    <sys:String x:Key="OptNvCache10g">10 GB</sys:String>
+    <sys:String x:Key="OptNvCache100g">100 GB</sys:String>
+    <sys:String x:Key="OptNvCacheUnlimited">Unlimited</sys:String>
+    <sys:String x:Key="OptNvVsyncApp">Use the 3D application setting</sys:String>
+    <sys:String x:Key="OptNvVsyncFast">Fast (Fast Sync)</sys:String>
+    <sys:String x:Key="OptNvVsyncAdaptive">Adaptive</sys:String>
+    <sys:String x:Key="OptNvVsyncAdaptiveHalf">Adaptive (half refresh rate)</sys:String>
+    <sys:String x:Key="OptNvTexHq">High Quality</sys:String>
+    <sys:String x:Key="OptNvTexQuality">Quality</sys:String>
+    <sys:String x:Key="OptNvTexPerf">Performance</sys:String>
+    <sys:String x:Key="OptNvTexHperf">High Performance</sys:String>
+    <sys:String x:Key="OptNvHzHighest">Highest Available</sys:String>
+    <sys:String x:Key="OptNvVkNative">Prefer native</sys:String>
+    <sys:String x:Key="OptNvVkDxgi">Prefer layered on DXGI Swapchain</sys:String>
+
+    <sys:String x:Key="TwNvLlmTitle">Low Latency Mode</sys:String>
+    <sys:String x:Key="TwNvLlmHelp">Cuts input-to-display latency. If NVIDIA Reflex is enabled in-game, the in-game setting takes priority.</sys:String>
+
+    <sys:String x:Key="TwNvPowerTitle">Power Management Mode</sys:String>
+    <sys:String x:Key="TwNvPowerHelp">Prevents GPU downclocking in light scenes; desktop idle power rises by ~30–40W. Laptops should use Normal.</sys:String>
+
+    <sys:String x:Key="TwNvCacheTitle">Shader Cache Size</sys:String>
+    <sys:String x:Key="TwNvCacheHelp">If disk space allows, keeps more game shader caches so switching games does not evict old caches and cause stutters.</sys:String>
+
+    <sys:String x:Key="TwNvGsyncTitle">G-SYNC</sys:String>
+    <sys:String x:Key="TwNvGsyncHelp">Syncs monitor refresh rate with GPU FPS and updates the two items below. For G-SYNC Compatible displays, enable it first in your monitor menu and NVIDIA App → System → Displays.</sys:String>
+
+    <sys:String x:Key="TwNvVsyncTitle">Vertical Sync</sys:String>
+    <sys:String x:Key="TwNvVsyncHelp" xml:space="preserve">"On" eliminates tearing but adds latency without G-SYNC; with G-SYNC, set On and pair with an FPS cap.&#10;"Fast (Fast Sync)" renders uncapped and drops extra frames; use without G-SYNC when FPS is 2x+ your refresh rate.&#10;"Adaptive" turns V-Sync on above refresh rate and off below it to reduce stutter.&#10;"Adaptive (half refresh rate)" switches V-Sync around half your refresh rate for games that cannot hold full refresh rate.</sys:String>
+
+    <sys:String x:Key="TwNvMaxFpsTitle">Max Frame Rate</sys:String>
+    <sys:String x:Key="TwNvMaxFpsHelp">Uncapped by default. Only set to refresh rate minus 3 FPS when using G-SYNC.</sys:String>
+
+    <sys:String x:Key="TwNvPrefHzTitle">Preferred Refresh Rate</sys:String>
+    <sys:String x:Key="TwNvPrefHzHelp">Automatically runs fullscreen games at your monitor's highest supported refresh rate.</sys:String>
+
+    <sys:String x:Key="TwNvScalingTitle">Scaling Mode</sys:String>
+    <sys:String x:Key="TwNvScalingHelp" xml:space="preserve">"Aspect Ratio" scales proportionally with black bars only on the sides or top/bottom (choose this for standard 4:3 black bars).&#10;"No Scaling" centers raw pixels without scaling, leaving black borders on all four sides (low resolutions appear as a small box).&#10;"Full-screen" stretches the image to fill the display (for 4:3 stretched).&#10;"Integer Scaling" scales low-res images by exact multiples without blur, ideal for pixel-art or retro games.</sys:String>
+
+    <sys:String x:Key="TwNvScalingDeviceTitle">Scaling Device</sys:String>
+    <sys:String x:Key="TwNvScalingDeviceHelp" xml:space="preserve">At native resolution no scaling occurs, so GPU and Display have identical latency.&#10;For 4:3 stretched, low-res, or Integer Scaling, choose GPU: under 1 ms scaling latency that avoids slower monitor scalers.&#10;Leave "Override the scaling mode set by games and programs" unchecked by default; only check it if a game overrides your chosen scaling mode.</sys:String>
+
+    <sys:String x:Key="TwNvAnisoTitle">Anisotropic Filtering</sys:String>
+    <sys:String x:Key="TwNvAnisoHelp">Sharpens distant angled textures like ground and walls; higher levels use more GPU. Prefer setting this in-game when available.</sys:String>
+
+    <sys:String x:Key="TwNvTexTitle">Texture Filtering - Quality</sys:String>
+    <sys:String x:Key="TwNvTexHelp" xml:space="preserve">"High Quality" looks best and uses the most GPU.&#10;"Quality" looks close to High Quality with lower GPU cost.&#10;"Performance" slightly lowers quality for a small FPS gain.&#10;"High Performance" gives the highest FPS, though still minimal, and distant textures can blur or shimmer.&#10;Keep the other three settings (Trilinear Optimization, Anisotropic Sample Optimization, Negative LOD Bias) at defaults; never set Negative LOD Bias to Clamp with DLSS, or in-game textures will blur noticeably.</sys:String>
+
+    <sys:String x:Key="TwNvFxaaTitle">Antialiasing - FXAA</sys:String>
+    <sys:String x:Key="TwNvFxaaHelp">Smooths jagged edges but softens the whole image, making distant targets harder to spot.</sys:String>
+
+    <sys:String x:Key="TwNvThreadTitle">Threaded Optimization</sys:String>
+    <sys:String x:Key="TwNvThreadHelp">Let the GPU driver decide automatically; forcing On may cause stutter in some older games.</sys:String>
+
+    <sys:String x:Key="TwNvVkTitle">Vulkan/OpenGL Present Method</sys:String>
+    <sys:String x:Key="TwNvVkHelp" xml:space="preserve">Applies only to Vulkan and OpenGL games.&#10;"Prefer native" presents frames directly from the game.&#10;"Prefer layered on DXGI Swapchain" presents through DirectX, which can lower latency in windowed mode.&#10;Keep Auto normally; pick one manually if you hit stutter or display issues.</sys:String>
+
+    <!-- AMD Options & Tweaks -->
+    <sys:String x:Key="OptAmdVsyncAlwaysOff">Always Off</sys:String>
+    <sys:String x:Key="OptAmdVsyncOffUnless">Off, unless application specifies</sys:String>
+    <sys:String x:Key="OptAmdVsyncOnUnless">On, unless application specifies</sys:String>
+    <sys:String x:Key="OptAmdVsyncAlwaysOn">Always On</sys:String>
+    <sys:String x:Key="OptAmdTessOptimized">AMD Optimized</sys:String>
+    <sys:String x:Key="OptAmdTessOverride">Override application settings</sys:String>
+
+    <sys:String x:Key="TwAmdAntiLagTitle">Radeon Anti-Lag</sys:String>
+    <sys:String x:Key="TwAmdAntiLagHelp">Cuts input-to-display latency; a safe standard driver feature that does not affect anti-cheat.</sys:String>
+
+    <sys:String x:Key="TwAmdCleanupTitle">Disable Side-Effect Features</sys:String>
+    <sys:String x:Key="TwAmdCleanupHelp">One-click disables extra effects that can blur visuals or add latency swings, such as dynamic resolution scaling and frame interpolation.</sys:String>
+
+    <sys:String x:Key="TwAmdFreeSyncTitle">FreeSync</sys:String>
+    <sys:String x:Key="TwAmdFreeSyncHelp">Syncs monitor refresh rate with GPU frame rate (requires a supported display). Turning it on updates the recommendations for the two items below.</sys:String>
+
+    <sys:String x:Key="TwAmdVsyncTitle">Wait for Vertical Refresh</sys:String>
+    <sys:String x:Key="TwAmdVsyncHelp">On regular displays V-Sync adds input latency. Only use Always On when FreeSync is enabled with an FPS cap.</sys:String>
+
+    <sys:String x:Key="TwAmdFrtcTitle">Frame Rate Target Control (FRTC)</sys:String>
+    <sys:String x:Key="TwAmdFrtcHelp">Uncapped by default. Only set to refresh rate minus 3 FPS when using FreeSync.</sys:String>
+
+    <sys:String x:Key="TwAmdEnhancedSyncTitle">Radeon Enhanced Sync</sys:String>
+    <sys:String x:Key="TwAmdEnhancedSyncHelp">Can cause stutter near or below your monitor's refresh rate; best kept off.</sys:String>
+
+    <sys:String x:Key="TwAmdScalingTitle">Scaling Mode</sys:String>
+    <sys:String x:Key="TwAmdScalingHelp">"Full panel" stretches the image, "Preserve aspect ratio" keeps proportions with black bars, and "Center" shows the original size.</sys:String>
+
+    <sys:String x:Key="TwAmdAnisoTitle">Anisotropic Filtering</sys:String>
+    <sys:String x:Key="TwAmdAnisoHelp">Sharpens distant angled textures like ground and walls; higher levels use more GPU. Prefer setting this in-game when available.</sys:String>
+
+    <sys:String x:Key="TwAmdMlaaTitle">Morphological Anti-Aliasing</sys:String>
+    <sys:String x:Key="TwAmdMlaaHelp">Smooths jagged edges but softens the whole image, making distant targets harder to spot.</sys:String>
+
+    <sys:String x:Key="TwAmdTessTitle">Tessellation Mode</sys:String>
+    <sys:String x:Key="TwAmdTessHelp">Lets the driver balance quality and performance automatically; no manual change needed.</sys:String>
+
+    <!-- Tab 4: Verification -->
+    <sys:String x:Key="VerifyTitle">Verification</sys:String>
+    <sys:String x:Key="VerifyStep1Label">Before</sys:String>
+    <sys:String x:Key="VerifyStep2Label">Apply Changes</sys:String>
+    <sys:String x:Key="VerifyStep3Label">After</sys:String>
+    <sys:String x:Key="VerifyBeforeTitle">Measure your frame rate</sys:String>
+    <sys:String x:Key="VerifyBeforeLine1">Test your frame rate any way you like.</sys:String>
+    <sys:String x:Key="VerifyBeforeLine2Pre" xml:space="preserve">Click </sys:String>
+    <sys:String x:Key="VerifyBeforeLine2Bold1">Start Test</sys:String>
+    <sys:String x:Key="VerifyBeforeLine2Mid" xml:space="preserve">, then press </sys:String>
+    <sys:String x:Key="VerifyBeforeLine2Bold2">F11</sys:String>
+    <sys:String x:Key="VerifyBeforeLine2Post" xml:space="preserve"> in the game.</sys:String>
+    <sys:String x:Key="VerifyLine3">After 60 seconds, a sound tells you it is done.</sys:String>
+    <sys:String x:Key="VerifyAfterTitle">Measure again to compare</sys:String>
+    <sys:String x:Key="VerifyAfterLine1">Test the same way, with the same graphics.</sys:String>
+    <sys:String x:Key="VerifyChangedWarnPre" xml:space="preserve">{0} settings already changed. </sys:String>
+    <sys:String x:Key="VerifyChangedWarnPreOne" xml:space="preserve">1 setting already changed. </sys:String>
+    <sys:String x:Key="VerifyChangedWarnBold">Restore All</sys:String>
+    <sys:String x:Key="VerifyChangedWarnPost" xml:space="preserve"> first.</sys:String>
+    <sys:String x:Key="VerifyRebootFirst">Restart your PC first, then test again.</sys:String>
+    <sys:String x:Key="VerifyNoDataWarn">No frame data captured. Try another game.</sys:String>
+    <sys:String x:Key="VerifyHotkeyBusyWarn">F11 is in use by another app. Close it and try again.</sys:String>
+    <sys:String x:Key="VerifyMeasureHelp" xml:space="preserve">A built-in benchmark, a Workshop benchmark map or a normal match all work.&#10;Test the same way both times, with the same graphics, so the results are fair.&#10;When Windows asks for permission, click Yes.&#10;Nothing happens when you press F11? Anti-cheat may be blocking the test. Try another game.</sys:String>
+    <sys:String x:Key="BtnStartTest">Start Test</sys:String>
+    <sys:String x:Key="BtnCancelTest">Cancel</sys:String>
+    <sys:String x:Key="BtnSeeResults">See Results</sys:String>
+    <sys:String x:Key="BtnTestAgain">Test Again</sys:String>
+    <sys:String x:Key="VerifyWaitHint">Press it in the game</sys:String>
+    <sys:String x:Key="VerifySecondsUnit">s</sys:String>
+    <sys:String x:Key="VerifyApplyTitle">{0} changes not applied yet</sys:String>
+    <sys:String x:Key="VerifyApplyTitleOne">1 change not applied yet</sys:String>
+    <sys:String x:Key="VerifyNoChangesTitle">Change some settings first</sys:String>
+    <sys:String x:Key="BtnContinueChanging">Change More</sys:String>
+    <sys:String x:Key="VerifyOverallBetter">About {0}% better overall</sys:String>
+    <sys:String x:Key="VerifyOverallWorse">About {0}% worse overall</sys:String>
+    <sys:String x:Key="VerifyOverallSame">No clear change overall</sys:String>
+    <sys:String x:Key="VerifyMetricAvgFps">Average FPS</sys:String>
+    <sys:String x:Key="VerifyMetric1Low">1% Low</sys:String>
+    <sys:String x:Key="VerifyMetricP99">P99 frame time</sys:String>
+    <sys:String x:Key="VerifyMetricLatency">Display latency</sys:String>
+    <sys:String x:Key="VerifyMetricGpuTime">GPU frame time</sys:String>
+    <sys:String x:Key="VerifyMetricCpuTime">CPU frame time</sys:String>
+    <sys:String x:Key="VerifyDeltaUpFps">{0}% higher</sys:String>
+    <sys:String x:Key="VerifyDeltaDownFps">{0}% lower</sys:String>
+    <sys:String x:Key="VerifyDeltaUpMs">{0}% higher</sys:String>
+    <sys:String x:Key="VerifyDeltaDownMs">{0}% lower</sys:String>
+    <sys:String x:Key="VerifyDeltaSame">No change</sys:String>
+    <sys:String x:Key="VerifyMsUnit">{0} ms</sys:String>
+    <sys:String x:Key="VerifyResultHelpLine1Fmt">Average FPS {0}, 1% Low {1}. Overall is the average of the two.</sys:String>
+    <sys:String x:Key="VerifyResultHelpBody" xml:space="preserve">1% Low: average FPS of the slowest 1% of frames. Higher means less stutter.&#10;P99 frame time: 99% of frames finish within this time. Lower is smoother.&#10;Display latency: average time from the start of a frame until you see it.&#10;GPU frame time: average time the GPU spends on one frame.&#10;CPU frame time: average time the CPU spends on one frame.</sys:String>
+
+</ResourceDictionary>

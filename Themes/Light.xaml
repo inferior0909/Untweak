@@ -1,0 +1,42 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Core Palette -->
+    <SolidColorBrush x:Key="bg" Color="#E4EAF1" />
+    <SolidColorBrush x:Key="sheet" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="well" Color="#EFF3F7" />
+    <SolidColorBrush x:Key="ink" Color="#151A21" />
+    <SolidColorBrush x:Key="mute" Color="#4C5561" />
+    <SolidColorBrush x:Key="inv" Color="#151A21" />
+    <SolidColorBrush x:Key="onInv" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="hover" Color="#D1DAE5" />
+    <SolidColorBrush x:Key="warn" Color="#2F5A91" />
+    <SolidColorBrush x:Key="bad" Color="#B0413A" />
+    <SolidColorBrush x:Key="hot" Color="#3B669E" />
+    <SolidColorBrush x:Key="onHot" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="desk" Color="#BCC7D4" />
+    <SolidColorBrush x:Key="bub" Color="#364250" />
+
+    <!-- Component & State Brushes -->
+    <SolidColorBrush x:Key="BubTitleFg" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="BubBodyFg" Color="#C9CDD0" />
+    <SolidColorBrush x:Key="RecOnInvBg" Color="#3B669E" />
+    <SolidColorBrush x:Key="RecOnInvFg" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="TagRebootBg" Color="#473B669E" />
+    <SolidColorBrush x:Key="FocusRing" Color="#3B669E" />
+    <SolidColorBrush x:Key="PartArt1" Color="#EAF0F6" />
+    <SolidColorBrush x:Key="PartArt2" Color="#D5DFEA" />
+    <SolidColorBrush x:Key="PartArt3" Color="#B7C5D5" />
+    <SolidColorBrush x:Key="PartArtInv1" Color="#28303A" />
+    <SolidColorBrush x:Key="PartArtInv2" Color="#36414D" />
+    <SolidColorBrush x:Key="PartArtInv3" Color="#4B5867" />
+    <SolidColorBrush x:Key="PartInvMute" Color="#A5AFBA" />
+    <SolidColorBrush x:Key="ResultBeforeBar" Color="#8795A5" />
+    <SolidColorBrush x:Key="KeycapWaitBg" Color="#86AEDD" />
+    <SolidColorBrush x:Key="KeycapWaitFg" Color="#10202F" />
+    <SolidColorBrush x:Key="KeycapWaitEdge" Color="#5F8ABD" />
+    <SolidColorBrush x:Key="KeycapIdleEdge" Color="#DCE4EC" />
+    <SolidColorBrush x:Key="StepBadgeOnInvBg" Color="#33FFFFFF" />
+    <SolidColorBrush x:Key="ProgressTrackOnInv" Color="#3DFFFFFF" />
+
+</ResourceDictionary>

@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <PlatformTarget>x64</PlatformTarget>
+    <LangVersion>12.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <AssemblyName>Untweak</AssemblyName>
+    <RootNamespace>Untweak</RootNamespace>
+    <Version>0.1.0</Version>
+    <Product>Untweak</Product>
+    <Description>Open-source, reversible, evidence-based Windows gaming optimizer (GPL-3.0-only)</Description>
+    <Copyright>Copyright (C) 2026 Untweak contributors (GPL-3.0-only)</Copyright>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)'=='Release'">
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\PresentMon-2.6.1-x64.exe" LogicalName="Untweak.Assets.PresentMon-2.6.1-x64.exe" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Management" />
+    <Reference Include="System.ServiceProcess" />
+  </ItemGroup>
+
+</Project>

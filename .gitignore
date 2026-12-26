@@ -1,0 +1,25 @@
+# .NET / WPF build artifacts
+bin/
+obj/
+TestResults/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.cache
+*.log
+*.tmp
+
+# IDEs & Editors
+.vs/
+.vscode/
+.idea/
+
+# Windows & macOS metadata
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Local verification & release artifacts
+selfcheck.txt
+SHA256SUMS.txt

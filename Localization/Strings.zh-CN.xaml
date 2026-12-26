@@ -1,0 +1,423 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- App Chrome -->
+    <sys:String x:Key="AppTitle">Untweak</sys:String>
+    <sys:String x:Key="BtnLangToggle">EN</sys:String>
+    <sys:String x:Key="BtnThemeDark">深色</sys:String>
+    <sys:String x:Key="BtnThemeLight">浅色</sys:String>
+
+    <!-- Left Sidebar Nav -->
+    <sys:String x:Key="NavCheck">系统体检</sys:String>
+    <sys:String x:Key="NavWindows">Windows 优化</sys:String>
+    <sys:String x:Key="NavGpu">显卡设置</sys:String>
+    <sys:String x:Key="NavVerify">效果验证</sys:String>
+
+    <!-- Common Controls -->
+    <sys:String x:Key="BtnRefresh">重新检测</sys:String>
+    <sys:String x:Key="BtnRecommendedPreset">全部设为推荐</sys:String>
+    <sys:String x:Key="BtnRestoreAll">全部还原</sys:String>
+    <sys:String x:Key="BtnRestoreOne">还原</sys:String>
+    <sys:String x:Key="BtnDiscard">放弃</sys:String>
+    <sys:String x:Key="BtnApplyCount">应用 {0} 项更改</sys:String>
+    <sys:String x:Key="BtnCreateRestorePointShort">创建</sys:String>
+    <sys:String x:Key="BtnCreating">正在创建…</sys:String>
+    <sys:String x:Key="BtnCreated">已创建</sys:String>
+    <sys:String x:Key="BtnOpenSysProtection">系统保护</sys:String>
+    <sys:String x:Key="BtnOpenBackupFolder">备份目录</sys:String>
+    <sys:String x:Key="BtnOpenDnd">请勿打扰设置</sys:String>
+    <sys:String x:Key="BtnOpenNvidiaApp">打开 NVIDIA App</sys:String>
+    <sys:String x:Key="BtnDownloadNvidiaApp">下载 NVIDIA App</sys:String>
+    <sys:String x:Key="BtnOpenSettings">打开设置</sys:String>
+    <sys:String x:Key="BtnViewSettings">查看设置</sys:String>
+    <sys:String x:Key="BtnGoAdjust">去调整</sys:String>
+    <sys:String x:Key="BtnEnableTrim">开启 TRIM</sys:String>
+    <sys:String x:Key="BtnEnabling">正在开启…</sys:String>
+    <sys:String x:Key="BtnEnabled">已开启</sys:String>
+    <sys:String x:Key="BtnLog">操作记录</sys:String>
+    <sys:String x:Key="BtnOk">确定</sys:String>
+    <sys:String x:Key="BtnCancel">取消</sys:String>
+    <sys:String x:Key="TagReboot">需重启</sys:String>
+    <sys:String x:Key="TagLocked">已锁定</sys:String>
+    <sys:String x:Key="LabelNow">现在</sys:String>
+    <sys:String x:Key="LabelRecommended">推荐</sys:String>
+    <sys:String x:Key="LabelFpsUnit">帧</sys:String>
+    <sys:String x:Key="LabelMouseNotchFmt">第 {0} 格</sys:String>
+
+    <!-- Dynamic Help First Line -->
+    <sys:String x:Key="HelpFmtRecOnly">推荐「{0}」</sys:String>
+    <sys:String x:Key="HelpFmtRecAndDef">推荐「{0}」，{1}默认「{2}」</sys:String>
+    <sys:String x:Key="HelpFmtPrefOnly">按个人习惯选</sys:String>
+    <sys:String x:Key="HelpFmtPrefAndDef">按个人习惯选，{0}默认「{1}」</sys:String>
+    <sys:String x:Key="HelpDefPrefixSys">系统</sys:String>
+    <sys:String x:Key="HelpDefPrefixDrv">驱动</sys:String>
+
+    <!-- Status & Dialogs -->
+    <sys:String x:Key="StatusWorking">正在处理…</sys:String>
+    <sys:String x:Key="StatusUacCanceled">已取消管理员授权，未做修改。</sys:String>
+    <sys:String x:Key="StatusDoneOk">已应用 {0} 项</sys:String>
+    <sys:String x:Key="StatusDoneOkReboot">已应用 {0} 项，重启后生效</sys:String>
+    <sys:String x:Key="StatusDonePartial">已应用 {0} 项，{1} 项失败</sys:String>
+    <sys:String x:Key="StatusRestoredOk">已还原 {0} 项</sys:String>
+    <sys:String x:Key="StatusRestorePartial">已还原 {0} 项，{1} 项失败</sys:String>
+    <sys:String x:Key="ConfirmRestoreTitle">确认全部还原</sys:String>
+    <sys:String x:Key="ConfirmRestoreBody">将把所有已修改并记录原值的设置恢复到首次修改前的状态，是否继续？</sys:String>
+    <sys:String x:Key="ConfirmCloseUnsavedTitle">有未应用的更改</sys:String>
+    <sys:String x:Key="ConfirmCloseUnsavedBody">你还有 {0} 项修改尚未点击「应用更改」，直接关闭不会生效。确定要退出吗？</sys:String>
+    <sys:String x:Key="ErrorDialogTitle">操作失败</sys:String>
+    <sys:String x:Key="LogDialogTitle">操作记录</sys:String>
+    <sys:String x:Key="NoLogYet">暂无操作记录。</sys:String>
+
+    <!-- Tab 1: System Check -->
+    <sys:String x:Key="HomePendingTitle">{0} 项建议处理</sys:String>
+    <sys:String x:Key="HomeAllGoodTitle">全部正常</sys:String>
+    <sys:String x:Key="HomeBackToPending">待处理的 {0} 项</sys:String>
+    <sys:String x:Key="HomeFreshNormalValue">全新系统</sys:String>
+
+    <!-- Home Detail Labels & Values -->
+    <sys:String x:Key="HomeDetailResolution">分辨率</sys:String>
+    <sys:String x:Key="HomeDetailRefreshRate">刷新率</sys:String>
+    <sys:String x:Key="HomeDetailVrr">可变刷新率</sys:String>
+    <sys:String x:Key="HomeDetailFreeSpace">剩余空间</sys:String>
+    <sys:String x:Key="HomeDetailTrim">TRIM</sys:String>
+    <sys:String x:Key="HomeDetailRebar">Resizable BAR</sys:String>
+    <sys:String x:Key="HomeDetailCapacity">容量</sys:String>
+    <sys:String x:Key="HomeDetailChannel">通道</sys:String>
+    <sys:String x:Key="HomeDetailSpeed">频率</sys:String>
+    <sys:String x:Key="HomeDetailSecureBoot">安全启动</sys:String>
+    <sys:String x:Key="HomeDetailHvci">内存完整性</sys:String>
+    <sys:String x:Key="HomeSecurityBothOn">都已开启</sys:String>
+    <sys:String x:Key="HomeSecuritySbOff">安全启动未开</sys:String>
+    <sys:String x:Key="HomeSecurityHvciOff">内存完整性未开</sys:String>
+    <sys:String x:Key="HomeSecurityBothOff">都未开启</sys:String>
+
+    <!-- Home Part Tiles -->
+    <sys:String x:Key="HomePartGpu">显卡</sys:String>
+    <sys:String x:Key="HomePartCpu">处理器</sys:String>
+    <sys:String x:Key="HomePartRam">内存</sys:String>
+    <sys:String x:Key="HomePartMonitor">显示器</sys:String>
+    <sys:String x:Key="HomePartDisk">系统盘</sys:String>
+    <sys:String x:Key="HomePartWired">有线网络</sys:String>
+    <sys:String x:Key="HomePartWifi">Wi-Fi</sys:String>
+    <sys:String x:Key="HomeDiskFreeFmt">剩余 {0} GB</sys:String>
+
+    <!-- Home Pending Action Tiles -->
+    <sys:String x:Key="HomeActionCreateRestore">创建还原点</sys:String>
+    <sys:String x:Key="HomeActionEnableVrr">开启可变刷新率</sys:String>
+    <sys:String x:Key="HomeActionChangePower">更换电源计划</sys:String>
+    <sys:String x:Key="HomeActionRaiseHz">调高刷新率</sys:String>
+    <sys:String x:Key="HomeActionEnableRebar">开启 Resizable BAR</sys:String>
+    <sys:String x:Key="HomeActionAddRam">加一根内存</sys:String>
+    <sys:String x:Key="HomeActionUpgradeWin11">升级 Windows 11</sys:String>
+    <sys:String x:Key="HomeActionDisableMouseAccel">关闭鼠标加速</sys:String>
+    <sys:String x:Key="HomeActionEnableTrim">开启 TRIM</sys:String>
+    <sys:String x:Key="HomeActionCleanDisk">清理系统盘</sys:String>
+    <sys:String x:Key="HomeActionEnablePagefile">开启虚拟内存</sys:String>
+    <sys:String x:Key="HomeActionCheckCable">检查网线</sys:String>
+    <sys:String x:Key="HomeActionUseEthernet">改用网线</sys:String>
+
+    <!-- Home Pending Guides & Values -->
+    <sys:String x:Key="HomeVrrTitle">可变刷新率</sys:String>
+    <sys:String x:Key="HomeVrrGuideNv" xml:space="preserve">显示器不支持就不用管。&#10;1. 在显示器菜单里打开 FreeSync 或 Adaptive-Sync&#10;2. 点「查看设置」，在「高级图形设置」里打开「可变刷新率」&#10;3. 在「显卡设置」里打开 G-SYNC</sys:String>
+    <sys:String x:Key="HomeVrrGuideAmd" xml:space="preserve">显示器不支持就不用管。&#10;1. 在显示器菜单里打开 FreeSync 或 Adaptive-Sync&#10;2. 点「查看设置」，在「高级图形设置」里打开「可变刷新率」&#10;3. 在「显卡设置」里打开 FreeSync</sys:String>
+    <sys:String x:Key="HomePowerGuide">换成平衡 + 最佳性能，性能一样能跑满，待机还更省电。</sys:String>
+    <sys:String x:Key="HomeRestoreGuide" xml:space="preserve">先留一份备份，改坏了能整个退回去。&#10;如果创建失败，点「系统保护」，选中 C 盘，点「配置」，选「启用系统保护」，再试一次。</sys:String>
+    <sys:String x:Key="HomeRecMinDisk">至少 20 GB</sys:String>
+    <sys:String x:Key="HomeRecAutoManage">自动管理</sys:String>
+    <sys:String x:Key="HomeRecDualChannel">双通道</sys:String>
+    <sys:String x:Key="HomeRecWired">有线</sys:String>
+    <sys:String x:Key="HomeRecOn">开启</sys:String>
+    <sys:String x:Key="HomeStateOff">未开启</sys:String>
+    <sys:String x:Key="HomeStateDisabled">已禁用</sys:String>
+    <sys:String x:Key="HomeStateClosed">已关闭</sys:String>
+
+    <!-- 16 Check Titles -->
+    <sys:String x:Key="ChkFormFactor">设备形态</sys:String>
+    <sys:String x:Key="ChkFreshness">系统状态</sys:String>
+    <sys:String x:Key="ChkRefreshRate">显示器刷新率</sys:String>
+    <sys:String x:Key="ChkVrr">可变刷新率 (VRR)</sys:String>
+    <sys:String x:Key="ChkRebar">Resizable BAR / SAM</sys:String>
+    <sys:String x:Key="ChkHags">硬件加速 GPU 计划</sys:String>
+    <sys:String x:Key="ChkRam">内存</sys:String>
+    <sys:String x:Key="ChkPowerPlan">电源计划</sys:String>
+    <sys:String x:Key="ChkCpu">处理器</sys:String>
+    <sys:String x:Key="ChkGpu">显卡</sys:String>
+    <sys:String x:Key="ChkMouse">鼠标加速</sys:String>
+    <sys:String x:Key="ChkTrim">固态硬盘 TRIM</sys:String>
+    <sys:String x:Key="ChkSystemDrive">系统盘空间</sys:String>
+    <sys:String x:Key="ChkPagefile">虚拟内存</sys:String>
+    <sys:String x:Key="ChkNetwork">网络</sys:String>
+    <sys:String x:Key="ChkSecurity">反作弊安全项</sys:String>
+
+    <!-- Action Guides -->
+    <sys:String x:Key="ChkRefreshRateGuide">点「打开设置」，在「选择刷新率」里选显示器支持的最高档位，弹窗点「保留更改」。若看不到更高刷新率，请检查显示器线是否插在独立显卡接口上。</sys:String>
+    <sys:String x:Key="ChkRebarGuide">重启电脑按 Del 或 F2 进入主板 BIOS，在高级或 PCIe 设置里同时开启「Above 4G Decoding」与「Re-Size BAR Support」，保存重启即可。</sys:String>
+    <sys:String x:Key="ChkRamGuide">当前仅插了 1 根内存条（单通道）。加装一根同规格内存条组成双通道，可明显提升多数游戏的帧率与流畅度。</sys:String>
+    <sys:String x:Key="ChkPowerPlanHybridWin10Guide">检测到 Intel 大小核处理器正在运行 Windows 10。Windows 11 内置完整的硬件线程调度器，升级后核心分配与游戏帧率稳定性会更好。</sys:String>
+    <sys:String x:Key="ChkMouseGuide">点「去调整」前往「Windows 优化」页，关闭「提高指针精确度（鼠标加速）」，再点右下角「应用更改」。</sys:String>
+    <sys:String x:Key="ChkTrimGuide">关闭 TRIM 会让固态硬盘越用越慢。点「开启 TRIM」即可自动重新启用，无需重启。</sys:String>
+    <sys:String x:Key="ChkSystemDriveGuide">系统盘剩余空间偏低容易拖慢缓存和游戏加载，建议清理临时文件或将大型游戏移至其他盘，至少保留 20 GB 空闲空间。</sys:String>
+    <sys:String x:Key="ChkPagefileGuide">关闭虚拟内存容易导致大型游戏闪退。按 Win+R 输入 sysdm.cpl 打开系统属性，依次点「高级 → 性能设置 → 高级 → 更改」，勾选「自动管理所有驱动器的分页文件大小」并重启。</sys:String>
+    <sys:String x:Key="ChkNetworkWifiGuide">当前正在使用无线网络。如果打网游时容易跳延迟或丢包，条件允许的情况下可以优先改用网线连接，稳定性通常会更好。</sys:String>
+    <sys:String x:Key="ChkNetworkSlowLanGuide">当前网线连接速率只有 100 Mbps。如果路由器支持千兆，可以检查网线有没有松动或老化，或换一根超五类 / 六类网线。</sys:String>
+    <sys:String x:Key="TipDndGuide">打开「系统 &gt; 通知」，展开「自动启用“请勿打扰”」，勾选「玩游戏时」，游戏时就不会弹消息。</sys:String>
+    <sys:String x:Key="TipNvidiaAppGuide" xml:space="preserve">NVIDIA App 是新版控制中心，已整合 NVIDIA 控制面板和驱动更新，无需登录账号。&#10;NVIDIA 控制面板已停更，新驱动不再默认自带，直接安装 NVIDIA App 即可。&#10;低延迟模式在「图形 → 全局设置」，缩放与 G-SYNC 在「系统 → 显示器」。</sys:String>
+
+    <!-- Shared Option Labels -->
+    <sys:String x:Key="OptOff">关闭</sys:String>
+    <sys:String x:Key="OptOffShort">关</sys:String>
+    <sys:String x:Key="OptOn">开</sys:String>
+    <sys:String x:Key="OptUltra">超高</sys:String>
+    <sys:String x:Key="OptAuto">自动</sys:String>
+    <sys:String x:Key="OptUseApp">使用应用程序设置</sys:String>
+    <sys:String x:Key="OptAppControlled">应用程序控制的</sys:String>
+    <sys:String x:Key="OptCustom">自定义</sys:String>
+    <sys:String x:Key="OptGsyncFullscreen">全屏模式</sys:String>
+    <sys:String x:Key="OptGsyncWindowed">全屏及窗口模式</sys:String>
+    <sys:String x:Key="OptNvScalingAspect">纵横比</sys:String>
+    <sys:String x:Key="OptNvScalingNone">无缩放</sys:String>
+    <sys:String x:Key="OptNvScalingFull">全屏幕</sys:String>
+    <sys:String x:Key="OptNvScalingInteger">整数缩放</sys:String>
+    <sys:String x:Key="OptNvScalingDevGpu">GPU</sys:String>
+    <sys:String x:Key="OptNvScalingDevDisplay">显示器</sys:String>
+    <sys:String x:Key="OptAmdScalingAspect">保持纵横比</sys:String>
+    <sys:String x:Key="OptAmdScalingFull">全屏</sys:String>
+    <sys:String x:Key="OptAmdScalingCenter">居中</sys:String>
+
+    <!-- Tab 2: Windows Tweaks -->
+    <sys:String x:Key="GroupWinGeneral">常规与电源</sys:String>
+    <sys:String x:Key="GroupWinInput">输入设备</sys:String>
+    <sys:String x:Key="GroupWinMedia">图形与音频</sys:String>
+    <sys:String x:Key="GroupWinSystem">系统行为</sys:String>
+    <sys:String x:Key="GroupWinAdvanced">进阶选项</sys:String>
+
+    <sys:String x:Key="OptPowerBalancedBest">平衡 + 最佳性能</sys:String>
+    <sys:String x:Key="OptPowerBalanced">平衡 + 平衡</sys:String>
+    <sys:String x:Key="OptPowerHigh">高性能</sys:String>
+    <sys:String x:Key="OptPowerUltimate">卓越性能</sys:String>
+    <sys:String x:Key="OptDuckNone">不执行任何操作</sys:String>
+    <sys:String x:Key="OptDuck50">其他声音减少 50%</sys:String>
+    <sys:String x:Key="OptDuck80">其他声音减少 80%</sys:String>
+    <sys:String x:Key="OptDuckMute">其他声音静音</sys:String>
+    <sys:String x:Key="SliderSlow">慢</sys:String>
+    <sys:String x:Key="SliderFast">快</sys:String>
+
+    <sys:String x:Key="TwWinPowerTitle">电源计划与电源模式</sys:String>
+    <sys:String x:Key="TwWinPowerHelp">性能一样能跑满，待机还更省电，也不会打乱新处理器自己分配任务的方式。</sys:String>
+    <sys:String x:Key="TwWinPowerHelpX3D">性能一样能跑满，待机更省电。检测到 AMD 12/16 核 X3D 处理器，已隐藏高性能与卓越性能，防止系统不再把游戏优先分配给大缓存核心而掉帧。</sys:String>
+
+    <sys:String x:Key="TwWinGameModeTitle">游戏模式</sys:String>
+    <sys:String x:Key="TwWinGameModeHelp">玩游戏时减少后台更新与弹窗打扰，让系统优先把资源留给游戏。</sys:String>
+
+    <sys:String x:Key="TwWinGameDvrTitle">后台录制（GameDVR）</sys:String>
+    <sys:String x:Key="TwWinGameDvrHelp">停止后台持续录制游戏画面，减少显卡占用与微卡顿。Win10 部分版本默认是「开」。</sys:String>
+    <sys:String x:Key="TwWinGameDvrHelpX3D">停止后台持续录制回放，减少显卡占用。检测到 AMD 12/16 核 X3D 处理器，仅关闭回放缓冲，保留 Game Bar 识别游戏的功能，避免影响游戏帧率。</sys:String>
+
+    <sys:String x:Key="TwWinMouseTitle">提高指针精确度（鼠标加速）</sys:String>
+    <sys:String x:Key="TwWinMouseHelp">关闭系统自带的鼠标加速，保证游戏中每次移动鼠标的距离稳定一致。</sys:String>
+
+    <sys:String x:Key="TwWinMouseSpeedTitle">鼠标指针速度</sys:String>
+    <sys:String x:Key="TwWinMouseSpeedHelp">居中第 6 格是鼠标原始移动速度，系统不会额外加快或放慢指针，手感最准确。</sys:String>
+
+    <sys:String x:Key="TwWinAccessTitle">粘滞键 / 筛选键 / 切换键弹窗</sys:String>
+    <sys:String x:Key="TwWinAccessHelp">防止游戏里连按 Shift 弹出提示框导致切回桌面。</sys:String>
+
+    <sys:String x:Key="TwWinAudioDuckTitle">检测到通信活动时</sys:String>
+    <sys:String x:Key="TwWinAudioDuckHelp">防止进语音软件后游戏声音突然变小。</sys:String>
+
+    <sys:String x:Key="TwWinWindowedTitle">窗口化游戏优化</sys:String>
+    <sys:String x:Key="TwWinWindowedHelp">降低无边框窗口模式游戏的画面延迟，让窗口化运行更接近全屏体验。</sys:String>
+
+    <sys:String x:Key="TwWinHagsTitle">硬件加速 GPU 计划（HAGS）</sys:String>
+    <sys:String x:Key="TwWinHagsHelp">让显卡直接管理画面任务，也是开启 DLSS 帧生成等功能的必要前提。</sys:String>
+
+    <sys:String x:Key="TwWinDoP2pTitle">Windows 更新传递优化</sys:String>
+    <sys:String x:Key="TwWinDoP2pHelp">关闭后，系统不再在后台把更新文件共享上传给其他电脑，避免打游戏时突然抢占网速，不影响正常系统更新。</sys:String>
+
+    <sys:String x:Key="TwWinVisualTitle">动画效果与透明效果</sys:String>
+    <sys:String x:Key="TwWinVisualHelp">关闭后桌面操作更干脆，但会失去窗口动画和透明效果，对游戏帧率几乎没影响。</sys:String>
+
+    <sys:String x:Key="TwWinTipsAdsTitle">系统推荐与广告提示</sys:String>
+    <sys:String x:Key="TwWinTipsAdsHelpWin10">关闭 Win10 锁屏提示、开始菜单应用推荐、资源管理器同步推广和更新后引导。</sys:String>
+    <sys:String x:Key="TwWinTipsAdsHelpWin11">关闭 Win11 开始菜单推荐、锁屏与设置应用推广、资源管理器同步提示和更新后引导。</sys:String>
+
+    <sys:String x:Key="TwWinWsearchTitle">Windows 搜索索引（WSearch）</sys:String>
+    <sys:String x:Key="TwWinWsearchHelp">让开始菜单和文件夹搜文件更快；关闭对游戏帧率几乎没帮助，反而会让搜文件明显变慢。</sys:String>
+
+    <sys:String x:Key="TwWinSvchostTitle">合并系统服务进程（SvcHost）</sys:String>
+    <sys:String x:Key="TwWinSvchostHelp">开启只是让任务管理器里的进程数看起来少一些，对游戏没提升，还会降低系统稳定性。</sys:String>
+
+    <sys:String x:Key="TwWinThrottleTitle">后台电源节流（EcoQoS）</sys:String>
+    <sys:String x:Key="TwWinThrottleHelp">自动降低后台网页和软件的耗电与发热，不会限制前台游戏性能。</sys:String>
+
+    <sys:String x:Key="TwWinGameBarShortcutTitle">Game Bar 快捷呼出</sys:String>
+    <sys:String x:Key="TwWinGameBarShortcutHelp" xml:space="preserve">Windows 原生未提供单独关闭 Win+G 的开关，本项已锁定。&#10;打游戏怕误触，直接开键盘自带的锁 Win 键最省事。&#10;普通电脑可进「系统 → 系统组件」，在 Game Bar 里限制后台。&#10;使用 AMD Ryzen 7900X3D、7950X3D、9900X3D、9950X3D 处理器的用户，请保留 Game Bar 后台，否则游戏可能无法优先调用大缓存核心导致掉帧（7800X3D、9800X3D 等不受影响）。</sys:String>
+    <sys:String x:Key="LockReasonDualCcd">检测到 AMD 12/16 核 X3D 处理器，必须保持开启，系统才能在玩游戏时优先调用大缓存核心。</sys:String>
+    <sys:String x:Key="LockReasonWin10_2004Only">此功能需要 Windows 10（2004 及以上版本）或 Windows 11。</sys:String>
+    <sys:String x:Key="LockReasonWin11Only">此功能仅支持 Windows 11（22H2 及以上版本）。</sys:String>
+    <sys:String x:Key="LockReasonNvLlmDriver">当前 NVIDIA 驱动未向第三方开放同步接口，请在 NVIDIA App「图形 → 全局设置」中修改，也可在 NVIDIA 控制面板「管理 3D 设置 → 全局设置」中设置。</sys:String>
+    <sys:String x:Key="LockReasonNvScalingDriver">目前 NVIDIA 驱动未向第三方开放缩放接口，请在 NVIDIA App「系统 → 显示器 → 缩放」中调整，也可在 NVIDIA 控制面板「显示 → 调整桌面尺寸和位置」中设置。</sys:String>
+
+    <!-- Tab 3: GPU Settings -->
+    <sys:String x:Key="GroupGpuCompat">兼容</sys:String>
+    <sys:String x:Key="GroupGpuCore">响应与功耗</sys:String>
+    <sys:String x:Key="GroupGpuSync">同步与帧率</sys:String>
+    <sys:String x:Key="GroupGpuQuality">画质与呈现</sys:String>
+    <sys:String x:Key="GpuNoDiscreteTitle">未检测到受支持的独立显卡驱动</sys:String>
+    <sys:String x:Key="GpuNoDiscreteDesc">仅支持通过官方驱动接口调整 NVIDIA 或 AMD 独立显卡全局设置。</sys:String>
+
+    <!-- NVIDIA Options & Tweaks -->
+    <sys:String x:Key="OptNvPowerNormal">正常</sys:String>
+    <sys:String x:Key="OptNvPowerMax">最高性能优先</sys:String>
+    <sys:String x:Key="OptNvPowerAdaptive">自适应</sys:String>
+    <sys:String x:Key="OptNvCacheDisabled">已禁用</sys:String>
+    <sys:String x:Key="OptNvCacheDefault">驱动程序默认值</sys:String>
+    <sys:String x:Key="OptNvCacheDefaultApprox">约 16 GB</sys:String>
+    <sys:String x:Key="OptNvCache10g">10 GB</sys:String>
+    <sys:String x:Key="OptNvCache100g">100 GB</sys:String>
+    <sys:String x:Key="OptNvCacheUnlimited">无限制</sys:String>
+    <sys:String x:Key="OptNvVsyncApp">使用 3D 应用程序设置</sys:String>
+    <sys:String x:Key="OptNvVsyncFast">快（Fast Sync）</sys:String>
+    <sys:String x:Key="OptNvVsyncAdaptive">自适应</sys:String>
+    <sys:String x:Key="OptNvVsyncAdaptiveHalf">自适应（半刷新率）</sys:String>
+    <sys:String x:Key="OptNvTexHq">高质量</sys:String>
+    <sys:String x:Key="OptNvTexQuality">质量</sys:String>
+    <sys:String x:Key="OptNvTexPerf">性能</sys:String>
+    <sys:String x:Key="OptNvTexHperf">高性能</sys:String>
+    <sys:String x:Key="OptNvHzHighest">最高可用</sys:String>
+    <sys:String x:Key="OptNvVkNative">优先本机</sys:String>
+    <sys:String x:Key="OptNvVkDxgi">优先在 DXGI 交换链上分层</sys:String>
+
+    <sys:String x:Key="TwNvLlmTitle">低延迟模式</sys:String>
+    <sys:String x:Key="TwNvLlmHelp">缩短操作到画面的延迟。游戏内如果开了 Reflex，以游戏设置为准。</sys:String>
+
+    <sys:String x:Key="TwNvPowerTitle">电源管理模式</sys:String>
+    <sys:String x:Key="TwNvPowerHelp">防止显卡在轻载场景降频，台式机待机耗电会多约 30–40W。笔记本推荐「正常」。</sys:String>
+
+    <sys:String x:Key="TwNvCacheTitle">着色器缓存大小</sys:String>
+    <sys:String x:Key="TwNvCacheHelp">硬盘空间充足时可保留更多游戏的画面缓存，避免切换游戏时旧缓存被清掉导致重新卡顿。</sys:String>
+
+    <sys:String x:Key="TwNvGsyncTitle">G-SYNC</sys:String>
+    <sys:String x:Key="TwNvGsyncHelp">让显示器刷新率与显卡帧率保持同步，开启后下面两项推荐值会随之调整。兼容显示器需先在显示器菜单和 NVIDIA App「系统 → 显示器」中启用。</sys:String>
+
+    <sys:String x:Key="TwNvVsyncTitle">垂直同步</sys:String>
+    <sys:String x:Key="TwNvVsyncHelp" xml:space="preserve">「开」可防画面撕裂，未开 G-SYNC 时会增加延迟；开启 G-SYNC 后建议选「开」并限帧。&#10;「快（Fast Sync）」不限制帧率并丢弃多余画面，适合未开 G-SYNC 且游戏帧率超刷新率 2 倍时使用。&#10;「自适应」高于刷新率时自动开启，低于时自动关闭，减少掉帧卡顿。&#10;「自适应（半刷新率）」按一半刷新率做上限开关，适合跑不满高刷的游戏。</sys:String>
+
+    <sys:String x:Key="TwNvMaxFpsTitle">最大帧速率</sys:String>
+    <sys:String x:Key="TwNvMaxFpsHelp">默认不限制帧数。只有开启 G-SYNC 时，才建议设为显示器刷新率减 3 帧。</sys:String>
+
+    <sys:String x:Key="TwNvPrefHzTitle">首选刷新率</sys:String>
+    <sys:String x:Key="TwNvPrefHzHelp">让全屏游戏自动跑在显示器支持的最高刷新率。</sys:String>
+
+    <sys:String x:Key="TwNvScalingTitle">缩放模式</sys:String>
+    <sys:String x:Key="TwNvScalingHelp" xml:space="preserve">「纵横比」按原比例放大，只留两边或上下黑边（4:3 标准黑边选这个）。&#10;「无缩放」不放大，按原像素居中显示，四周全留黑框（低分辨率会缩成一小块）。&#10;「全屏幕」强制拉伸铺满屏幕，适合 4:3 拉伸玩法。&#10;「整数缩放」按整数倍放大低分辨率画面，像素不发糊，适合像素风或复古游戏。</sys:String>
+
+    <sys:String x:Key="TwNvScalingDeviceTitle">缩放设备</sys:String>
+    <sys:String x:Key="TwNvScalingDeviceHelp" xml:space="preserve">用原生分辨率玩游戏时不会触发缩放，「GPU」和「显示器」延迟完全一样。&#10;玩 4:3 拉伸、低分辨率或整数缩放时，推荐选「GPU」：显卡缩放延迟不到 1 毫秒，可避开显示器较慢的内置缩放芯片。&#10;「覆盖由游戏和程序设置的缩放模式」默认不勾选；只有 4:3 拉伸或黑边被游戏强行改回时再勾选。</sys:String>
+
+    <sys:String x:Key="TwNvAnisoTitle">各向异性过滤</sys:String>
+    <sys:String x:Key="TwNvAnisoHelp">提升远处地面、墙面等倾斜纹理的清晰度，倍数越高，显卡占用越高。游戏内有该选项时，建议在游戏内设置。</sys:String>
+
+    <sys:String x:Key="TwNvTexTitle">纹理过滤 - 质量</sys:String>
+    <sys:String x:Key="TwNvTexHelp" xml:space="preserve">「高质量」画质最好，显卡占用也最高。&#10;「质量」画质接近「高质量」，显卡占用更低。&#10;「性能」画质略有下降，换取少量帧率。&#10;「高性能」帧率最高，但增幅仍然很小，远处画面容易发糊或闪烁。&#10;另外三项（三线性优化、各向异性采样优化、负 LOD 偏移）保持默认即可；开启 DLSS 时切勿把负 LOD 偏移改成「锁定」，否则游戏内的贴图会明显变糊。</sys:String>
+
+    <sys:String x:Key="TwNvFxaaTitle">抗锯齿 - FXAA</sys:String>
+    <sys:String x:Key="TwNvFxaaHelp">减少画面边缘的锯齿，但会降低整体清晰度，影响辨认远处目标（NVIDIA 控制面板中叫「平滑处理 - FXAA」）。</sys:String>
+
+    <sys:String x:Key="TwNvThreadTitle">线程优化</sys:String>
+    <sys:String x:Key="TwNvThreadHelp">交给显卡驱动自动判断即可，强行开启可能会让个别老游戏产生卡顿。</sys:String>
+
+    <sys:String x:Key="TwNvVkTitle">Vulkan/OpenGL 现行方法</sys:String>
+    <sys:String x:Key="TwNvVkHelp" xml:space="preserve">仅对 Vulkan 和 OpenGL 游戏生效。&#10;「优先本机」由游戏直接输出画面。&#10;「优先在 DXGI 交换链上分层」通过 DirectX 输出画面，可降低窗口模式下的延迟。&#10;一般保持「自动」，遇到卡顿或画面异常时，可手动指定其中一种。</sys:String>
+
+    <!-- AMD Options & Tweaks -->
+    <sys:String x:Key="OptAmdVsyncAlwaysOff">始终关闭</sys:String>
+    <sys:String x:Key="OptAmdVsyncOffUnless">除非应用指定，否则关闭</sys:String>
+    <sys:String x:Key="OptAmdVsyncOnUnless">除非应用指定，否则开启</sys:String>
+    <sys:String x:Key="OptAmdVsyncAlwaysOn">始终开启</sys:String>
+    <sys:String x:Key="OptAmdTessOptimized">AMD 优化</sys:String>
+    <sys:String x:Key="OptAmdTessOverride">覆盖应用程序设置</sys:String>
+
+    <sys:String x:Key="TwAmdAntiLagTitle">Radeon Anti-Lag</sys:String>
+    <sys:String x:Key="TwAmdAntiLagHelp">缩短操作到画面的延迟，属于安全的标准驱动功能，不影响反作弊。</sys:String>
+
+    <sys:String x:Key="TwAmdCleanupTitle">关闭常见副作用选项</sys:String>
+    <sys:String x:Key="TwAmdCleanupHelp">一键关闭容易让画面发糊或延迟波动的附加特效，比如动态降分辨率、插帧。</sys:String>
+
+    <sys:String x:Key="TwAmdFreeSyncTitle">FreeSync</sys:String>
+    <sys:String x:Key="TwAmdFreeSyncHelp">让显示器刷新率与显卡帧率保持同步，需要显示器支持。开启后下面两项的推荐值会随之调整。</sys:String>
+
+    <sys:String x:Key="TwAmdVsyncTitle">等待垂直刷新</sys:String>
+    <sys:String x:Key="TwAmdVsyncHelp">普通显示器开启垂直同步会增加操作延迟。只有开启 FreeSync 时，才建议设为「始终开启」并配合限帧使用。</sys:String>
+
+    <sys:String x:Key="TwAmdFrtcTitle">帧率目标控制（FRTC）</sys:String>
+    <sys:String x:Key="TwAmdFrtcHelp">默认不限制帧数。只有开启 FreeSync 时，才建议设为显示器刷新率减 3 帧。</sys:String>
+
+    <sys:String x:Key="TwAmdEnhancedSyncTitle">Radeon Enhanced Sync</sys:String>
+    <sys:String x:Key="TwAmdEnhancedSyncHelp">帧率接近或低于屏幕刷新率时容易产生卡顿，一般建议关闭。</sys:String>
+
+    <sys:String x:Key="TwAmdScalingTitle">缩放模式</sys:String>
+    <sys:String x:Key="TwAmdScalingHelp">「全屏」就是拉伸，「保持纵横比」就是两边留黑边，「居中」按原始尺寸显示。</sys:String>
+
+    <sys:String x:Key="TwAmdAnisoTitle">各向异性过滤</sys:String>
+    <sys:String x:Key="TwAmdAnisoHelp">提升远处地面、墙面等倾斜纹理的清晰度，倍数越高，显卡占用越高。游戏内有该选项时，建议在游戏内设置。</sys:String>
+
+    <sys:String x:Key="TwAmdMlaaTitle">形态抗锯齿</sys:String>
+    <sys:String x:Key="TwAmdMlaaHelp">减少画面边缘的锯齿，但会降低整体清晰度，影响辨认远处目标。</sys:String>
+
+    <sys:String x:Key="TwAmdTessTitle">曲面细分模式</sys:String>
+    <sys:String x:Key="TwAmdTessHelp">交给显卡驱动自动平衡画质与性能即可，无需手动改动。</sys:String>
+
+    <!-- Tab 4: Verification -->
+    <sys:String x:Key="VerifyTitle">效果验证</sys:String>
+    <sys:String x:Key="VerifyStep1Label">优化前</sys:String>
+    <sys:String x:Key="VerifyStep2Label">应用更改</sys:String>
+    <sys:String x:Key="VerifyStep3Label">优化后</sys:String>
+    <sys:String x:Key="VerifyBeforeTitle">先测一次现在的帧数</sys:String>
+    <sys:String x:Key="VerifyBeforeLine1">选一个你觉得合适的方式来测帧率。</sys:String>
+    <sys:String x:Key="VerifyBeforeLine2Pre" xml:space="preserve">点 </sys:String>
+    <sys:String x:Key="VerifyBeforeLine2Bold1">开始测试</sys:String>
+    <sys:String x:Key="VerifyBeforeLine2Mid" xml:space="preserve">，进游戏后按 </sys:String>
+    <sys:String x:Key="VerifyBeforeLine2Bold2">F11</sys:String>
+    <sys:String x:Key="VerifyBeforeLine2Post">。</sys:String>
+    <sys:String x:Key="VerifyLine3">60 秒后会响一声，就测完了。</sys:String>
+    <sys:String x:Key="VerifyAfterTitle">再测一次，看看变化</sys:String>
+    <sys:String x:Key="VerifyAfterLine1">用和上次一样的方式测，画质也别改。</sys:String>
+    <sys:String x:Key="VerifyChangedWarnPre" xml:space="preserve">已经改过 {0} 项设置，先点 </sys:String>
+    <sys:String x:Key="VerifyChangedWarnPreOne" xml:space="preserve">已经改过 1 项设置，先点 </sys:String>
+    <sys:String x:Key="VerifyChangedWarnBold">全部还原</sys:String>
+    <sys:String x:Key="VerifyChangedWarnPost">。</sys:String>
+    <sys:String x:Key="VerifyRebootFirst">先重启电脑，再来测。</sys:String>
+    <sys:String x:Key="VerifyNoDataWarn">没有测到帧数，换一款游戏试试。</sys:String>
+    <sys:String x:Key="VerifyHotkeyBusyWarn">F11 被别的软件占用了，关掉它再试。</sys:String>
+    <sys:String x:Key="VerifyMeasureHelp" xml:space="preserve">游戏自带的跑分、创意工坊的跑分地图，或者直接打一局，都可以。&#10;优化前后用同一种方式，画质也不变，结果才准。&#10;Windows 问是否允许时，点「是」。&#10;按 F11 没反应，可能是反作弊拦住了，换一款游戏测。</sys:String>
+    <sys:String x:Key="BtnStartTest">开始测试</sys:String>
+    <sys:String x:Key="BtnCancelTest">取消</sys:String>
+    <sys:String x:Key="BtnSeeResults">看结果</sys:String>
+    <sys:String x:Key="BtnTestAgain">重新测试</sys:String>
+    <sys:String x:Key="VerifyWaitHint">进游戏后按下</sys:String>
+    <sys:String x:Key="VerifySecondsUnit">秒</sys:String>
+    <sys:String x:Key="VerifyApplyTitle">{0} 项更改还没应用</sys:String>
+    <sys:String x:Key="VerifyApplyTitleOne">1 项更改还没应用</sys:String>
+    <sys:String x:Key="VerifyNoChangesTitle">先去改设置</sys:String>
+    <sys:String x:Key="BtnContinueChanging">继续改设置</sys:String>
+    <sys:String x:Key="VerifyOverallBetter">综合提升约 {0}%</sys:String>
+    <sys:String x:Key="VerifyOverallWorse">综合下降约 {0}%</sys:String>
+    <sys:String x:Key="VerifyOverallSame">综合没有明显变化</sys:String>
+    <sys:String x:Key="VerifyMetricAvgFps">平均帧数</sys:String>
+    <sys:String x:Key="VerifyMetric1Low">1% Low</sys:String>
+    <sys:String x:Key="VerifyMetricP99">P99 帧时间</sys:String>
+    <sys:String x:Key="VerifyMetricLatency">显示延迟</sys:String>
+    <sys:String x:Key="VerifyMetricGpuTime">显卡帧时间</sys:String>
+    <sys:String x:Key="VerifyMetricCpuTime">处理器帧时间</sys:String>
+    <sys:String x:Key="VerifyDeltaUpFps">提升 {0}%</sys:String>
+    <sys:String x:Key="VerifyDeltaDownFps">下降 {0}%</sys:String>
+    <sys:String x:Key="VerifyDeltaUpMs">升高 {0}%</sys:String>
+    <sys:String x:Key="VerifyDeltaDownMs">降低 {0}%</sys:String>
+    <sys:String x:Key="VerifyDeltaSame">基本没变</sys:String>
+    <sys:String x:Key="VerifyMsUnit">{0} 毫秒</sys:String>
+    <sys:String x:Key="VerifyResultHelpLine1Fmt">平均帧数{0}，1% Low {1}，综合取两项的平均。</sys:String>
+    <sys:String x:Key="VerifyResultHelpBody" xml:space="preserve">1% Low：最慢的 1% 画面平均有多少帧，越高越不卡。&#10;P99 帧时间：99% 的画面都在这个时间内完成，越低越流畅。&#10;显示延迟：一帧从开始处理到显示出来，平均要多久。&#10;显卡帧时间：显卡处理一帧，平均要多久。&#10;处理器帧时间：处理器处理一帧，平均要多久。</sys:String>
+
+</ResourceDictionary>
