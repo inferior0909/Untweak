@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.Serialization;
+using Untweak.Tweaks.Gpu;
 
 namespace Untweak.Models
 {
@@ -86,7 +87,7 @@ namespace Untweak.Models
         public bool SystemDriveLowSpace { get; set; }
         public bool PagefileDisabled { get; set; }
 
-        public bool TrimEnabled { get; set; } = true;
+        public bool? TrimEnabled { get; set; }
         public bool RebarEnabled { get; set; }
         public bool RebarCheckSupported { get; set; }
         public bool VrrWindowsEnabled { get; set; }
@@ -100,6 +101,7 @@ namespace Untweak.Models
         public bool IsWifiActive { get; set; }
         public long LinkSpeedMbps { get; set; }
         public bool IsSlowWired => IsEthernetActive && LinkSpeedMbps > 0 && LinkSpeedMbps <= 100;
+        public bool IsWifiOnly => IsWifiActive && !IsEthernetActive;
 
         public bool SecureBootEnabled { get; set; }
         public bool HvciEnabled { get; set; }
@@ -120,8 +122,8 @@ namespace Untweak.Models
     {
         public string Id { get; set; } = string.Empty;
         public TweakScope Scope =>
-            Id.StartsWith("nv.", StringComparison.OrdinalIgnoreCase) ? TweakScope.Nvidia
-            : Id.StartsWith("amd.", StringComparison.OrdinalIgnoreCase) ? TweakScope.Amd
+            GpuTweaks.IsNvidiaId(Id) ? TweakScope.Nvidia
+            : GpuTweaks.IsAmdId(Id) ? TweakScope.Amd
             : TweakScope.Windows;
         public string GroupKey { get; set; } = string.Empty;
         public string TitleKey { get; set; } = string.Empty;
@@ -142,6 +144,10 @@ namespace Untweak.Models
 
         public bool IsDirty =>
             !IsLocked && !string.Equals(SelectedValue, CurrentValue, StringComparison.OrdinalIgnoreCase);
+
+        public bool DiffersFromRecommended =>
+            !IsLocked && !string.IsNullOrEmpty(RecommendedValue) &&
+            !string.Equals(SelectedValue, RecommendedValue, StringComparison.OrdinalIgnoreCase);
 
         public static TweakDescriptor Create(string id, TweakControlKind kind, string groupKey, string titleKey, string helpKey,
             string recommended, string defaultValue, params SelectOption[] options) =>
@@ -164,43 +170,48 @@ namespace Untweak.Models
         [DataMember] public string Hive { get; set; } = string.Empty;
         [DataMember] public string SubKey { get; set; } = string.Empty;
         [DataMember] public string ValueName { get; set; } = string.Empty;
-        [DataMember] public bool Existed { get; set; }
+        [DataMember(IsRequired = true)] public bool Existed { get; set; }
         [DataMember] public string Kind { get; set; } = string.Empty;
         [DataMember] public string? StringValue { get; set; }
         [DataMember] public int? DwordValue { get; set; }
         [DataMember] public long? QwordValue { get; set; }
         [DataMember] public byte[]? BinaryValue { get; set; }
         [DataMember] public string[]? MultiStringValue { get; set; }
+
+        internal bool IsAt(string hive, string subKey, string valueName) => Hive == hive &&
+            string.Equals(SubKey, subKey, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(ValueName, valueName, StringComparison.OrdinalIgnoreCase);
     }
 
     [DataContract]
     public sealed class AccessibilityBackupEntry
     {
-        [DataMember] public uint StickyFlags { get; set; }
-        [DataMember] public bool StickySaved { get; set; }
-        [DataMember] public uint FilterFlags { get; set; }
-        [DataMember] public uint FilterWaitMSec { get; set; }
-        [DataMember] public uint FilterDelayMSec { get; set; }
-        [DataMember] public uint FilterRepeatMSec { get; set; }
-        [DataMember] public uint FilterBounceMSec { get; set; }
-        [DataMember] public bool FilterSaved { get; set; }
-        [DataMember] public uint ToggleFlags { get; set; }
-        [DataMember] public bool ToggleSaved { get; set; }
+        [DataMember(IsRequired = true)] public uint StickyFlags { get; set; }
+        [DataMember(IsRequired = true)] public bool StickySaved { get; set; }
+        [DataMember(IsRequired = true)] public uint FilterFlags { get; set; }
+        [DataMember(IsRequired = true)] public uint FilterWaitMSec { get; set; }
+        [DataMember(IsRequired = true)] public uint FilterDelayMSec { get; set; }
+        [DataMember(IsRequired = true)] public uint FilterRepeatMSec { get; set; }
+        [DataMember(IsRequired = true)] public uint FilterBounceMSec { get; set; }
+        [DataMember(IsRequired = true)] public bool FilterSaved { get; set; }
+        [DataMember(IsRequired = true)] public uint ToggleFlags { get; set; }
+        [DataMember(IsRequired = true)] public bool ToggleSaved { get; set; }
     }
 
     [DataContract]
     public sealed class MouseBackupEntry
     {
-        [DataMember] public int Threshold1 { get; set; }
-        [DataMember] public int Threshold2 { get; set; }
-        [DataMember] public int Speed { get; set; }
+        [DataMember(IsRequired = true)] public int Threshold1 { get; set; }
+        [DataMember(IsRequired = true)] public int Threshold2 { get; set; }
+        [DataMember(IsRequired = true)] public int Speed { get; set; }
     }
 
     [DataContract]
     public sealed class PowerBackupEntry
     {
         [DataMember] public string ActiveSchemeGuid { get; set; } = string.Empty;
-        [DataMember] public string OverlaySchemeGuid { get; set; } = string.Empty;
+        [DataMember] public string OverlaySchemeGuid { get; set; } = string.Empty; // Plugged in
+        [DataMember(EmitDefaultValue = false)] public Guid? BatteryOverlayGuid { get; set; }
     }
 
     [DataContract]
@@ -209,61 +220,61 @@ namespace Untweak.Models
         [DataMember] public string ServiceName { get; set; } = string.Empty;
         [DataMember] public int StartType { get; set; }
         [DataMember] public bool? DelayedAutoStart { get; set; }
-        [DataMember] public bool WasRunning { get; set; }
+        [DataMember(EmitDefaultValue = false)] public bool? WasRunning { get; set; }
     }
 
     [DataContract]
     public sealed class NvDrsBackupEntry
     {
-        [DataMember] public uint SettingId { get; set; }
-        [DataMember] public bool Found { get; set; }
-        [DataMember] public bool WasPredefined { get; set; }
-        [DataMember] public uint U32Value { get; set; }
+        [DataMember(IsRequired = true)] public uint SettingId { get; set; }
+        [DataMember(IsRequired = true)] public bool Found { get; set; }
+        [DataMember(IsRequired = true)] public bool WasPredefined { get; set; }
+        [DataMember(IsRequired = true)] public uint U32Value { get; set; }
     }
 
     [DataContract]
     public sealed class AmdAdlxGroupBackup
     {
-        [DataMember] public int GpuUniqueId { get; set; }
-        [DataMember] public bool AntiLagSupported { get; set; }
-        [DataMember] public bool AntiLagEnabled { get; set; }
-        [DataMember] public bool ChillSupported { get; set; }
-        [DataMember] public bool ChillEnabled { get; set; }
-        [DataMember] public int ChillMinFps { get; set; }
-        [DataMember] public int ChillMaxFps { get; set; }
-        [DataMember] public bool BoostSupported { get; set; }
-        [DataMember] public bool BoostEnabled { get; set; }
-        [DataMember] public int BoostResolution { get; set; }
-        [DataMember] public bool EnhancedSyncSupported { get; set; }
-        [DataMember] public bool EnhancedSyncEnabled { get; set; }
-        [DataMember] public bool VsyncSupported { get; set; }
-        [DataMember] public int VsyncMode { get; set; }
-        [DataMember] public bool FrtcSupported { get; set; }
-        [DataMember] public bool FrtcEnabled { get; set; }
-        [DataMember] public int FrtcFps { get; set; }
-        [DataMember] public bool MlaaSupported { get; set; }
-        [DataMember] public bool MlaaEnabled { get; set; }
-        [DataMember] public bool RsrSupported { get; set; }
-        [DataMember] public bool RsrEnabled { get; set; }
-        [DataMember] public bool AfmfSupported { get; set; }
-        [DataMember] public bool AfmfEnabled { get; set; }
-        [DataMember] public bool TessSupported { get; set; }
-        [DataMember] public int TessMode { get; set; }
-        [DataMember] public bool AfSupported { get; set; }
-        [DataMember] public bool AfEnabled { get; set; }
-        [DataMember] public int AfLevel { get; set; }
+        [DataMember(IsRequired = true)] public int GpuUniqueId { get; set; }
+        [DataMember(IsRequired = true)] public bool AntiLagSupported { get; set; }
+        [DataMember(IsRequired = true)] public bool AntiLagEnabled { get; set; }
+        [DataMember(IsRequired = true)] public bool ChillSupported { get; set; }
+        [DataMember(IsRequired = true)] public bool ChillEnabled { get; set; }
+        [DataMember(IsRequired = true)] public int ChillMinFps { get; set; }
+        [DataMember(IsRequired = true)] public int ChillMaxFps { get; set; }
+        [DataMember(IsRequired = true)] public bool BoostSupported { get; set; }
+        [DataMember(IsRequired = true)] public bool BoostEnabled { get; set; }
+        [DataMember(IsRequired = true)] public int BoostResolution { get; set; }
+        [DataMember(IsRequired = true)] public bool EnhancedSyncSupported { get; set; }
+        [DataMember(IsRequired = true)] public bool EnhancedSyncEnabled { get; set; }
+        [DataMember(IsRequired = true)] public bool VsyncSupported { get; set; }
+        [DataMember(IsRequired = true)] public int VsyncMode { get; set; }
+        [DataMember(IsRequired = true)] public bool FrtcSupported { get; set; }
+        [DataMember(IsRequired = true)] public bool FrtcEnabled { get; set; }
+        [DataMember(IsRequired = true)] public int FrtcFps { get; set; }
+        [DataMember(IsRequired = true)] public bool MlaaSupported { get; set; }
+        [DataMember(IsRequired = true)] public bool MlaaEnabled { get; set; }
+        [DataMember(IsRequired = true)] public bool RsrSupported { get; set; }
+        [DataMember(IsRequired = true)] public bool RsrEnabled { get; set; }
+        [DataMember(IsRequired = true)] public bool AfmfSupported { get; set; }
+        [DataMember(IsRequired = true)] public bool AfmfEnabled { get; set; }
+        [DataMember(IsRequired = true)] public bool TessSupported { get; set; }
+        [DataMember(IsRequired = true)] public int TessMode { get; set; }
+        [DataMember(IsRequired = true)] public bool AfSupported { get; set; }
+        [DataMember(IsRequired = true)] public bool AfEnabled { get; set; }
+        [DataMember(IsRequired = true)] public int AfLevel { get; set; }
     }
 
     [DataContract]
     public sealed class AmdDisplayBackup
     {
-        [DataMember] public ulong DisplayUniqueId { get; set; }
-        [DataMember] public bool FreeSyncSupported { get; set; }
-        [DataMember] public bool FreeSyncEnabled { get; set; }
-        [DataMember] public bool GpuScalingSupported { get; set; }
-        [DataMember] public bool GpuScalingEnabled { get; set; }
-        [DataMember] public bool ScalingModeSupported { get; set; }
-        [DataMember] public int ScalingMode { get; set; }
+        [DataMember(IsRequired = true)] public ulong DisplayUniqueId { get; set; }
+        [DataMember(IsRequired = true)] public bool FreeSyncSupported { get; set; }
+        [DataMember(IsRequired = true)] public bool FreeSyncEnabled { get; set; }
+        [DataMember(IsRequired = true)] public bool GpuScalingSupported { get; set; }
+        [DataMember(IsRequired = true)] public bool GpuScalingEnabled { get; set; }
+        [DataMember(IsRequired = true)] public bool ScalingModeSupported { get; set; }
+        [DataMember(IsRequired = true)] public int ScalingMode { get; set; }
     }
 
     [DataContract]
@@ -287,6 +298,11 @@ namespace Untweak.Models
     [DataContract]
     public sealed class BackupSnapshot
     {
+        // Older files omit InitialRecords. An explicit null still indicates a damaged file.
+        [OnDeserializing]
+        private void BeforeRead(StreamingContext context) =>
+            InitialRecords = new Dictionary<string, TweakBackupRecord>(StringComparer.OrdinalIgnoreCase);
+
         // Restore All keeps this baseline even after individual changes have been undone.
         [DataMember] public Dictionary<string, TweakBackupRecord> InitialRecords { get; set; } =
             new Dictionary<string, TweakBackupRecord>(StringComparer.OrdinalIgnoreCase);
@@ -340,6 +356,8 @@ namespace Untweak.Models
         [DataMember] public VerifyRunMetrics? Before { get; set; }
         [DataMember] public VerifyRunMetrics? After { get; set; }
         [DataMember] public string? PendingRebootBootUtc { get; set; }
+
+        public bool HasResults => Before != null && After != null;
     }
 
     public enum VerifyVerdict

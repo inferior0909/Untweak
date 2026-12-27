@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Untweak.Backup;
 using Untweak.Models;
 using static Untweak.Models.TweakOperationLog;
@@ -36,12 +37,15 @@ namespace Untweak.Tweaks.Gpu
         public const string IdAmdTessellation = "amd.tessellation";
 
         public static bool IsGpuTweakId(string id) => IsNvidiaId(id) || IsAmdId(id);
-        private static bool IsNvidiaId(string id) => id.StartsWith("nv.", StringComparison.OrdinalIgnoreCase);
-        private static bool IsAmdId(string id) => id.StartsWith("amd.", StringComparison.OrdinalIgnoreCase);
+        internal static bool IsNvidiaId(string id) => id.StartsWith("nv.", StringComparison.OrdinalIgnoreCase);
+        internal static bool IsAmdId(string id) => id.StartsWith("amd.", StringComparison.OrdinalIgnoreCase);
+        // The other AMD items belong to the graphics card, not to a display.
+        private static bool IsAmdDisplayId(string id) => id is IdAmdFreeSync or IdAmdScaling;
+        // Switching these changes the recommended values of other items.
+        internal static bool IsVrrSwitch(string id) => id is IdNvGsync or IdAmdFreeSync;
 
         public const int MinFpsCap = 30;
         public const int MaxFpsCap = 1000;
-        private static int ClampFpsCap(int fps) => fps <= 0 ? 0 : Math.Max(MinFpsCap, Math.Min(MaxFpsCap, fps)); // 0 = no cap
 
         private static bool IsAnisotropicLevel(long level) => level is 2 or 4 or 8 or 16;
 
@@ -60,18 +64,17 @@ namespace Untweak.Tweaks.Gpu
             }
         }
 
-        private static int ComputeAutoCap(SystemProfile profile) =>
-            Math.Max((profile.PrimaryMaxHz > 0 ? profile.PrimaryMaxHz : 60) - 3, 57);
+        private static string ComputeAutoCap(SystemProfile profile) =>
+            profile.PrimaryMaxHz is >= MinFpsCap + 3 and <= MaxFpsCap + 3
+                ? (profile.PrimaryMaxHz - 3).ToString() : string.Empty;
 
         public static List<TweakDescriptor> BuildDescriptors(SystemProfile profile)
         {
-            var snap = BackupStore.Load();
             var list = new List<TweakDescriptor>();
             SelectOption[] fpsCapOptions =
             {
                 new SelectOption("0", "OptOffShort"),
-                new SelectOption(ComputeAutoCap(profile).ToString(), string.Empty),
-                new SelectOption("custom", "OptCustom")
+                new SelectOption(ComputeAutoCap(profile), string.Empty)
             };
             TweakDescriptor Item(string id) => list.Find(t => t.Id == id)!;
 
@@ -174,7 +177,8 @@ namespace Untweak.Tweaks.Gpu
                     new SelectOption("dxgi", "OptNvVkDxgi")));
 
                 using var drs = NvidiaDrs.Open();
-                if (drs != null)
+                if (drs == null) list.Clear();
+                else
                 {
                     foreach (var item in list)
                         item.CurrentValue = item.SelectedValue = ReadNvidiaValue(drs, item.Id);
@@ -308,41 +312,27 @@ namespace Untweak.Tweaks.Gpu
                 }
                 else
                 {
-                    list.RemoveAll(t => t.Id == IdAmdFreeSync || t.Id == IdAmdScaling);
+                    list.Clear();
                 }
             }
 
-            foreach (var item in list)
-                item.HasBackup = snap.Records.ContainsKey(item.Id);
             UpdateDynamicRecommendations(list, profile);
             return list;
         }
 
         public static void UpdateDynamicRecommendations(List<TweakDescriptor> gpuTweaks, SystemProfile profile)
         {
-            int autoCap = ComputeAutoCap(profile);
+            string autoCap = ComputeAutoCap(profile);
+            TweakDescriptor? Find(string id) => gpuTweaks.Find(t => t.Id == id);
+            void Recommend(string id, string value) { if (Find(id) is { } item) item.RecommendedValue = value; }
 
-            var gsync = gpuTweaks.Find(t => string.Equals(t.Id, IdNvGsync, StringComparison.OrdinalIgnoreCase));
-            bool nvVrrOn = gsync != null
-                ? (gsync.SelectedValue == "fullscreen" || gsync.SelectedValue == "windowed")
-                : profile.GsyncEnabled;
+            bool nvVrrOn = Find(IdNvGsync) is { } gsync ? gsync.SelectedValue is "fullscreen" or "windowed" : profile.GsyncEnabled;
+            Recommend(IdNvVsync, nvVrrOn ? "on" : "app");
+            Recommend(IdNvMaxFps, nvVrrOn ? autoCap : "0");
 
-            var nvVsync = gpuTweaks.Find(t => string.Equals(t.Id, IdNvVsync, StringComparison.OrdinalIgnoreCase));
-            if (nvVsync != null) nvVsync.RecommendedValue = nvVrrOn ? "on" : "app";
-
-            var nvMaxFps = gpuTweaks.Find(t => string.Equals(t.Id, IdNvMaxFps, StringComparison.OrdinalIgnoreCase));
-            if (nvMaxFps != null) nvMaxFps.RecommendedValue = nvVrrOn ? autoCap.ToString() : "0";
-
-            var fs = gpuTweaks.Find(t => string.Equals(t.Id, IdAmdFreeSync, StringComparison.OrdinalIgnoreCase));
-            bool amdVrrOn = fs != null
-                ? string.Equals(fs.SelectedValue, "true", StringComparison.OrdinalIgnoreCase)
-                : profile.FreeSyncEnabled;
-
-            var amdVsync = gpuTweaks.Find(t => string.Equals(t.Id, IdAmdVsync, StringComparison.OrdinalIgnoreCase));
-            if (amdVsync != null) amdVsync.RecommendedValue = amdVrrOn ? "3" : "1";
-
-            var amdFrtc = gpuTweaks.Find(t => string.Equals(t.Id, IdAmdFrtc, StringComparison.OrdinalIgnoreCase));
-            if (amdFrtc != null) amdFrtc.RecommendedValue = amdVrrOn ? autoCap.ToString() : "0";
+            bool amdVrrOn = Find(IdAmdFreeSync) is { } freeSync ? freeSync.SelectedValue == "true" : profile.FreeSyncEnabled;
+            Recommend(IdAmdVsync, amdVrrOn ? "3" : "1");
+            Recommend(IdAmdFrtc, amdVrrOn ? autoCap : "0");
         }
 
         // Settings kept in a single driver value. The first option is the default: values and options not listed count as it.
@@ -384,7 +374,7 @@ namespace Untweak.Tweaks.Gpu
             ("app", NvidiaDrs.VAL_VSYNC_PASSIVE, NvidiaDrs.VAL_VSYNC_TEAR_STANDARD)
         };
 
-        private static string ReadNvidiaValue(NvidiaDrs drs, string id)
+        internal static string ReadNvidiaValue(NvidiaDrs drs, string id)
         {
             if (NvSimpleSettings.TryGetValue(id, out var simple))
             {
@@ -409,14 +399,12 @@ namespace Untweak.Tweaks.Gpu
                         return "default";
                     return Array.Find(ShaderCacheSizes, s => s.Value == sc).Option ?? "default";
                 case IdNvGsync:
-                    bool r1 = drs.TryReadDword(NvidiaDrs.SET_VRR_MODE, out var vrrMode, out _);
-                    bool r2 = drs.TryReadDword(NvidiaDrs.SET_GSYNC_GLOBAL_FEATURE, out var gsyncFeat, out _);
-                    bool r3 = drs.TryReadDword(NvidiaDrs.SET_GSYNC_APP_MODE, out var appMode, out _);
-                    if (!r1 && !r2 && !r3) return "off";
-                    if (vrrMode == 0 && gsyncFeat == 0 && appMode == 0) return "off";
+                    // A value that cannot be read counts as 0
+                    drs.TryReadDword(NvidiaDrs.SET_VRR_MODE, out var vrrMode, out _);
+                    drs.TryReadDword(NvidiaDrs.SET_GSYNC_GLOBAL_FEATURE, out var gsyncFeat, out _);
+                    drs.TryReadDword(NvidiaDrs.SET_GSYNC_APP_MODE, out var appMode, out _);
                     if (vrrMode == 2 || appMode == 2) return "windowed";
-                    if (vrrMode > 0 || gsyncFeat > 0 || appMode > 0) return "fullscreen";
-                    return "off";
+                    return vrrMode > 0 || gsyncFeat > 0 || appMode > 0 ? "fullscreen" : "off";
                 case IdNvVsync:
                 {
                     bool isAdaptive = drs.TryReadDword(NvidiaDrs.SET_VSYNC_TEAR_CONTROL, out var tear, out _) &&
@@ -458,18 +446,16 @@ namespace Untweak.Tweaks.Gpu
             return Fail(id, "Unknown GPU tweak: " + id);
         }
 
-        public static TweakOperationLog Restore(string id, bool zh, string? backupPath = null)
+        public static TweakOperationLog Restore(string id, bool zh, string? backupPath = null, bool restoreAll = false)
         {
-            var rec = BackupStore.GetRecord(id, backupPath);
+            var rec = BackupStore.GetRecord(id, backupPath, restoreAll);
             if (rec == null)
-                return Ok(id, zh ? "无原始快照，已跳过。" : "No snapshot; skipped.");
-
-            // Saved only by early versions. Not for the code below, which would call it restored and delete the record.
-            if (string.Equals(id, IdNvScaling, StringComparison.OrdinalIgnoreCase))
-                return Fail(id, zh ? "这是早期版本留下的缩放备份，现在的版本无法还原，请在 NVIDIA App 中设置缩放。" : "This scaling backup was made by an early version and can no longer be restored. Set scaling in NVIDIA App.");
+                return Fail(id, zh ? "找不到原始快照。" : "No snapshot found.");
 
             if (IsNvidiaId(id))
             {
+                if (!HasOriginal(id, rec))
+                    return Fail(id, zh ? "NVIDIA 备份不完整或与设置不符。" : "Incomplete or mismatched NVIDIA backup.");
                 using var drs = NvidiaDrs.Open();
                 if (drs == null)
                     return Fail(id, "Failed to open nvapi64.dll.");
@@ -487,17 +473,9 @@ namespace Untweak.Tweaks.Gpu
                 if (adlx == null)
                     return Fail(id, "Failed to open amdadlx64.dll.");
 
-                bool ok;
-                if (string.Equals(id, IdAmdFreeSync, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(id, IdAmdScaling, StringComparison.OrdinalIgnoreCase))
-                {
-                    ok = adlx.RestoreDisplays(rec.AmdDisplays ?? new List<AmdDisplayBackup>(), id);
-                }
-                else
-                {
-                    ok = adlx.RestoreGroups(rec.AmdGroups, id);
-                }
-
+                bool ok = IsAmdDisplayId(id)
+                    ? adlx.RestoreDisplays(rec.AmdDisplays ?? new List<AmdDisplayBackup>(), id)
+                    : adlx.RestoreGroups(rec.AmdGroups, id);
                 if (!ok)
                     return Fail(id, "ADLX restore failed.");
                 BackupStore.RemoveRecord(id, backupPath);
@@ -507,21 +485,35 @@ namespace Untweak.Tweaks.Gpu
             return Fail(id, "Unknown GPU tweak: " + id);
         }
 
-        private static TweakOperationLog ApplyNvidia(string id, string targetValue, bool zh, string? backupPath)
+        internal static TweakBackupRecord Capture(string id, NvidiaDrs? drs, AmdAdlx? adlx)
         {
-            if (string.Equals(id, IdNvScaling, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(id, IdNvScalingDevice, StringComparison.OrdinalIgnoreCase))
+            if (IsAmdId(id))
             {
-                return Fail(id, zh
-                    ? "NVIDIA 未向第三方开放缩放接口，请在 NVIDIA App（系统 → 显示器 → 缩放）或 NVIDIA 控制面板（显示 → 调整桌面尺寸和位置）中设置。"
-                    : "NVIDIA does not expose display scaling via public NVAPI. Set it in NVIDIA App (System → Displays → Scaling) or NVIDIA Control Panel (Display → Adjust desktop size and position).");
+                if (adlx == null) throw new InvalidOperationException("AMD driver unavailable.");
+                if (IsAmdDisplayId(id))
+                {
+                    var displays = adlx.CaptureAllDisplayBackups();
+                    if (!displays.Exists(d => AmdAdlx.HasSetting(d, id)))
+                        throw new InvalidOperationException("Cannot read AMD display settings.");
+                    return new TweakBackupRecord { AmdDisplays = displays };
+                }
+                var groups = adlx.CaptureAllGpuGroups();
+                if (!groups.Exists(g => AmdAdlx.HasSetting(g, id))) throw new InvalidOperationException("Cannot read AMD graphics settings.");
+                return new TweakBackupRecord { AmdGroups = groups };
             }
 
-            using var drs = NvidiaDrs.Open();
-            if (drs == null)
-                return Fail(id, "Failed to initialize nvapi64.dll.");
+            if (drs == null) throw new InvalidOperationException("NVIDIA driver unavailable.");
+            var backupIds = NvidiaSettingIds(id);
+            if (backupIds.Length == 0)
+                throw new ArgumentException("Unknown NVIDIA tweak: " + id);
+            var rec = new TweakBackupRecord();
+            foreach (var sid in backupIds)
+                rec.NvSettings.Add(drs.CaptureSetting(sid));
+            return rec;
+        }
 
-            uint[] backupIds = id switch
+        private static uint[] NvidiaSettingIds(string id) =>
+            id switch
             {
                 IdNvLowLatency => new[] { NvidiaDrs.SET_PRERENDER_LIMIT, NvidiaDrs.SET_ULL_CPL_STATE, NvidiaDrs.SET_ULL_ENABLED },
                 IdNvShaderCache => new[] { NvidiaDrs.SET_SHADER_CACHE_ENABLE, NvidiaDrs.SET_SHADER_CACHE_MAX_SIZE },
@@ -533,16 +525,86 @@ namespace Untweak.Tweaks.Gpu
                 _ => NvSimpleSettings.TryGetValue(id, out var s) ? new[] { s.Setting } : Array.Empty<uint>()
             };
 
-            if (backupIds.Length == 0)
-                return Fail(id, "Unknown NVIDIA tweak: " + id);
-
-            BackupStore.EnsureSaved(id, () =>
+        // Each AMD snapshot contains every setting. Compare only the fields this item restores.
+        internal static IEnumerable<object> AmdValues(string id, TweakBackupRecord record)
+        {
+            if (IsAmdDisplayId(id))
             {
-                var rec = new TweakBackupRecord();
-                foreach (var sid in backupIds)
-                    rec.NvSettings.Add(drs.CaptureSetting(sid));
-                return rec;
-            }, backupPath);
+                if (record.AmdDisplays == null) yield break;
+                foreach (var d in record.AmdDisplays.Where(d => AmdAdlx.HasSetting(d, id)).OrderBy(d => d.DisplayUniqueId))
+                {
+                    if (id == IdAmdFreeSync)
+                        yield return (d.DisplayUniqueId, d.FreeSyncEnabled);
+                    else
+                        yield return (d.DisplayUniqueId, d.ScalingMode, d.GpuScalingSupported, d.GpuScalingEnabled);
+                }
+                yield break;
+            }
+
+            foreach (var g in record.AmdGroups.Where(g => AmdAdlx.HasSetting(g, id)).OrderBy(g => g.GpuUniqueId))
+            {
+                yield return g.GpuUniqueId;
+                yield return id switch
+                {
+                    IdAmdAntiLag => (g.AntiLagEnabled, g.ChillEnabled, g.ChillMinFps, g.ChillMaxFps, g.BoostEnabled, g.BoostResolution),
+                    IdAmdCleanup => (g.BoostEnabled, g.BoostResolution, g.RsrEnabled, g.AfmfEnabled),
+                    IdAmdVsync => (g.VsyncMode, g.EnhancedSyncEnabled),
+                    IdAmdFrtc => (g.FrtcEnabled, g.FrtcFps),
+                    IdAmdEnhancedSync => g.EnhancedSyncEnabled,
+                    IdAmdAnisotropic => (g.AfEnabled, g.AfLevel),
+                    IdAmdMlaa => g.MlaaEnabled,
+                    IdAmdTessellation => g.TessMode,
+                    _ => throw new ArgumentException("Unknown AMD tweak: " + id)
+                };
+            }
+        }
+
+        internal static bool AddMissingDevices(TweakBackupRecord saved, TweakBackupRecord current)
+        {
+            string id = current.TweakId;
+            bool changed = false;
+            if (IsAmdDisplayId(id))
+            {
+                saved.AmdDisplays ??= new List<AmdDisplayBackup>();
+                foreach (var d in current.AmdDisplays!.FindAll(d => AmdAdlx.HasSetting(d, id)))
+                {
+                    if (saved.AmdDisplays.Exists(s => s.DisplayUniqueId == d.DisplayUniqueId && AmdAdlx.HasSetting(s, id))) continue;
+                    saved.AmdDisplays.RemoveAll(s => s.DisplayUniqueId == d.DisplayUniqueId);
+                    saved.AmdDisplays.Add(d);
+                    changed = true;
+                }
+            }
+            else
+            {
+                foreach (var g in current.AmdGroups)
+                {
+                    if (!AmdAdlx.HasSetting(g, id) || saved.AmdGroups.Exists(s => s.GpuUniqueId == g.GpuUniqueId && AmdAdlx.HasSetting(s, id))) continue;
+                    saved.AmdGroups.RemoveAll(s => s.GpuUniqueId == g.GpuUniqueId);
+                    saved.AmdGroups.Add(g);
+                    changed = true;
+                }
+            }
+            return changed;
+        }
+
+        internal static bool HasOriginal(string id, TweakBackupRecord rec)
+        {
+            if (IsAmdId(id))
+                return IsAmdDisplayId(id)
+                    ? rec.AmdDisplays?.Exists(d => AmdAdlx.HasSetting(d, id)) == true
+                    : rec.AmdGroups?.Exists(g => AmdAdlx.HasSetting(g, id)) == true;
+
+            var ids = NvidiaSettingIds(id);
+            return ids.Length > 0 && rec.NvSettings?.Count == ids.Length &&
+                Array.TrueForAll(ids, sid => rec.NvSettings.Exists(s => s != null && s.SettingId == sid));
+        }
+
+        private static TweakOperationLog ApplyNvidia(string id, string targetValue, bool zh, string? backupPath)
+        {
+            using var drs = NvidiaDrs.Open();
+            if (drs == null)
+                return Fail(id, "Failed to initialize nvapi64.dll.");
+            BackupStore.EnsureSaved(id, () => Capture(id, drs, null), backupPath);
 
             int rc = NvidiaDrs.NVAPI_OK;
             switch (id)
@@ -556,12 +618,6 @@ namespace Untweak.Tweaks.Gpu
                     else return Fail(id, "Invalid low latency mode: " + targetValue);
 
                     int cplRc = drs.SetDword(NvidiaDrs.SET_ULL_CPL_STATE, cplVal);
-                    if (cplRc == NvidiaDrs.NVAPI_SETTING_NOT_FOUND)
-                    {
-                        return Fail(id, zh
-                            ? "当前 NVIDIA 驱动未向第三方开放「低延迟模式」的同步写入，请直接在 NVIDIA App 或 NVIDIA 控制面板中修改。"
-                            : "Current NVIDIA driver does not expose Low Latency Mode sync via public NVAPI; change it directly in NVIDIA App or NVIDIA Control Panel.");
-                    }
                     if (cplRc != NvidiaDrs.NVAPI_OK)
                     {
                         rc = cplRc;
@@ -572,12 +628,6 @@ namespace Untweak.Tweaks.Gpu
                     if (rc == NvidiaDrs.NVAPI_OK)
                     {
                         int ullRc = drs.SetDword(NvidiaDrs.SET_ULL_ENABLED, ullVal);
-                        if (targetValue == "ultra" && ullRc == NvidiaDrs.NVAPI_SETTING_NOT_FOUND)
-                        {
-                            return Fail(id, zh
-                                ? "当前 NVIDIA 驱动未向外部接口开放「超高」档位，请在 NVIDIA 控制面板手动设置或改用「开」。"
-                                : "Current NVIDIA driver does not expose Ultra via public NVAPI; use On or set Ultra in NVIDIA Control Panel.");
-                        }
                         if (targetValue == "ultra" || ullRc != NvidiaDrs.NVAPI_SETTING_NOT_FOUND)
                             rc = ullRc;
                     }
@@ -592,12 +642,13 @@ namespace Untweak.Tweaks.Gpu
                     }
                     else if (targetValue == "default")
                     {
-                        drs.DeleteOrRestoreDefault(NvidiaDrs.SET_SHADER_CACHE_ENABLE);
-                        drs.DeleteOrRestoreDefault(NvidiaDrs.SET_SHADER_CACHE_MAX_SIZE);
+                        rc = drs.DeleteOrRestoreDefault(NvidiaDrs.SET_SHADER_CACHE_ENABLE);
+                        if (rc == NvidiaDrs.NVAPI_OK) rc = drs.DeleteOrRestoreDefault(NvidiaDrs.SET_SHADER_CACHE_MAX_SIZE);
                     }
                     else
                     {
-                        drs.DeleteOrRestoreDefault(NvidiaDrs.SET_SHADER_CACHE_ENABLE);
+                        rc = drs.DeleteOrRestoreDefault(NvidiaDrs.SET_SHADER_CACHE_ENABLE);
+                        if (rc != NvidiaDrs.NVAPI_OK) break;
                         int size = Array.FindIndex(ShaderCacheSizes, s => s.Option == targetValue);
                         if (size < 0) return Fail(id, "Invalid shader cache size: " + targetValue);
                         rc = drs.SetDword(NvidiaDrs.SET_SHADER_CACHE_MAX_SIZE, ShaderCacheSizes[size].Value);
@@ -626,16 +677,13 @@ namespace Untweak.Tweaks.Gpu
                     break;
                 }
                 case IdNvMaxFps:
-                    if (int.TryParse(targetValue, out int fps) && fps >= 0)
-                        rc = drs.SetDword(NvidiaDrs.SET_MAX_FRAME_RATE, (uint)ClampFpsCap(fps));
-                    else
-                        return Fail(id, "Invalid max frame rate: " + targetValue);
+                    rc = drs.SetDword(NvidiaDrs.SET_MAX_FRAME_RATE, uint.Parse(targetValue)); // 0 = no cap
                     break;
                 case IdNvAnisotropic:
                     if (targetValue == "app")
                     {
                         rc = drs.SetDword(NvidiaDrs.SET_AF_MODE, 0);
-                        drs.DeleteOrRestoreDefault(NvidiaDrs.SET_AF_LEVEL);
+                        if (rc == NvidiaDrs.NVAPI_OK) rc = drs.DeleteOrRestoreDefault(NvidiaDrs.SET_AF_LEVEL);
                     }
                     else if (targetValue == "off")
                     {
@@ -655,7 +703,7 @@ namespace Untweak.Tweaks.Gpu
                     }
                     break;
                 case IdNvThreadedOpt:
-                    if (targetValue == "auto") drs.DeleteOrRestoreDefault(NvidiaDrs.SET_THREADED_OPT);
+                    if (targetValue == "auto") rc = drs.DeleteOrRestoreDefault(NvidiaDrs.SET_THREADED_OPT);
                     else rc = drs.SetDword(NvidiaDrs.SET_THREADED_OPT, targetValue == "on" ? NvidiaDrs.VAL_THREADED_OPT_ENABLE : NvidiaDrs.VAL_THREADED_OPT_DISABLE);
                     break;
                 default:
@@ -671,22 +719,14 @@ namespace Untweak.Tweaks.Gpu
             if (saveRc != NvidiaDrs.NVAPI_OK)
                 return Fail(id, $"NvAPI_DRS_SaveSettings failed ({saveRc}).");
 
-            string expected = targetValue;
-            if (string.Equals(id, IdNvMaxFps, StringComparison.OrdinalIgnoreCase) && int.TryParse(targetValue, out int expectedFps))
-                expected = ClampFpsCap(expectedFps).ToString();
-
             using (var verifyDrs = NvidiaDrs.Open())
             {
-                if (verifyDrs != null)
-                {
-                    string readBack = ReadNvidiaValue(verifyDrs, id);
-                    if (!string.Equals(readBack, expected, StringComparison.OrdinalIgnoreCase))
-                    {
-                        return Fail(id, zh
-                            ? "NVIDIA 驱动保存后校验未生效，请在 NVIDIA App 或 NVIDIA 控制面板中确认。"
-                            : "NVIDIA setting did not persist after save; check NVIDIA App or NVIDIA Control Panel.");
-                    }
-                }
+                if (verifyDrs == null) return Fail(id, zh ? "无法重新读取 NVIDIA 设置。" : "Cannot verify NVIDIA settings.");
+                string readBack = ReadNvidiaValue(verifyDrs, id);
+                if (!string.Equals(readBack, targetValue, StringComparison.OrdinalIgnoreCase))
+                    return Fail(id, zh
+                        ? "NVIDIA 驱动保存后校验未生效，请在 NVIDIA App 或 NVIDIA 控制面板中确认。"
+                        : "NVIDIA setting did not persist after save; check NVIDIA App or NVIDIA Control Panel.");
             }
 
             return Ok(id, zh ? "已保存到 NVIDIA 驱动配置。" : "Saved to NVIDIA driver settings.");
@@ -706,55 +746,23 @@ namespace Untweak.Tweaks.Gpu
             if (adlx == null)
                 return Fail(id, "Failed to initialize amdadlx64.dll.");
 
-            bool ok = false;
-            if (string.Equals(id, IdAmdFreeSync, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(id, IdAmdScaling, StringComparison.OrdinalIgnoreCase))
+            BackupStore.EnsureSaved(id, () => Capture(id, null, adlx), backupPath);
+            bool on = string.Equals(targetValue, "true", StringComparison.OrdinalIgnoreCase);
+            bool isNumber = int.TryParse(targetValue, out int number) && number >= 0;
+            bool ok = id switch
             {
-                BackupStore.EnsureSaved(id, () => new TweakBackupRecord { AmdDisplays = adlx.CaptureAllDisplayBackups() }, backupPath);
-                if (string.Equals(id, IdAmdFreeSync, StringComparison.OrdinalIgnoreCase))
-                    ok = adlx.ApplyFreeSync(string.Equals(targetValue, "true", StringComparison.OrdinalIgnoreCase));
-                else if (int.TryParse(targetValue, out int sm) && sm >= 0 && sm <= 2)
-                    ok = adlx.ApplyScalingMode(sm);
-            }
-            else
-            {
-                BackupStore.EnsureSaved(id, () => new TweakBackupRecord { AmdGroups = adlx.CaptureAllGpuGroups() }, backupPath);
-
-                switch (id)
-                {
-                    case IdAmdAntiLag:
-                        ok = adlx.ApplyAntiLag(string.Equals(targetValue, "true", StringComparison.OrdinalIgnoreCase));
-                        break;
-                    case IdAmdCleanup:
-                        ok = adlx.ApplyCleanup();
-                        break;
-                    case IdAmdVsync:
-                        if (int.TryParse(targetValue, out int vm)) ok = adlx.ApplyVsyncMode(vm);
-                        break;
-                    case IdAmdFrtc:
-                        if (int.TryParse(targetValue, out int fps) && fps >= 0)
-                        {
-                            int clamped = ClampFpsCap(fps);
-                            ok = adlx.ApplyFrtc(clamped > 0, clamped);
-                        }
-                        break;
-                    case IdAmdEnhancedSync:
-                        ok = adlx.ApplyEnhancedSync(string.Equals(targetValue, "true", StringComparison.OrdinalIgnoreCase));
-                        break;
-                    case IdAmdAnisotropic:
-                        if (targetValue == "app")
-                            ok = adlx.ApplyAnisotropic(false, 0);
-                        else if (int.TryParse(targetValue, out int af) && IsAnisotropicLevel(af))
-                            ok = adlx.ApplyAnisotropic(true, af);
-                        break;
-                    case IdAmdMlaa:
-                        ok = adlx.ApplyMlaa(string.Equals(targetValue, "true", StringComparison.OrdinalIgnoreCase));
-                        break;
-                    case IdAmdTessellation:
-                        if (int.TryParse(targetValue, out int tm)) ok = adlx.ApplyTessellationMode(tm);
-                        break;
-                }
-            }
+                IdAmdFreeSync => adlx.ApplyFreeSync(on),
+                IdAmdScaling => isNumber && number <= 2 && adlx.ApplyScalingMode(number),
+                IdAmdAntiLag => adlx.ApplyAntiLag(on),
+                IdAmdCleanup => adlx.ApplyCleanup(),
+                IdAmdVsync => isNumber && adlx.ApplyVsyncMode(number),
+                IdAmdFrtc => isNumber && adlx.ApplyFrtc(number > 0, number),
+                IdAmdEnhancedSync => adlx.ApplyEnhancedSync(on),
+                IdAmdAnisotropic => targetValue == "app" ? adlx.ApplyAnisotropic(false, 0) : IsAnisotropicLevel(number) && adlx.ApplyAnisotropic(true, number),
+                IdAmdMlaa => adlx.ApplyMlaa(on),
+                IdAmdTessellation => isNumber && adlx.ApplyTessellationMode(number),
+                _ => false
+            };
 
             return ok
                 ? Ok(id, zh ? "已应用 AMD 驱动设置。" : "AMD setting applied.")

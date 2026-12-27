@@ -67,7 +67,7 @@ namespace Untweak.Views
         private TextBlock? _countdownNumberText;
         private Border? _progressFillBorder;
 
-        public bool IsTestActive => _phase == TestPhase.WaitingKey || _phase == TestPhase.Running;
+        public bool IsTestActive => _phase != TestPhase.Idle;
 
         public VerifyView()
         {
@@ -161,23 +161,19 @@ namespace Untweak.Views
             bool stateChanged = !_initialized || prevDirty != newDirty || prevBackup != backupCount;
             _initialized = true;
 
-            if (stateChanged && !IsTestActive && _phase != TestPhase.Starting && !_manualStepOverride)
+            bool justApplied = _currentStep == VerifyStep.Apply && newDirty == 0 && backupCount > 0 && prevDirty > 0;
+            if (stateChanged && !IsTestActive && (!_manualStepOverride || justApplied))
             {
-                _currentStep = ComputeDefaultStep(VerifyStore.Load());
-            }
-            else if (stateChanged && !IsTestActive && _phase != TestPhase.Starting && _currentStep == VerifyStep.Apply && newDirty == 0 && backupCount > 0 && prevDirty > 0)
-            {
-                // Auto-advance from Apply to After right after applying changes
                 _manualStepOverride = false;
                 _currentStep = ComputeDefaultStep(VerifyStore.Load());
             }
 
-            Render();
+            if (IsVisible) Render(); // OnTabShown draws it otherwise
         }
 
         public void OnTabShown()
         {
-            if (!IsTestActive && _phase != TestPhase.Starting)
+            if (!IsTestActive)
             {
                 _manualStepOverride = false;
                 _inlineWarningKey = null;
@@ -204,7 +200,9 @@ namespace Untweak.Views
             if (fg == IntPtr.Zero)
                 return;
 
-            NativeMethods.GetWindowThreadProcessId(fg, out uint pid);
+            // Store games sit inside a frame window that belongs to another process
+            IntPtr storeApp = NativeMethods.FindWindowExW(fg, IntPtr.Zero, "Windows.UI.Core.CoreWindow", null);
+            NativeMethods.GetWindowThreadProcessId(storeApp != IntPtr.Zero ? storeApp : fg, out uint pid);
             if (pid == 0 || pid == _currentPid)
                 return;
 
@@ -240,18 +238,19 @@ namespace Untweak.Views
 
         private void SelectStepManually(VerifyStep step)
         {
-            if (IsTestActive || _phase == TestPhase.Starting)
+            if (IsTestActive)
                 return;
 
-            _inlineWarningKey = null;
+            bool needsBefore = step == VerifyStep.After && VerifyStore.Load().Before == null;
+            _inlineWarningKey = needsBefore ? "VerifyBeforeRequired" : null;
             _manualStepOverride = true;
-            _currentStep = step;
+            _currentStep = needsBefore ? VerifyStep.Before : step;
             Render();
         }
 
         private VerifyStep ComputeDefaultStep(VerifyStoreState store)
         {
-            if (store.Before != null && store.After != null)
+            if (store.HasResults)
                 return VerifyStep.Result;
 
             if (store.Before == null)
@@ -276,22 +275,19 @@ namespace Untweak.Views
             UiHelpers.CloseActiveHelpPopup();
 
             var store = VerifyStore.Load();
-            if (_currentStep == VerifyStep.Result && (store.Before == null || store.After == null))
+            if (_currentStep == VerifyStep.Result && !store.HasResults)
                 _currentStep = ComputeDefaultStep(store);
             int dirtyCount = GetDirtyTweaks().Count;
 
             bool beforeDone = store.Before != null;
-            bool applyDone = (store.Before != null && store.After != null)
-                             || (store.Before != null && dirtyCount == 0 && _backupCount > 0);
+            bool applyDone = store.HasResults || (beforeDone && dirtyCount == 0 && _backupCount > 0);
             bool afterDone = store.After != null;
-
-            bool locked = IsTestActive || _phase == TestPhase.Starting;
 
             bool[] doneFlags = { beforeDone, applyDone, afterDone };
             for (int i = 0; i < _stepTiles.Length; i++)
             {
                 var (tile, badge, label) = _stepTiles[i];
-                ApplyStepTileStyle(tile, badge, label, (i + 1).ToString(), _currentStep == (VerifyStep)(i + 1), doneFlags[i], locked);
+                ApplyStepTileStyle(tile, badge, label, (i + 1).ToString(), _currentStep == (VerifyStep)(i + 1), doneFlags[i], IsTestActive);
             }
 
             _countdownNumberText = null;
@@ -349,7 +345,7 @@ namespace Untweak.Views
         private UIElement BuildTestView(VerifyStep step, VerifyStoreState store)
         {
             bool isBefore = step == VerifyStep.Before;
-            bool hasResults = store.Before != null && store.After != null;
+            bool hasResults = store.HasResults;
 
             var grid = UiHelpers.MakeGrid("* Auto");
 
@@ -387,10 +383,8 @@ namespace Untweak.Views
                     _backupCount == 1 ? Loc.Get("VerifyChangedWarnPreOne") : Loc.Format("VerifyChangedWarnPre", _backupCount),
                     Loc.Get("VerifyChangedWarnBold"),
                     Loc.Get("VerifyChangedWarnPost"));
-            else if (!isBefore && VerifyStore.IsRebootStillPending())
-                AddLine(Loc.Get("VerifyRebootFirst"));
-
-            AddLine(Loc.Get(isBefore ? "VerifyBeforeLine1" : "VerifyAfterLine1"));
+            AddLine(Loc.Get(VerifyStore.IsRebootStillPending(store) ? "VerifyRebootFirst" :
+                isBefore ? "VerifyBeforeLine1" : "VerifyAfterLine1"));
             AddLine(
                 Loc.Get("VerifyBeforeLine2Pre"),
                 Loc.Get("VerifyBeforeLine2Bold1"),
@@ -521,7 +515,7 @@ namespace Untweak.Views
         {
             bool isZh = Loc.IsZh;
             var dirty = GetDirtyTweaks();
-            bool hasResults = store.Before != null && store.After != null;
+            bool hasResults = store.HasResults;
 
             var root = UiHelpers.MakeGrid("", dirty.Count == 0 ? "" : "Auto * Auto", new Thickness(40));
 
@@ -867,7 +861,6 @@ namespace Untweak.Views
                 }
                 else
                     state.After = metrics;
-                VerifyStore.Save(state);
 
                 try { SystemSounds.Asterisk.Play(); } catch { }
 
@@ -877,6 +870,7 @@ namespace Untweak.Views
                     ? VerifyStep.Result
                     : ComputeDefaultStep(state);
                 Render();
+                VerifyStore.Save(state);
             }));
         }
 

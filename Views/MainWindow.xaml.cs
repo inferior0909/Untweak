@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using Untweak.Backup;
@@ -26,11 +25,15 @@ namespace Untweak.Views
         private List<TweakDescriptor> _gpuTweaks = new List<TweakDescriptor>();
         private readonly List<TweakOperationLog> _lastLogs = new List<TweakOperationLog>();
         private int _backupCount;
+        private string _shownBackupErrors = string.Empty;
         private bool _isBusy;
 
         public MainWindow()
         {
             InitializeComponent();
+            // On a small or strongly scaled screen, centering the full size would push the title buttons off the top
+            Width = Math.Min(Width, SystemParameters.WorkArea.Width);
+            Height = Math.Min(Height, SystemParameters.WorkArea.Height);
 
             SourceInitialized += MainWindow_SourceInitialized;
             StateChanged += MainWindow_StateChanged;
@@ -136,8 +139,9 @@ namespace Untweak.Views
         {
             if (WindowState == WindowState.Maximized)
             {
+                // A maximized window reaches past the screen edges by its frame: the resize border plus 4 of padding
                 var pad = SystemParameters.WindowResizeBorderThickness;
-                WindowOuterBorder.Padding = new Thickness(pad.Left + 3, pad.Top + 3, pad.Right + 3, pad.Bottom + 3);
+                WindowOuterBorder.Padding = new Thickness(pad.Left + 4, pad.Top + 4, pad.Right + 4, pad.Bottom + 4);
             }
             else
             {
@@ -175,18 +179,29 @@ namespace Untweak.Views
             BtnTheme.Content = Loc.Get(Loc.IsDarkTheme ? "BtnThemeLight" : "BtnThemeDark");
         }
 
-        /// <summary>Re-reads the system. Unapplied edits survive, except for the items <paramref name="done"/> just settled.</summary>
-        private async Task RefreshStateAsync(IEnumerable<TweakOperationLog>? done = null)
+        private async Task RefreshStateAsync()
         {
-            var settled = (done ?? Enumerable.Empty<TweakOperationLog>()).Where(l => l.Success).Select(l => l.TweakId).ToList();
+            if (_isBusy) return;
+            SetBusy(true);
+            try { await RefreshStateAsync(Array.Empty<TweakOperationLog>()); }
+            finally { SetBusy(false); }
+        }
+
+        /// <summary>Re-reads the system. Unapplied edits survive, except for the items <paramref name="done"/> just settled.</summary>
+        private async Task RefreshStateAsync(IEnumerable<TweakOperationLog> done)
+        {
+            var settled = done.Where(l => l.Success).Select(l => l.TweakId).ToList();
             bool zh = Loc.IsZh;
             var data = await Task.Run(() =>
             {
                 var p = SystemChecker.RunAll(zh);
                 var wt = WindowsTweaks.BuildDescriptors(p);
                 var gt = GpuTweaks.BuildDescriptors(p);
-                int backupCount = BackupStore.Count();
-                return (p, wt, gt, backupCount);
+                var errors = new List<string>();
+                try { errors = BackupStore.SaveInitial(p, wt.Concat(gt)); }
+                catch (Exception ex) { errors.Add(ex.Message); }
+                var backup = BackupStore.Load();
+                return (p, wt, gt, backup, errors);
             });
 
             var edits = _winTweaks.Concat(_gpuTweaks)
@@ -194,18 +209,29 @@ namespace Untweak.Views
                 .ToDictionary(t => t.Id, t => t.SelectedValue, StringComparer.OrdinalIgnoreCase);
 
             _profile = data.p;
+            if (zh != Loc.IsZh) SystemChecker.BuildCheckCards(_profile, Loc.IsZh); // Language switched while reading
             _winTweaks = data.wt;
             _gpuTweaks = data.gt;
-            _backupCount = data.backupCount;
 
             foreach (var t in _winTweaks.Concat(_gpuTweaks))
+            {
+                t.HasBackup = data.backup.Records.ContainsKey(t.Id);
                 if (!t.IsLocked && edits.TryGetValue(t.Id, out var v)) t.SelectedValue = v;
+            }
+            _backupCount = _winTweaks.Concat(_gpuTweaks).Count(t => t.HasBackup);
 
             UpdateThemeButtonText();
             CheckView.UpdateData(_profile);
-            WindowsView.UpdateData(_winTweaks, _profile, _backupCount, _isBusy);
-            GpuView.UpdateData(_gpuTweaks, _profile, _backupCount, _isBusy);
+            int restoreCount = data.backup.InitialRecords.Count;
+            WindowsView.UpdateData(_winTweaks, _profile, restoreCount, _isBusy);
+            GpuView.UpdateData(_gpuTweaks, _profile, restoreCount, _isBusy);
             UpdateSidebarBadges();
+            // A value that can never be saved would otherwise bring this up after every refresh.
+            string backupErrors = string.Join(Environment.NewLine, data.errors);
+            if (backupErrors == _shownBackupErrors) return;
+            _shownBackupErrors = backupErrors;
+            if (backupErrors.Length > 0)
+                UiHelpers.ShowErrorDialog(this, Loc.Get("InitialBackupFailed"), backupErrors);
         }
 
         private void ReRenderAllViews()
@@ -239,6 +265,11 @@ namespace Untweak.Views
         private async Task<WorkerResponse?> RunWorkerAsync(WorkerRequest req, string? doneKey = null, TweaksPageView? page = null)
         {
             if (_isBusy) return null;
+            if (VerifyPageView.IsTestActive)
+            {
+                UiHelpers.ShowErrorDialog(this, Loc.Get("VerifyTitle"), Loc.Get("VerifyTestInProgress"));
+                return null;
+            }
             SetBusy(true);
             try
             {
@@ -248,7 +279,7 @@ namespace Untweak.Views
                 var resp = await Task.Run(() => ElevationWorker.Execute(req, out canceled));
                 if (canceled)
                 {
-                    page?.SetStatusMessage(Loc.Get("StatusUacCanceled"));
+                    page?.SetStatusMessage(() => Loc.Get("StatusUacCanceled"));
                     return null;
                 }
 
@@ -258,12 +289,15 @@ namespace Untweak.Views
 
                 if (_winTweaks.Concat(_gpuTweaks).Any(t => t.RequiresReboot && resp.Logs.Any(l => l.Success && l.TweakId == t.Id)))
                     VerifyStore.MarkRebootPending();
+                if (req.Action == "restore_all" && resp.Success)
+                    foreach (var item in _winTweaks.Concat(_gpuTweaks)) item.SelectedValue = item.CurrentValue;
                 await RefreshStateAsync(resp.Logs);
 
                 int ok = resp.Logs.Count(l => l.Success);
                 int fail = resp.Logs.Count - ok;
                 string partialKey = doneKey == "StatusRestoredOk" ? "StatusRestorePartial" : "StatusDonePartial";
-                page?.SetStatusMessage(fail > 0 ? Loc.Format(partialKey, ok, fail) : Loc.Format(doneKey, ok));
+                page?.SetStatusMessage(() => fail > 0 ? Loc.Format(partialKey, ok, fail) : Loc.Format(doneKey, ok));
+                if (page == null && fail > 0) UiHelpers.ShowOperationLogDialog(this, _lastLogs); // The Verify page has no status text
                 return resp;
             }
             finally

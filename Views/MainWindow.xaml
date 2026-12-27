@@ -7,7 +7,6 @@
         Width="1120" Height="740"
         MinWidth="840" MinHeight="555"
         WindowStartupLocation="CenterScreen"
-        WindowStyle="None"
         Background="{DynamicResource bg}"
         FontFamily="{StaticResource AppFont}"
         UseLayoutRounding="True"
@@ -15,6 +14,7 @@
         TextOptions.TextFormattingMode="Display"
         TextOptions.TextRenderingMode="ClearType">
 
+    <!-- WindowChrome hides the standard title bar. WindowStyle="None" on top of it would maximize the window behind the taskbar. -->
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="44"
                             ResizeBorderThickness="6"

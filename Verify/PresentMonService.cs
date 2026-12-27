@@ -57,6 +57,7 @@ namespace Untweak.Verify
                 return null;
 
             var headers = headerLine!.Split(',');
+            bool appFirst = headers[0].Trim('\uFEFF', '"', ' ').Equals("Application", StringComparison.OrdinalIgnoreCase);
             int msIdx = -1;
             int swapIdx = -1;
             int latencyIdx = -1;
@@ -85,6 +86,15 @@ namespace Untweak.Verify
                     continue;
 
                 var fields = line.Split(',');
+                // Only the application name can span extra columns in PresentMon output.
+                if (appFirst && fields.Length > headers.Length)
+                {
+                    int extra = fields.Length - headers.Length;
+                    while (extra > 0 && !fields[extra].EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
+                           !(fields[0].StartsWith("\"", StringComparison.Ordinal) && fields[extra].EndsWith("\"", StringComparison.Ordinal)))
+                        extra--;
+                    if (extra > 0) Array.Copy(fields, extra, fields, 0, headers.Length);
+                }
                 if (msIdx >= fields.Length)
                     continue;
 
@@ -116,8 +126,11 @@ namespace Untweak.Verify
                 AddField(group.CpuBusy, cpuIdx);
             }
 
-            var best = groups.Values.OrderByDescending(g => g.FrameTimes.Count).FirstOrDefault();
-            if (best == null || best.FrameTimes.Count < MinimumFramesRequired)
+            // The first and last presents need not land exactly on the capture boundaries.
+            var best = groups.Values.Where(g => g.FrameTimes.Count >= MinimumFramesRequired &&
+                g.FrameTimes.Sum() >= (CaptureDurationSeconds - 1) * 1000)
+                .OrderByDescending(g => g.FrameTimes.Count).FirstOrDefault();
+            if (best == null)
                 return null;
 
             int n = best.FrameTimes.Count;
@@ -135,6 +148,8 @@ namespace Untweak.Verify
                 FrameCount = n
             };
         }
+
+        private static bool IsNoChange(int roundedPercent) => Math.Abs(roundedPercent) < 3;
 
         public static VerifyComparison Compare(VerifyRunMetrics before, VerifyRunMetrics after)
         {
@@ -155,7 +170,7 @@ namespace Untweak.Verify
             double overallExact = (cmp.AvgFps.DeltaPercentExact + cmp.OnePercentLow.DeltaPercentExact) / 2.0;
             int overallRounded = (int)Math.Round(overallExact, MidpointRounding.AwayFromZero);
             cmp.OverallDeltaRounded = overallRounded;
-            cmp.OverallVerdict = Math.Abs(overallRounded) < 3
+            cmp.OverallVerdict = IsNoChange(overallRounded)
                 ? VerifyVerdict.NoChange
                 : (overallRounded > 0 ? VerifyVerdict.Better : VerifyVerdict.Worse);
 
@@ -166,7 +181,7 @@ namespace Untweak.Verify
         {
             double exactPct = (available && b > 0.0) ? (a / b - 1.0) * 100.0 : 0.0;
             int rounded = (int)Math.Round(exactPct, MidpointRounding.AwayFromZero);
-            bool isNoChange = !available || Math.Abs(rounded) < 3;
+            bool isNoChange = !available || IsNoChange(rounded);
             bool isWorse = !isNoChange && (higherIsBetter ? rounded < 0 : rounded > 0);
 
             return new VerifyMetricDiff
@@ -312,7 +327,7 @@ namespace Untweak.Verify
                         return 2;
                     }
 
-                    writer.WriteLine("STARTED");
+                    SafeWriteLine(writer, "STARTED"); // If the app is already gone, the read below ends at once and stops PresentMon
 
                     Task<string?> pipeTask = reader.ReadLineAsync();
                     _ = pipeTask.ContinueWith(t => { _ = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
@@ -323,6 +338,12 @@ namespace Untweak.Verify
                     {
                         StopPresentMonProcess(proc, exePath);
                         return 0;
+                    }
+
+                    if (proc.ExitCode != 0)
+                    {
+                        SafeWriteLine(writer, $"ERROR:PresentMon exited with code {proc.ExitCode}.");
+                        return 3;
                     }
 
                     VerifyRunMetrics? metrics;
@@ -391,7 +412,7 @@ namespace Untweak.Verify
             catch { }
         }
 
-        private static string GetAdminBaseDirectory() =>
+        internal static string GetAdminBaseDirectory() =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Untweak");
 
         private static void EnsureNotReparsePointIfExists(string path)
@@ -404,7 +425,7 @@ namespace Untweak.Verify
             }
         }
 
-        private static void EnsureProtectedDirectory(string dirPath, bool allowUsersReadExecute)
+        internal static void EnsureProtectedDirectory(string dirPath, bool allowUsersReadExecute)
         {
             var admins = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
             EnsureNotReparsePointIfExists(dirPath);
@@ -445,7 +466,7 @@ namespace Untweak.Verify
         }
 
         private static bool TryParseFiniteDouble(string raw, out double value) =>
-            double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out value) && !double.IsNaN(value) && !double.IsInfinity(value);
+            double.TryParse(raw.Trim('"'), NumberStyles.Float, CultureInfo.InvariantCulture, out value) && !double.IsNaN(value) && !double.IsInfinity(value);
 
         private static string SanitizeSingleLine(string text) =>
             (text ?? string.Empty).Replace("\r", " ").Replace("\n", " ").Trim();
@@ -527,7 +548,12 @@ namespace Untweak.Verify
             {
                 if (SystemChecker.IsProcessElevated())
                 {
-                    _inProcessTask = Task.Run(() => PresentMonService.RunElevatedVerifySession(pipeName));
+                    _inProcessTask = Task.Factory.StartNew(() =>
+                    {
+                        // Closing the app must not cut this off before PresentMon is stopped and its file deleted.
+                        Thread.CurrentThread.IsBackground = false;
+                        return PresentMonService.RunElevatedVerifySession(pipeName);
+                    }, TaskCreationOptions.LongRunning);
                 }
                 else
                 {

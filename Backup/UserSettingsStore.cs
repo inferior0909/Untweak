@@ -48,7 +48,7 @@ namespace Untweak.Backup
 
             int? appsUseLight = RegistryHelper.ReadDword(
                 RegistryHive.CurrentUser,
-                @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+                WindowsTweaks.PersonalizeKey,
                 "AppsUseLightTheme");
             return appsUseLight == 0;
         }
@@ -56,7 +56,7 @@ namespace Untweak.Backup
         public static void SaveLanguage(string lang)
         {
             var s = Load();
-            s.Language = lang == "en-US" ? "en-US" : "zh-CN";
+            s.Language = lang;
             Save(s);
         }
 

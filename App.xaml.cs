@@ -20,7 +20,7 @@ namespace Untweak
 {
     public partial class App : Application
     {
-        private Mutex? _instanceMutex; // Held until the process ends
+        private Mutex? _instanceMutex; // Held while the window is open
 
         [DllImport("kernel32.dll")]
         private static extern bool AttachConsole(int dwProcessId);
@@ -69,16 +69,25 @@ namespace Untweak
             main.Show();
         }
 
+        protected override void OnExit(ExitEventArgs e)
+        {
+            _instanceMutex?.Dispose(); // Stopping PresentMon can outlast the window; the app can be opened again meanwhile
+            base.OnExit(e);
+        }
+
         private static void BringExistingInstanceToFront()
         {
             try
             {
                 int currentPid = Process.GetCurrentProcess().Id;
-                foreach (var proc in Process.GetProcessesByName("Untweak"))
+                // By window title, because either copy may have been renamed, e.g. "Untweak (1).exe".
+                // A File Explorer window showing a folder named Untweak has the same title.
+                foreach (var proc in Process.GetProcesses())
                 {
-                    if (proc.Id != currentPid && proc.MainWindowHandle != IntPtr.Zero)
+                    if (proc.Id != currentPid && proc.MainWindowTitle == "Untweak" && proc.ProcessName != "explorer")
                     {
-                        NativeMethods.ShowWindow(proc.MainWindowHandle, NativeMethods.SW_RESTORE);
+                        if (NativeMethods.IsIconic(proc.MainWindowHandle)) // Restoring a maximized window would shrink it
+                            NativeMethods.ShowWindow(proc.MainWindowHandle, NativeMethods.SW_RESTORE);
                         NativeMethods.SetForegroundWindow(proc.MainWindowHandle);
                         break;
                     }
@@ -141,24 +150,122 @@ namespace Untweak
             string merged2 = RegistryHelper.UpsertSemicolonSetting("SwapEffectUpgradeEnable=0;VRROptimizeEnable=1;", "SwapEffectUpgradeEnable", "1");
             Check("Semicolon.UpdateExisting",
                 merged2 == "SwapEffectUpgradeEnable=1;VRROptimizeEnable=1;", merged2);
+            var currentDx = new RegistryBackupEntry { Existed = true, StringValue = merged2 };
+            WindowsTweaks.RestoreWindowedOption(new RegistryBackupEntry(), currentDx);
+            bool keptVrr = currentDx.Existed && currentDx.StringValue == "VRROptimizeEnable=1;";
+            WindowsTweaks.RestoreWindowedOption(new RegistryBackupEntry { Existed = true, StringValue = "SwapEffectUpgradeEnable=0;VRROptimizeEnable=0;" }, currentDx);
+            bool putBack = currentDx.StringValue == "VRROptimizeEnable=1;SwapEffectUpgradeEnable=0;";
+            currentDx.StringValue = "SwapEffectUpgradeEnable=1;";
+            WindowsTweaks.RestoreWindowedOption(new RegistryBackupEntry(), currentDx);
+            Check("Restore.WindowedOnly", keptVrr && putBack && !currentDx.Existed, "keep unrelated settings, remove new overrides");
+            Check("Restore.AccessibilityPopupsOnly", WindowsTweaks.RestorePopupFlags(0x23, 0x0c) == 0x2f &&
+                WindowsTweaks.RestorePopupFlags(0x2f, 0) == 0x23, "keep the feature and unrelated flags");
 
             // BackupStore round-trip + never-overwrite-first-baseline check (in temp dir)
             string tmpJson = Path.Combine(Path.GetTempPath(), $"untweak_sc_{Guid.NewGuid():N}.json");
             try
             {
-                bool first = BackupStore.EnsureSaved("test.item", () => new TweakBackupRecord
-                {
-                    RegistryEntries = { new RegistryBackupEntry { Hive = "HKCU", SubKey = "Software\\Test", ValueName = "V", Existed = true, Kind = "DWord", DwordValue = 7 } }
-                }, tmpJson);
-                bool second = BackupStore.EnsureSaved("test.item", () => new TweakBackupRecord
-                {
-                    RegistryEntries = { new RegistryBackupEntry { Hive = "HKCU", SubKey = "Software\\Test", ValueName = "V", Existed = true, Kind = "DWord", DwordValue = 99 } }
-                }, tmpJson);
-                var rec = BackupStore.GetRecord("test.item", tmpJson);
-                bool preserved = first && !second && rec?.RegistryEntries[0].DwordValue == 7;
-                BackupStore.RemoveRecord("test.item", tmpJson);
+                const string speedId = WindowsTweaks.IdMouseSpeed;
+                bool first = BackupStore.EnsureSaved(speedId, () => new TweakBackupRecord { MouseSpeed = 7 }, tmpJson);
+                bool second = BackupStore.EnsureSaved(speedId, () => new TweakBackupRecord { MouseSpeed = 9 }, tmpJson);
+                var rec = BackupStore.GetRecord(speedId, tmpJson);
+                bool preserved = first && !second && rec?.MouseSpeed == 7;
+                BackupStore.RemoveRecord(speedId, tmpJson);
                 bool removed = BackupStore.Count(tmpJson) == 0;
-                Check("BackupStore.RoundTripAndNoOverwrite", preserved && removed, $"first={first} second={second} val={rec?.RegistryEntries[0].DwordValue} removed={removed}");
+                Check("BackupStore.RoundTripAndNoOverwrite", preserved && removed, $"first={first} second={second} val={rec?.MouseSpeed} removed={removed}");
+                File.WriteAllText(tmpJson, "{\"Records\":{\"win.mouse_speed\":{\"MouseSpeed\":8}}}");
+                BackupStore.RemoveRecord(speedId, tmpJson);
+                BackupStore.EnsureSaved(speedId, () => new TweakBackupRecord { MouseSpeed = 12 }, tmpJson);
+                bool distinct = BackupStore.GetRecord(speedId, tmpJson)?.MouseSpeed == 12 &&
+                                BackupStore.GetRecord(speedId, tmpJson, restoreAll: true)?.MouseSpeed == 8;
+                BackupStore.RemoveRecord(speedId, tmpJson);
+                Check("Restore.BaselineAndIndividual", distinct && BackupStore.LoadStrict(tmpJson).InitialRecords[speedId].MouseSpeed == 8,
+                    "first baseline survives a later per-item undo");
+
+                // Saved by a build that still noted "was running" and had no battery power mode
+                var saved = JsonFile.FromString<TweakBackupRecord>(
+                    "{\"Power\":{\"ActiveSchemeGuid\":\"381b4222-f694-41f0-9685-ff5bb260df2e\",\"OverlaySchemeGuid\":\"ded574b5-45a0-4f42-8737-46345c09c238\"}," +
+                    "\"Services\":[{\"DelayedAutoStart\":true,\"ServiceName\":\"WSearch\",\"StartType\":2,\"WasRunning\":false}]}")!;
+                Check("Backup.EarlierFormatStillReads", WindowsTweaks.HasOriginal(WindowsTweaks.IdPowerMode, saved) && saved.Power!.BatteryOverlayGuid == null &&
+                    WindowsTweaks.HasOriginal(WindowsTweaks.IdWsearch, saved) && saved.Services[0].DelayedAutoStart == true && saved.Services[0].WasRunning == false, "power plan and search service");
+                const string powerId = WindowsTweaks.IdPowerMode;
+                BackupStore.EnsureSaved(powerId, () => new TweakBackupRecord { Power = saved.Power }, tmpJson);
+                TweakBackupRecord PowerWithBattery(Guid mode) => new TweakBackupRecord { Power = new PowerBackupEntry
+                    { ActiveSchemeGuid = WindowsTweaks.HighPerfSchemeGuid.ToString(), OverlaySchemeGuid = Guid.Empty.ToString(), BatteryOverlayGuid = mode } };
+                BackupStore.EnsureSaved(powerId, () => PowerWithBattery(Guid.Empty), tmpJson);
+                BackupStore.EnsureSaved(powerId, () => PowerWithBattery(WindowsTweaks.BestPerformanceOverlayGuid), tmpJson);
+                var power = BackupStore.GetRecord(powerId, tmpJson, restoreAll: true)!.Power!;
+                Check("Backup.BatteryModeUpgrade", power.BatteryOverlayGuid == Guid.Empty &&
+                    power.ActiveSchemeGuid == saved.Power!.ActiveSchemeGuid && power.OverlaySchemeGuid == saved.Power.OverlaySchemeGuid &&
+                    BackupStore.GetRecord(powerId, tmpJson)!.Power!.BatteryOverlayGuid == Guid.Empty,
+                    "fill an unknown battery mode once and keep both original plugged-in values");
+
+                var testProfile = new SystemProfile();
+                var readErrors = new List<TweakOperationLog>();
+                File.WriteAllText(tmpJson, "{\"Records\":{\"win.mouse_speed\":{\"MouseSpeed\":" +
+                    WindowsTweaks.ReadCurrentValue(speedId) + "}}}");
+                BackupStore.RemoveRecord(speedId, tmpJson);
+                Check("Restore.LegacyNoChanges", BackupStore.RestoreAllIds(BackupStore.LoadStrict(tmpJson), testProfile, readErrors).Count == 0 &&
+                    readErrors.Count == 0, "no repeated restore after undoing a legacy record");
+
+                File.Delete(tmpJson);
+                var supported = new[] { new TweakDescriptor { Id = speedId }, new TweakDescriptor { Id = "locked", IsLocked = true } };
+                var errors = BackupStore.SaveInitial(testProfile, supported, tmpJson);
+                var initial = BackupStore.LoadStrict(tmpJson);
+                bool unchanged = initial.Records.Count == 0 && initial.InitialRecords.Count == 1 &&
+                                 BackupStore.RestoreAllIds(initial, testProfile, readErrors).Count == 0;
+                if (unchanged)
+                {
+                    initial.InitialRecords[speedId].MouseSpeed = 99; // Simulate a difference without writing to Windows.
+                    BackupStore.Save(initial, tmpJson);
+                    BackupStore.SaveInitial(testProfile, supported, tmpJson);
+                }
+                Check("Restore.FirstLaunchAndExternalChange", unchanged &&
+                    BackupStore.RestoreAllIds(BackupStore.LoadStrict(tmpJson), testProfile, readErrors).SequenceEqual(new[] { speedId }) && readErrors.Count == 0,
+                    $"unchanged={unchanged} errors=[{string.Join(",", errors)}]");
+
+                var otherCard = new BackupSnapshot { InitialRecords = { [GpuTweaks.IdNvVsync] = new TweakBackupRecord() }, Records = { [GpuTweaks.IdNvVsync] = new TweakBackupRecord() } };
+                Check("Restore.OtherBrandSkipped",
+                    BackupStore.RestoreAllIds(otherCard, new SystemProfile { GpuVendor = GpuVendor.Amd }, readErrors).Count == 0 && readErrors.Count == 0 &&
+                    BackupStore.RestoreAllIds(otherCard, new SystemProfile { GpuVendor = GpuVendor.Nvidia }, readErrors).Count == 1,
+                    "a card of another brand is skipped, the same brand is not");
+
+                const string tips = WindowsTweaks.IdTipsAds;
+                RegistryBackupEntry Tip(string name, int value) => new RegistryBackupEntry
+                    { Hive = "HKCU", SubKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\ContentDeliveryManager", ValueName = name, Existed = true, Kind = "DWord", DwordValue = value };
+                BackupStore.EnsureSaved(tips, () => new TweakBackupRecord { RegistryEntries = { Tip("SoftLandingEnabled", 1) } }, tmpJson);
+                BackupStore.RemoveRecord(tips, tmpJson);
+                BackupStore.EnsureSaved(tips, () => new TweakBackupRecord { RegistryEntries = { Tip("SoftLandingEnabled", 0), Tip("SilentInstalledAppsEnabled", 1) } }, tmpJson);
+                var baseline = BackupStore.GetRecord(tips, tmpJson, restoreAll: true)!.RegistryEntries;
+                Check("Restore.UpgradeMissingValues", baseline.Count == 2 && baseline.All(r => r.DwordValue == 1) &&
+                    BackupStore.GetRecord(tips, tmpJson)!.RegistryEntries[0].DwordValue == 0, "keep earlier values and add new ones");
+
+                const string sync = GpuTweaks.IdAmdFreeSync;
+                AmdDisplayBackup Display(ulong id, bool on) => new AmdDisplayBackup
+                    { DisplayUniqueId = id, FreeSyncSupported = true, FreeSyncEnabled = on };
+                BackupStore.EnsureSaved(sync, () => new TweakBackupRecord
+                    { AmdDisplays = new List<AmdDisplayBackup> { Display(1, false) } }, tmpJson);
+                BackupStore.EnsureSaved(sync, () => new TweakBackupRecord
+                    { AmdDisplays = new List<AmdDisplayBackup> { Display(1, true), Display(2, true) } }, tmpJson);
+                bool BothDisplays(bool all) => BackupStore.GetRecord(sync, tmpJson, all)?.AmdDisplays is { Count: 2 } displays &&
+                    !displays[0].FreeSyncEnabled && displays[1].DisplayUniqueId == 2 && displays[1].FreeSyncEnabled;
+                Check("Restore.NewDisplay", BothDisplays(true) && BothDisplays(false), "both snapshots include newly connected displays");
+                var originalSync = BackupStore.GetRecord(sync, tmpJson, true)!;
+                var changedSync = BackupStore.GetRecord(sync, tmpJson)!;
+                changedSync.AmdDisplays!.Reverse();
+                changedSync.AmdDisplays[0].ScalingMode = 2;
+                bool SameSync() => GpuTweaks.AmdValues(sync, originalSync).SequenceEqual(GpuTweaks.AmdValues(sync, changedSync));
+                bool sameSync = SameSync();
+                changedSync.AmdDisplays[0].FreeSyncEnabled = false;
+                Check("Restore.AmdRelevantValues", sameSync && !SameSync(), "ignore display order and unrelated changes");
+
+                var nvBackup = new TweakBackupRecord { NvSettings = {
+                    new NvDrsBackupEntry { SettingId = NvidiaDrs.SET_VSYNC_MODE },
+                    new NvDrsBackupEntry { SettingId = NvidiaDrs.SET_VSYNC_TEAR_CONTROL } } };
+                bool validNv = GpuTweaks.HasOriginal(GpuTweaks.IdNvVsync, nvBackup);
+                nvBackup.NvSettings[1].SettingId = NvidiaDrs.SET_VSYNC_MODE;
+                Check("Restore.NvidiaSettingIds", validNv && !GpuTweaks.HasOriginal(GpuTweaks.IdNvVsync, nvBackup) &&
+                    !GpuTweaks.HasOriginal(GpuTweaks.IdNvShaderCache, nvBackup), "refuse mismatched or duplicate settings");
             }
             finally
             {
@@ -178,13 +285,57 @@ namespace Untweak
                 bool kept = refused && File.ReadAllText(tmpBad) == "{damaged" && badLogs.Count == 1 && !badLogs[0].Success;
 
                 File.Delete(tmpBad);
-                BackupStore.EnsureSaved("win.test", () => new TweakBackupRecord
+                var broken = new BackupSnapshot();
+                broken.Records["win.test"] = new TweakBackupRecord
                 {
                     RegistryEntries = { new RegistryBackupEntry { Hive = "HKLM", SubKey = "SOFTWARE\\UntweakSelfCheck", ValueName = "HwSchMode", Existed = false } }
-                }, tmpBad);
+                };
+                broken.Records[WindowsTweaks.IdPowerMode] = new TweakBackupRecord
+                {
+                    Power = new PowerBackupEntry { ActiveSchemeGuid = Guid.Empty.ToString(), OverlaySchemeGuid = Guid.Empty.ToString() }
+                };
+                broken.Records[WindowsTweaks.IdMouseSpeed] = new TweakBackupRecord();
+                BackupStore.Save(broken, tmpBad);
                 var foreignLogs = ElevationWorker.ExecuteInProcess(restoreReq).Logs;
-                bool blocked = foreignLogs.Count == 1 && !foreignLogs[0].Success && BackupStore.Count(tmpBad) == 1;
+                bool blocked = foreignLogs.Count == 1 && !foreignLogs[0].Success && BackupStore.Count(tmpBad) == 3;
                 Check("Restore.DamagedOrForeignBackup", kept && blocked, $"kept={kept} blocked={blocked}");
+                var invalid = WindowsTweaks.Restore(WindowsTweaks.IdPowerMode, true, tmpBad);
+                Check("Restore.InvalidPowerPlan", !invalid.Success && BackupStore.GetRecord(WindowsTweaks.IdPowerMode, tmpBad) != null,
+                    "invalid plan refused and retained");
+                bool rejected = false;
+                try
+                {
+                    BackupStore.EnsureSaved(WindowsTweaks.IdHags, () => new TweakBackupRecord
+                    {
+                        RegistryEntries = { new RegistryBackupEntry { Hive = "HKLM", SubKey = @"SYSTEM\CurrentControlSet\Control\GraphicsDrivers",
+                            ValueName = "HwSchMode", Existed = true, Kind = "None" } }
+                    }, tmpBad);
+                }
+                catch (IOException) { rejected = true; }
+                Check("Backup.UnrestorableValue", rejected && BackupStore.Count(tmpBad) == 3, "reject before creating an undo record");
+                Check("Restore.EmptyRecord", !WindowsTweaks.Restore(WindowsTweaks.IdMouseSpeed, true, tmpBad).Success &&
+                    BackupStore.GetRecord(WindowsTweaks.IdMouseSpeed, tmpBad) != null, "incomplete undo retained");
+                bool Refused(string json)
+                {
+                    File.WriteAllText(tmpBad, json);
+                    try { BackupStore.LoadStrict(tmpBad); return false; }
+                    catch (IOException) { return File.ReadAllText(tmpBad) == json; }
+                }
+                Check("Backup.MissingFields", Refused("{\"InitialRecords\":null,\"Records\":{}}") &&
+                    Refused("""{"Records":{"win.tips_ads":{"RegistryEntries":[null]}}}""") &&
+                    Refused("{\"Records\":{\"win.hags\":{\"RegistryEntries\":[{\"Kind\":\"DWord\",\"DwordValue\":1}]}}}"),
+                    "missing existence flag cannot authorize deleting a value");
+                Check("Backup.MissingOriginals",
+                    Refused("""{"Records":{"win.mouse_accel":{"Mouse":{}}}}""") &&
+                    Refused("""{"Records":{"win.mouse_accel":{"Mouse":{"Threshold1":0,"Threshold2":0}}}}""") &&
+                    Refused("""{"Records":{"win.accessibility_popups":{"Accessibility":{"StickySaved":true,"FilterSaved":true,"ToggleSaved":true}}}}""") &&
+                    Refused("""{"Records":{"nv.max_fps":{"NvSettings":[{"SettingId":277041154}]}}}""") &&
+                    Refused("""{"Records":{"amd.anti_lag":{"AmdGroups":[{"GpuUniqueId":1,"AntiLagSupported":true}]}}}""") &&
+                    Refused("""{"Records":{"amd.freesync":{"AmdDisplays":[{"DisplayUniqueId":1,"FreeSyncSupported":true}]}}}"""),
+                    "missing numbers and switches are not zero or false");
+                File.WriteAllText(tmpBad, """{"Records":{"win.mouse_accel":{"Mouse":{"Threshold1":0,"Threshold2":0,"Speed":0}}}}""");
+                Check("Backup.ExplicitZeros", BackupStore.GetRecord(WindowsTweaks.IdMouseAccel, tmpBad)?.Mouse is
+                    { Threshold1: 0, Threshold2: 0, Speed: 0 }, "explicit zeros are valid");
             }
             finally
             {
@@ -203,11 +354,10 @@ namespace Untweak
             Check("Worker.SplitAndFailure",
                 adminPart.Count == 2 && userPart.Count == 1 && userPart.ContainsKey(WindowsTweaks.IdMouseAccel) && deadLogs.Count == 3 && deadLogs.All(l => !l.Success),
                 $"admin=[{string.Join(",", adminPart.Keys)}] user=[{string.Join(",", userPart.Keys)}] failed={deadLogs.Count}");
-
             // CPU families by name, laptop X3D and i5 without efficiency cores included
             string[] x3dYes = { "AMD Ryzen 9 7950X3D 16-Core Processor", "AMD Ryzen 9 7945HX3D with Radeon Graphics", "AMD Ryzen 9 9955HX3D 16-Core Processor" };
-            string[] hybridYes = { "12th Gen Intel(R) Core(TM) i5-12600K", "12th Gen Intel(R) Core(TM) i5-12450H", "12th Gen Intel(R) Core(TM) i5-1240P", "13th Gen Intel(R) Core(TM) i5-13400F", "Intel(R) Core(TM) Ultra 7 265KF" };
-            string[] hybridNo = { "12th Gen Intel(R) Core(TM) i5-12400F", "12th Gen Intel(R) Core(TM) i5-12490F", "Intel(R) Core(TM) i7-10700K" };
+            string[] hybridYes = { "12th Gen Intel(R) Core(TM) i5-12600K", "12th Gen Intel(R) Core(TM) i5-12450H", "12th Gen Intel(R) Core(TM) i5-1240P", "13th Gen Intel(R) Core(TM) i5-13400F", "Intel(R) Core(TM) Ultra 7 265KF", "Intel(R) Core(TM) 7 240H", "12th Gen Intel(R) Core(TM) i3-1215U" };
+            string[] hybridNo = { "12th Gen Intel(R) Core(TM) i5-12400F", "12th Gen Intel(R) Core(TM) i5-12490F", "Intel(R) Core(TM) i7-10700K", "12th Gen Intel(R) Core(TM) i3-12100F" };
             var badCpus = x3dYes.Where(n => !SystemChecker.IsDualCcdX3D(n))
                 .Concat(new[] { "AMD Ryzen 7 9800X3D 8-Core Processor" }.Where(SystemChecker.IsDualCcdX3D))
                 .Concat(hybridYes.Where(n => !SystemChecker.IsHybridCore(n)))
@@ -215,11 +365,21 @@ namespace Untweak
             Check("Cpu.NamePatterns", badCpus.Count == 0, $"bad=[{string.Join(",", badCpus)}]");
 
             const string NtfsOn = "NTFS DisableDeleteNotify = 0  (Enabled)\r\nReFS DisableDeleteNotify = ";
+            Check("Rebar.OnlySupportedCards",
+                new[] { "RTX 5060 Ti", "RTX 3050 Laptop GPU", "NVIDIA RTX A2000", "RX 5700 XT", "RX 9070", "Intel(R) Arc(TM) B580 Graphics", "Intel(R) Arc(TM) A370M Graphics" }.All(SystemChecker.SupportsRebar) &&
+                !new[] { "GTX 1660", "RTX 2060", "Quadro RTX 4000", "RX 580", "AMD Radeon(TM) Graphics", "Intel(R) UHD Graphics 770", "Intel(R) Arc(TM) 140V GPU", "Intel(R) Arc(TM) B390 GPU", "" }.Any(SystemChecker.SupportsRebar),
+                "no BIOS advice for cards without the feature");
             Check("Trim.NtfsLineDecides",
-                !SystemChecker.IsTrimDisabled(NtfsOn + "1") && !SystemChecker.IsTrimDisabled(NtfsOn + "0") &&
-                SystemChecker.IsTrimDisabled("NTFS DisableDeleteNotify = 1\r\nReFS DisableDeleteNotify = 0") &&
-                SystemChecker.IsTrimDisabled("DisableDeleteNotify = 1"),
-                "ReFS off alone is not a problem");
+                SystemChecker.ParseTrimEnabled(NtfsOn + "1") == true && SystemChecker.ParseTrimEnabled(NtfsOn + "0") == true &&
+                SystemChecker.ParseTrimEnabled("NTFS DisableDeleteNotify = 1\r\nReFS DisableDeleteNotify = 0") == false &&
+                SystemChecker.ParseTrimEnabled("DisableDeleteNotify = 1") == false &&
+                SystemChecker.ParseTrimEnabled("ReFS DisableDeleteNotify = 0") == null &&
+                SystemChecker.ParseTrimEnabled("Access is denied.") == null && SystemChecker.ParseTrimEnabled("") == null,
+                "unknown unless NTFS or the legacy value is present");
+            Check("Restore.NvidiaMissingSetting",
+                NvidiaDrs.RestoreResult(true, NvidiaDrs.NVAPI_SETTING_NOT_FOUND) != NvidiaDrs.NVAPI_OK &&
+                NvidiaDrs.RestoreResult(false, NvidiaDrs.NVAPI_SETTING_NOT_FOUND) == NvidiaDrs.NVAPI_OK &&
+                NvidiaDrs.RestoreResult(false, -1) == -1, "only an already absent override can be ignored");
 
             // Synthetic Windows 10 + Intel Hybrid compatibility guards
             var simWin10 = new SystemProfile
@@ -234,6 +394,15 @@ namespace Untweak
             var simWinOpt = simTweaks.FirstOrDefault(t => t.Id == WindowsTweaks.IdWindowedGameOpt);
             var simTips10 = simTweaks.FirstOrDefault(t => t.Id == WindowsTweaks.IdTipsAds);
             var simHags10 = simTweaks.FirstOrDefault(t => t.Id == WindowsTweaks.IdHags);
+            var cap = new TweakDescriptor { ControlKind = TweakControlKind.FpsCap };
+            var plan = simTweaks.First(t => t.Id == WindowsTweaks.IdPowerMode);
+            Check("Worker.RejectInvalidValues", !ElevationWorker.Accepts(simWinOpt, "true") &&
+                !ElevationWorker.Accepts(null, "true") && !ElevationWorker.Accepts(simHags10, "treu") &&
+                ElevationWorker.Accepts(plan, "balanced") && !ElevationWorker.Accepts(plan, "unknown") &&
+                ElevationWorker.Accepts(cap, "0") && ElevationWorker.Accepts(cap, "300") &&
+                !ElevationWorker.Accepts(cap, "29") && !ElevationWorker.Accepts(cap, "1001") &&
+                !ElevationWorker.ExecuteInProcess(new WorkerRequest { Action = "unknown" }).Success,
+                "locked, unknown and invalid requests cannot change settings");
             bool guardsOk = simPow?.Severity == CheckSeverity.Warn &&
                             simPow?.HelpKey == "ChkPowerPlanHybridWin10Guide" &&
                             simWinOpt?.IsLocked == true &&
@@ -276,6 +445,10 @@ namespace Untweak
                 $"unsupported='{VrrCard(false).ValueText}' supported='{VrrCard(true).ValueText}'");
 
             var simGpuProfile = new SystemProfile { PrimaryMaxHz = 300, GsyncEnabled = false, FreeSyncEnabled = false };
+            Check("Gpu.AmdDiscreteAfterIntegrated",
+                !SystemChecker.SelectAmdAdapter(simGpuProfile, "AMD Radeon Graphics") &&
+                SystemChecker.SelectAmdAdapter(simGpuProfile, "AMD Radeon RX 7800 XT") && simGpuProfile.GpuShortName == "RX 7800 XT",
+                simGpuProfile.GpuShortName);
             var nvSim = new List<TweakDescriptor>
             {
                 new TweakDescriptor { Id = GpuTweaks.IdNvGsync, SelectedValue = "off" },
@@ -305,6 +478,18 @@ namespace Untweak
             Check("Gpu.DynamicRecommendations", nvOffOk && nvOnOk && nvBackOffOk && amdOnOk && amdOffOk,
                 $"nvOff={nvOffOk} nvOn={nvOnOk} nvBack={nvBackOffOk} amdOn={amdOnOk} amdOff={amdOffOk}");
 
+            nvSim[0].SelectedValue = "fullscreen";
+            amdSim[0].SelectedValue = "true";
+            bool CapsMatch(int hz, string capValue)
+            {
+                simGpuProfile.PrimaryMaxHz = hz;
+                GpuTweaks.UpdateDynamicRecommendations(nvSim, simGpuProfile);
+                GpuTweaks.UpdateDynamicRecommendations(amdSim, simGpuProfile);
+                return nvSim[2].RecommendedValue == capValue && amdSim[2].RecommendedValue == capValue;
+            }
+            Check("Gpu.RefreshRateLimits", CapsMatch(50, "47") && CapsMatch(59, "56") && CapsMatch(33, "30") &&
+                CapsMatch(30, "") && CapsMatch(0, "") && CapsMatch(1004, ""), "skip unavailable caps");
+
             var sbBefore = new System.Text.StringBuilder();
             var sbAfter = new System.Text.StringBuilder();
             sbBefore.AppendLine("Application,SwapChainAddress,MsBetweenPresents,DisplayLatency,MsGPUBusy,MsCPUBusy");
@@ -315,14 +500,14 @@ namespace Untweak
                 sbBefore.AppendLine("game.exe,0xDECOY,50.0,NA,1.0,1.0");
                 sbAfter.AppendLine("game.exe,0xDECOY,50.0,NA,1.0,1.0");
             }
-            // Add 200 rows: before = 10.0ms (100 FPS) with 2 slow frames of 20ms; after = 9.0ms (111.1 FPS) with 2 slow frames of 16ms
-            for (int i = 0; i < 200; i++)
+            // Approximately one minute each, with exactly 1% slow frames.
+            for (int i = 0; i < 6600; i++)
             {
-                double bFt = (i == 0 || i == 1) ? 20.0 : 10.0;
-                double aFt = (i == 0 || i == 1) ? 16.0 : 9.0;
+                double bFt = i < 60 ? 20.0 : 10.0;
+                double aFt = i < 66 ? 16.0 : 9.0;
                 string bLat = (i % 5 == 0) ? "NA" : "18.0";
                 string aLat = (i % 5 == 0) ? "NA" : "15.0";
-                sbBefore.AppendLine(FormattableString.Invariant($"game.exe,0xMAIN,{bFt:F2},{bLat},6.0,5.0"));
+                if (i < 6000) sbBefore.AppendLine(FormattableString.Invariant($"game.exe,0xMAIN,{bFt:F2},{bLat},6.0,5.0"));
                 sbAfter.AppendLine(FormattableString.Invariant($"game.exe,0xMAIN,{aFt:F2},{aLat},6.0,4.5"));
             }
             var mBefore = PresentMonService.ComputeMetricsFromReader(new StringReader(sbBefore.ToString()));
@@ -332,7 +517,7 @@ namespace Untweak
             if (mBefore != null && mAfter != null)
             {
                 var cmp = PresentMonService.Compare(mBefore, mAfter);
-                mathOk = mBefore.FrameCount == 200 &&
+                mathOk = mBefore.FrameCount == 6000 &&
                          Math.Abs(mBefore.OnePercentLowFps - 50.0) < 0.01 &&
                          Math.Abs(mBefore.P99FrameTimeMs - 10.0) < 0.01 &&
                          mBefore.DisplayLatencyMs.HasValue && Math.Abs(mBefore.DisplayLatencyMs.Value - 18.0) < 0.01 &&
@@ -342,6 +527,25 @@ namespace Untweak
                 mathDetail = $"n={mBefore.FrameCount} avgB={mBefore.AvgFps:F1} avgA={mAfter.AvgFps:F1} 1lowB={mBefore.OnePercentLowFps:F1} latB={mBefore.DisplayLatencyMs:F1} overall={cmp.OverallVerdict}:{cmp.OverallDeltaRounded}%";
             }
             Check("PresentMon.CsvMathAndCompare", mathOk, mathDetail);
+            bool SameMetrics(string name, string suffix = "")
+            {
+                var csv = sbBefore.ToString().Replace("game.exe", name).Replace(",5.0", ",5.0" + suffix);
+                var metrics = PresentMonService.ComputeMetricsFromReader(new StringReader(csv));
+                return metrics != null && metrics.FrameCount == 6000 &&
+                    metrics.AvgFps == mBefore?.AvgFps && metrics.DisplayLatencyMs == mBefore?.DisplayLatencyMs;
+            }
+            Check("PresentMon.ApplicationName", SameMetrics("\"game,release.exe\"") && SameMetrics("game,release.exe") &&
+                SameMetrics("\"game,release.exe\"", ",") && SameMetrics("game,release.exe", ","),
+                "quoted and unquoted comma with or without a trailing separator");
+            VerifyRunMetrics? Sample(int frames, int ms) => PresentMonService.ComputeMetricsFromReader(
+                new StringReader("MsBetweenPresents\n" + string.Concat(Enumerable.Repeat(ms + "\n", frames))));
+            Check("PresentMon.Duration", Sample(100, 10) == null && Sample(99, 600) == null &&
+                Sample(100, 589) == null && Sample(100, 590) != null && Sample(100, 591) != null,
+                "require at least 100 frames covering 59 seconds");
+            var missing = PresentMonService.ComputeMetricsFromReader(new StringReader(sbAfter.ToString().Replace(",6.0,4.5", ",NA,NA")));
+            var partial = missing != null && mBefore != null ? PresentMonService.Compare(mBefore, missing) : null;
+            Check("PresentMon.MissingSamples", partial != null && !partial.CpuFrameTime.Available && !partial.GpuFrameTime.Available &&
+                partial.DisplayLatency.Available && partial.AvgFps.Available, "unavailable measurements do not show a 100% drop");
 
             var profile = SystemChecker.RunAll(zh: true);
             var winList = WindowsTweaks.BuildDescriptors(profile);
@@ -368,7 +572,7 @@ namespace Untweak
             // Multi-line help strings must preserve line breaks (xml:space="preserve")
             string[] multiLine =
             {
-                "HomeVrrGuideNv", "HomeVrrGuideAmd", "HomeRestoreGuide", "TipNvidiaAppGuide", "TwWinGameBarShortcutHelp", "TwNvVsyncHelp",
+                "HomeVrrGuideNv", "HomeVrrGuideAmd", "HomeVrrGuideOther", "HomeRestoreGuide", "TipNvidiaAppGuide", "TwWinGameBarShortcutHelp", "TwNvVsyncHelp",
                 "TwNvScalingHelp", "TwNvScalingDeviceHelp", "TwNvTexHelp", "TwNvVkHelp", "VerifyMeasureHelp", "VerifyResultHelpBody"
             };
             int Paragraphs(ResourceDictionary dict, string key) => UiHelpers.SplitParagraphs(dict[key]?.ToString()).Count;

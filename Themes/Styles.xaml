@@ -379,10 +379,6 @@
     <!-- Mouse Pointer Speed 11-Notch Slider -->
     <Style x:Key="MouseSpeedSlider" TargetType="Slider">
         <Setter Property="Height" Value="26" />
-        <Setter Property="Minimum" Value="1" />
-        <Setter Property="Maximum" Value="11" />
-        <Setter Property="TickFrequency" Value="1" />
-        <Setter Property="IsSnapToTickEnabled" Value="True" />
         <Setter Property="IsMoveToPointEnabled" Value="True" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource UntweakFocusVisual}" />

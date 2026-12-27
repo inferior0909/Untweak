@@ -1,9 +1,12 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Windows;
 using Untweak.Backup;
+using Untweak.Localization;
 using Untweak.Models;
 using Untweak.SystemCheck;
+using Untweak.Views;
 
 namespace Untweak.Verify
 {
@@ -12,9 +15,20 @@ namespace Untweak.Verify
         public static string DefaultFilePath =>
             Path.Combine(BackupStore.DefaultDirectory, "verify.json");
 
-        public static VerifyStoreState Load() => JsonFile.LoadOrNew<VerifyStoreState>(DefaultFilePath);
+        private static VerifyStoreState? _state;
 
-        public static void Save(VerifyStoreState state) => JsonFile.SaveAtomic(DefaultFilePath, state);
+        public static VerifyStoreState Load() => _state ??= JsonFile.LoadOrNew<VerifyStoreState>(DefaultFilePath);
+
+        /// <summary>UI thread only. A failed write is reported; the state itself stays usable until the app closes.</summary>
+        public static void Save(VerifyStoreState state)
+        {
+            _state = state;
+            try { JsonFile.SaveAtomic(DefaultFilePath, state); }
+            catch (Exception ex)
+            {
+                UiHelpers.ShowErrorDialog(Application.Current.MainWindow, Loc.Get("VerifySaveFailed"), Loc.Format("VerifySaveFailedBody", ex.Message));
+            }
+        }
 
         public static void ClearResults()
         {
@@ -34,9 +48,8 @@ namespace Untweak.Verify
             Save(state);
         }
 
-        public static bool IsRebootStillPending()
+        public static bool IsRebootStillPending(VerifyStoreState state)
         {
-            var state = Load();
             if (string.IsNullOrWhiteSpace(state.PendingRebootBootUtc))
                 return false;
 
@@ -46,8 +59,7 @@ namespace Untweak.Verify
                     DateTimeStyles.RoundtripKind,
                     out DateTime saved))
             {
-                DateTime savedUtc = saved.Kind == DateTimeKind.Utc ? saved : saved.ToUniversalTime();
-                if (Math.Abs((GetCurrentBootUtc() - savedUtc).TotalSeconds) < 60.0)
+                if (Math.Abs((GetCurrentBootUtc() - saved.ToUniversalTime()).TotalSeconds) < 60.0)
                     return true;
             }
 

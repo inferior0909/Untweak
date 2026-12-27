@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using Untweak.Localization;
 using Untweak.Models;
 using static Untweak.Models.TweakOperationLog;
 using Untweak.SystemCheck;
@@ -13,28 +14,33 @@ namespace Untweak.Backup
 {
     public static class ElevationWorker
     {
-        private static bool NeedsAdmin(string id, string? value = null) =>
-            GpuTweaks.IsGpuTweakId(id) || WindowsTweaks.RequiresAdmin(id, value);
+        private static bool NeedsAdmin(string id) => GpuTweaks.IsGpuTweakId(id) || WindowsTweaks.RequiresAdmin(id);
 
         public static WorkerResponse Execute(WorkerRequest req, out bool canceledUac)
         {
             canceledUac = false;
+            var logs = new List<TweakOperationLog>();
             if (req.Action == "restore_all")
             {
-                try { req.TweakIds = BackupStore.LoadStrict(req.BackupFilePath).Records.Keys.ToList(); }
+                try
+                {
+                    var snapshot = BackupStore.LoadStrict(req.BackupFilePath);
+                    req.TweakIds = BackupStore.RestoreAllIds(snapshot, SystemChecker.RunAll(Loc.IsChinese(req.Language)), logs);
+                }
                 catch (Exception ex) { return Failed(req, ex.Message); }
-                req.Action = "restore";
             }
 
             if (SystemChecker.IsProcessElevated())
-                return ExecuteInProcess(req);
-            if (req.Action != "apply" && req.Action != "restore")
+            {
+                logs.AddRange(ExecuteInProcess(req).Logs);
+                return ToResponse(logs);
+            }
+            if (req.Action != "apply" && req.Action != "restore" && req.Action != "restore_all")
                 return RunElevated(req, out canceledUac);
 
             // The elevated process may run as another account (a standard user typing an admin's password),
             // so per-user settings stay in this process. Admin items go first: canceling UAC changes nothing.
             var admin = SelectItems(req, needsAdmin: true);
-            var logs = new List<TweakOperationLog>();
             if (admin.TweakIds.Count + admin.TweakValues.Count > 0)
             {
                 var resp = RunElevated(admin, out canceledUac);
@@ -49,7 +55,7 @@ namespace Untweak.Backup
         {
             Action = req.Action,
             TweakIds = req.TweakIds.Where(id => NeedsAdmin(id) == needsAdmin).ToList(),
-            TweakValues = req.TweakValues.Where(kv => NeedsAdmin(kv.Key, kv.Value) == needsAdmin)
+            TweakValues = req.TweakValues.Where(kv => NeedsAdmin(kv.Key) == needsAdmin)
                 .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.OrdinalIgnoreCase),
             Language = req.Language,
             BackupFilePath = req.BackupFilePath
@@ -112,7 +118,7 @@ namespace Untweak.Backup
 
         public static WorkerResponse ExecuteInProcess(WorkerRequest req)
         {
-            bool zh = req.Language != "en-US";
+            bool zh = Loc.IsChinese(req.Language);
             string? backupPath = string.IsNullOrWhiteSpace(req.BackupFilePath) ? null : req.BackupFilePath;
             var logs = new List<TweakOperationLog>();
 
@@ -133,20 +139,44 @@ namespace Untweak.Backup
                     break;
                 case "apply":
                     SystemProfile? profile = null;
+                    List<TweakDescriptor>? windows = null, gpu = null;
                     foreach (var kv in req.TweakValues)
-                        Run(kv.Key, () => WindowsTweaks.IsWindowsTweakId(kv.Key)
-                            ? WindowsTweaks.Apply(kv.Key, kv.Value, profile ??= SystemChecker.RunAll(zh), zh, backupPath)
-                            : GpuTweaks.Apply(kv.Key, kv.Value, zh, backupPath));
+                        Run(kv.Key, () =>
+                        {
+                            profile ??= SystemChecker.RunAll(zh);
+                            bool isWindows = WindowsTweaks.IsWindowsTweakId(kv.Key);
+                            var items = isWindows ? (windows ??= WindowsTweaks.BuildDescriptors(profile))
+                                                  : (gpu ??= GpuTweaks.BuildDescriptors(profile));
+                            if (!Accepts(items.Find(t => t.Id == kv.Key), kv.Value))
+                                return Fail(kv.Key, zh ? "此设置不可用或所选值无效。" : "Setting unavailable or invalid value.");
+                            return isWindows ? WindowsTweaks.Apply(kv.Key, kv.Value, profile, zh, backupPath)
+                                             : GpuTweaks.Apply(kv.Key, kv.Value, zh, backupPath);
+                        });
                     break;
                 case "restore":
+                case "restore_all":
                     foreach (var id in req.TweakIds)
                         Run(id, () => WindowsTweaks.IsWindowsTweakId(id)
-                            ? WindowsTweaks.Restore(id, zh, backupPath)
-                            : GpuTweaks.Restore(id, zh, backupPath));
+                            ? WindowsTweaks.Restore(id, zh, backupPath, req.Action == "restore_all")
+                            : GpuTweaks.Restore(id, zh, backupPath, req.Action == "restore_all"));
                     break;
+                default:
+                    return Failed(req, zh ? "无法识别此操作。" : "Unknown action.");
             }
             return ToResponse(logs);
         }
+
+        internal static bool Accepts(TweakDescriptor? item, string value) =>
+            item != null && !item.IsLocked && item.ControlKind switch
+            {
+                TweakControlKind.Toggle => value is "true" or "false",
+                TweakControlKind.Select => item.Options.Exists(o => o.Value == value),
+                TweakControlKind.Slider => int.TryParse(value, out var speed) &&
+                    speed is >= WindowsTweaks.MinMouseSpeed and <= WindowsTweaks.MaxMouseSpeed,
+                TweakControlKind.FpsCap => int.TryParse(value, out var fps) &&
+                    fps is 0 or >= GpuTweaks.MinFpsCap and <= GpuTweaks.MaxFpsCap,
+                _ => false
+            };
 
         private static WorkerResponse ToResponse(List<TweakOperationLog> logs) =>
             new WorkerResponse { Success = logs.All(l => l.Success), Logs = logs };

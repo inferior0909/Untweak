@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Management;
@@ -55,12 +54,13 @@ namespace Untweak.SystemCheck
         private static void DetectOs(SystemProfile p)
         {
             p.OsBuild = WindowsTweaks.GetCurrentOsBuild();
-            var prod = RegistryHelper.ReadString(RegistryHive.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "ProductName") ?? "Windows";
+            var prod = RegistryHelper.ReadString(RegistryHive.LocalMachine, WindowsTweaks.WindowsVersionKey, "ProductName") ?? "Windows";
             if (p.IsWindows11 && prod.Contains("Windows 10"))
                 prod = prod.Replace("Windows 10", "Windows 11");
             p.OsCaption = $"{prod} (Build {p.OsBuild})";
         }
 
+        // ponytail: any battery counts as a laptop, so a desktop with a USB UPS does too. If that matters, ask GetPwrCapabilities (BatteriesAreShortTerm).
         private static void DetectFormFactor(SystemProfile p)
         {
             if (NativeMethods.GetSystemPowerStatus(out var sps) && sps.BatteryFlag != 255)
@@ -92,7 +92,7 @@ namespace Untweak.SystemCheck
                 bool hasSourceOs = setup != null && setup.GetSubKeyNames().Any(n => n.StartsWith("Source OS", StringComparison.OrdinalIgnoreCase));
                 if (hasSourceOs) dailySignals++;
 
-                int? installEpoch = RegistryHelper.ReadDword(RegistryHive.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "InstallDate");
+                int? installEpoch = RegistryHelper.ReadDword(RegistryHive.LocalMachine, WindowsTweaks.WindowsVersionKey, "InstallDate");
                 if (installEpoch.HasValue && installEpoch.Value > 0)
                 {
                     var dt = DateTimeOffset.FromUnixTimeSeconds(installEpoch.Value).LocalDateTime;
@@ -199,7 +199,7 @@ namespace Untweak.SystemCheck
 
         // Desktop i5-12400/12490/12500/12600 have no efficiency cores, unlike their K and H versions
         internal static bool IsHybridCore(string cpuName) =>
-            Regex.IsMatch(cpuName, @"Core\(TM\)\s+Ultra|(?!i5-12(4[09]0|500|600)(?![HK]))i[579]-1[234]\d{2,3}", RegexOptions.IgnoreCase);
+            Regex.IsMatch(cpuName, @"Core\(TM\)\s+(Ultra|[3579] \d{3}[HU])|i3-1[23]\d\d[UP]|(?!i5-12(4[09]0|500|600)(?![HK]))i[579]-1[234]\d{2,3}", RegexOptions.IgnoreCase);
 
         private static string ShortenCpuName(string raw) =>
             raw.Replace("Intel(R) Core(TM) ", "")
@@ -217,10 +217,8 @@ namespace Untweak.SystemCheck
             try
             {
                 var sysDrive = new DriveInfo(Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\");
-                double totalGb = sysDrive.TotalSize / (1024.0 * 1024.0 * 1024.0);
                 p.SystemDriveFreeGb = sysDrive.AvailableFreeSpace / (1024.0 * 1024.0 * 1024.0);
-                double pct = totalGb > 0 ? p.SystemDriveFreeGb / totalGb : 1.0;
-                p.SystemDriveLowSpace = p.SystemDriveFreeGb < 20.0 || pct < 0.15;
+                p.SystemDriveLowSpace = p.SystemDriveFreeGb < 20.0;
             }
             catch { }
 
@@ -238,21 +236,25 @@ namespace Untweak.SystemCheck
 
             try
             {
-                WindowsTweaks.RunHidden("fsutil.exe", "behavior query disabledeletenotify", out string outText);
-                p.TrimEnabled = !IsTrimDisabled(outText);
+                if (WindowsTweaks.RunHidden("fsutil.exe", "behavior query disabledeletenotify", out string outText) == 0)
+                    p.TrimEnabled = ParseTrimEnabled(outText);
             }
             catch { }
         }
 
         // The ReFS line is skipped: only NTFS matters here, and it is the one the "enable" button turns on.
-        internal static bool IsTrimDisabled(string fsutilOutput) =>
-            Regex.IsMatch(fsutilOutput, @"(?<!ReFS\s+)DisableDeleteNotify\s*=\s*1", RegexOptions.IgnoreCase);
+        internal static bool? ParseTrimEnabled(string fsutilOutput)
+        {
+            var match = Regex.Match(fsutilOutput, @"^[ \t]*(?:NTFS[ \t]+)?DisableDeleteNotify\s*=\s*([01])\b",
+                RegexOptions.IgnoreCase | RegexOptions.Multiline);
+            return match.Success ? match.Groups[1].Value == "0" : null;
+        }
 
         private static void DetectGpuAndVrr(SystemProfile p)
         {
-            p.HagsMode = RegistryHelper.ReadDword(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode") ?? -1;
+            p.HagsMode = RegistryHelper.ReadDword(RegistryHive.LocalMachine, WindowsTweaks.GraphicsDriversKey, WindowsTweaks.HagsVal) ?? -1;
 
-            var dxGlobal = RegistryHelper.ReadString(RegistryHive.CurrentUser, @"Software\Microsoft\DirectX\UserGpuPreferences", "DirectXUserGlobalSettings");
+            var dxGlobal = RegistryHelper.ReadString(RegistryHive.CurrentUser, WindowsTweaks.UserGpuPrefKey, WindowsTweaks.DirectXGlobalVal);
             p.VrrWindowsEnabled = RegistryHelper.ReadSemicolonSetting(dxGlobal, "VRROptimizeEnable") == "1";
 
             try
@@ -272,13 +274,7 @@ namespace Untweak.SystemCheck
                     }
                     if (vendor.IndexOf("AMD", StringComparison.OrdinalIgnoreCase) >= 0 || name.IndexOf("Radeon", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
-                        if (p.GpuVendor != GpuVendor.Amd)
-                        {
-                            p.GpuVendor = GpuVendor.Amd;
-                            p.GpuShortName = ShortenGpuName(name);
-                        }
-                        // Note: distinguishes discrete AMD GPUs from integrated graphics by the "RX xxxx" naming pattern.
-                        if (Regex.IsMatch(name, @"\bRX \d{3,4}", RegexOptions.IgnoreCase)) break;
+                        if (SelectAmdAdapter(p, name)) break;
                         continue; // Integrated graphics: an NVIDIA card may still follow
                     }
                     if (p.GpuVendor == GpuVendor.Unknown)
@@ -296,7 +292,7 @@ namespace Untweak.SystemCheck
                 if (drs != null)
                 {
                     p.NvapiAvailable = true;
-                    p.GsyncEnabled = drs.IsGsyncEnabled();
+                    p.GsyncEnabled = GpuTweaks.ReadNvidiaValue(drs, GpuTweaks.IdNvGsync) != "off";
                     p.GsyncSupported = drs.IsAnyVrrSupported();
                 }
             }
@@ -312,6 +308,21 @@ namespace Untweak.SystemCheck
                 }
             }
         }
+
+        internal static bool SelectAmdAdapter(SystemProfile p, string name)
+        {
+            bool discrete = Regex.IsMatch(name, @"\bRX\s*\d{3,4}", RegexOptions.IgnoreCase);
+            if (discrete || p.GpuVendor != GpuVendor.Amd)
+            {
+                p.GpuVendor = GpuVendor.Amd;
+                p.GpuShortName = ShortenGpuName(name);
+            }
+            return discrete;
+        }
+
+        // RTX 30, RX 5000 and discrete Arc or newer. Older cards and integrated graphics have nothing to turn on in the BIOS
+        internal static bool SupportsRebar(string gpuName) =>
+            Regex.IsMatch(gpuName, @"(?<!Quadro )\bRTX (PRO|A\d|[3-9]\d{3})|\bRX [5-9]\d{3}|\bArc\b.*\b(A[3-7]|B[5-7])\d0", RegexOptions.IgnoreCase);
 
         private static void DetectRebar(SystemProfile p)
         {
@@ -330,9 +341,9 @@ namespace Untweak.SystemCheck
                 foreach (var devId in ids)
                 {
                     if (!devId.StartsWith("PCI\\", StringComparison.OrdinalIgnoreCase)) continue;
-                    p.RebarCheckSupported = true;
                     if (NativeMethods.CM_Locate_DevNodeW(out uint devInst, devId, 0) != 0) continue;
                     if (NativeMethods.CM_Get_First_Log_Conf(out IntPtr logConf, devInst, NativeMethods.ALLOC_LOG_CONF) != 0) continue;
+                    p.RebarCheckSupported = SupportsRebar(p.GpuShortName);
 
                     try
                     {
@@ -352,7 +363,7 @@ namespace Untweak.SystemCheck
                                         var mld = Marshal.PtrToStructure<NativeMethods.MEM_LARGE_DES>(h.AddrOfPinnedObject());
                                         if (mld.MLD_Alloc_End > mld.MLD_Alloc_Base && (mld.MLD_Alloc_End - mld.MLD_Alloc_Base + 1) > threshold256Mb)
                                         {
-                                            p.RebarEnabled = true;
+                                            p.RebarEnabled = p.RebarCheckSupported = true;
                                             break;
                                         }
                                     }
@@ -425,7 +436,7 @@ namespace Untweak.SystemCheck
                 HelpKey = p.IsFreshInstall ? null : "HomeRestoreGuide"
             });
 
-            bool hzOk = p.PrimaryMaxHz == 0 || p.PrimaryCurrentHz >= p.PrimaryMaxHz;
+            bool hzOk = p.PrimaryCurrentHz >= p.PrimaryMaxHz - 1; // Windows lists 59.94 Hz as both 59 and 60
             p.Checks.Add(new CheckItem
             {
                 Id = "refresh_rate",
@@ -445,7 +456,7 @@ namespace Untweak.SystemCheck
                 Severity = vrrAny ? CheckSeverity.Ok : CheckSeverity.Neutral,
                 ValueText = p.GsyncEnabled ? (zh ? "G-SYNC 已开启" : "G-SYNC On") : (p.FreeSyncEnabled ? (zh ? "FreeSync 已开启" : "FreeSync On") : (p.VrrWindowsEnabled ? (zh ? "系统 VRR 已开启" : "Windows VRR On") : vrrImpossible ? (zh ? "显示器不支持或未打开" : "Unsupported or off on display") : (zh ? "未开启" : "Off"))),
                 ActionLabelKey = vrrAny || vrrImpossible ? null : "BtnViewSettings",
-                HelpKey = vrrAny || vrrImpossible ? null : (p.GpuVendor == GpuVendor.Amd ? "HomeVrrGuideAmd" : "HomeVrrGuideNv")
+                HelpKey = vrrAny || vrrImpossible ? null : p.GpuVendor switch { GpuVendor.Amd => "HomeVrrGuideAmd", GpuVendor.Nvidia => "HomeVrrGuideNv", _ => "HomeVrrGuideOther" }
             });
 
             p.Checks.Add(new CheckItem
@@ -519,10 +530,15 @@ namespace Untweak.SystemCheck
             {
                 Id = "trim",
                 TitleKey = "ChkTrim",
-                Severity = p.TrimEnabled ? CheckSeverity.Ok : CheckSeverity.Danger,
-                ValueText = p.TrimEnabled ? (zh ? "已开启" : "Enabled") : (zh ? "已禁用" : "Disabled"),
-                ActionLabelKey = p.TrimEnabled ? null : "BtnEnableTrim",
-                HelpKey = p.TrimEnabled ? null : "ChkTrimGuide"
+                Severity = p.TrimEnabled switch { true => CheckSeverity.Ok, false => CheckSeverity.Danger, null => CheckSeverity.Neutral },
+                ValueText = p.TrimEnabled switch
+                {
+                    true => zh ? "已开启" : "Enabled",
+                    false => zh ? "已禁用" : "Disabled",
+                    null => zh ? "无法检测" : "Unknown"
+                },
+                ActionLabelKey = p.TrimEnabled == false ? "BtnEnableTrim" : null,
+                HelpKey = p.TrimEnabled == false ? "ChkTrimGuide" : null
             });
 
             p.Checks.Add(new CheckItem
@@ -546,13 +562,13 @@ namespace Untweak.SystemCheck
             {
                 Id = "network",
                 TitleKey = "ChkNetwork",
-                Severity = (p.IsSlowWired || (p.IsWifiActive && !p.IsEthernetActive)) ? CheckSeverity.Warn : CheckSeverity.Ok,
+                Severity = (p.IsSlowWired || p.IsWifiOnly) ? CheckSeverity.Warn : CheckSeverity.Ok,
                 ValueText = p.IsEthernetActive
                     ? $"{(zh ? "有线" : "Ethernet")} {FormatLinkSpeed(p.LinkSpeedMbps)}"
                     : (p.IsWifiActive ? $"Wi-Fi {FormatLinkSpeed(p.LinkSpeedMbps)}" : (zh ? "未连接" : "Offline")),
                 HelpKey = p.IsSlowWired
                     ? "ChkNetworkSlowLanGuide"
-                    : ((p.IsWifiActive && !p.IsEthernetActive) ? "ChkNetworkWifiGuide" : null)
+                    : (p.IsWifiOnly ? "ChkNetworkWifiGuide" : null)
             });
 
             p.Checks.Add(new CheckItem
@@ -572,7 +588,7 @@ namespace Untweak.SystemCheck
             if (guid == WindowsTweaks.HighPerfSchemeGuid) return zh ? "高性能" : "High Performance";
             if (guid == WindowsTweaks.UltimatePerfSchemeGuid) return zh ? "卓越性能" : "Ultimate Performance";
             if (guid == PowerSaverSchemeGuid) return zh ? "节能" : "Power Saver";
-            if (guid == Guid.Empty) return "Unknown";
+            if (guid == Guid.Empty) return zh ? "未知" : "Unknown";
             return string.IsNullOrWhiteSpace(name) ? guid.ToString() : name;
         }
     }

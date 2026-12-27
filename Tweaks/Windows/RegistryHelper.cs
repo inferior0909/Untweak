@@ -38,7 +38,13 @@ namespace Untweak.Tweaks.Windows
             if (key == null) return entry;
 
             var val = key.GetValue(valueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
-            if (val == null) return entry;
+            if (val == null)
+            {
+                // GetValue also returns null for some existing, unreadable registry types.
+                if (Array.Exists(key.GetValueNames(), n => string.Equals(n, valueName, StringComparison.OrdinalIgnoreCase)))
+                    throw new InvalidOperationException($"无法读取注册表原值 / Cannot read registry value: {valueName}");
+                return entry;
+            }
 
             entry.Existed = true;
             var kind = key.GetValueKind(valueName);
@@ -58,16 +64,33 @@ namespace Untweak.Tweaks.Windows
                 case RegistryValueKind.MultiString:
                     entry.MultiStringValue = val as string[];
                     break;
-                default:
-                    entry.StringValue = val.ToString();
+                case RegistryValueKind.String:
+                case RegistryValueKind.ExpandString:
+                    entry.StringValue = val as string;
                     break;
             }
 
+            if (!IsComplete(entry))
+                throw new InvalidOperationException($"无法完整备份注册表原值 / Cannot back up registry value: {valueName} ({kind})");
             return entry;
         }
 
+        internal static bool IsComplete(RegistryBackupEntry entry) =>
+            entry != null && entry.Hive is "HKCU" or "HKLM" or "HKU" &&
+            !string.IsNullOrEmpty(entry.SubKey) && !string.IsNullOrEmpty(entry.ValueName) &&
+            (!entry.Existed || entry.Kind switch
+            {
+                "DWord" => entry.DwordValue.HasValue,
+                "QWord" => entry.QwordValue.HasValue,
+                "Binary" => entry.BinaryValue != null,
+                "MultiString" => entry.MultiStringValue != null,
+                "String" or "ExpandString" => entry.StringValue != null,
+                _ => false
+            });
+
         public static void Restore(RegistryBackupEntry entry)
         {
+            if (!IsComplete(entry)) throw new InvalidOperationException("Incomplete registry backup.");
             var hive = ParseHive(entry.Hive);
             using var baseKey = RegistryKey.OpenBaseKey(hive, RegistryView.Registry64);
 
@@ -79,27 +102,15 @@ namespace Untweak.Tweaks.Windows
             }
 
             using var key = baseKey.CreateSubKey(entry.SubKey, writable: true);
-            if (key == null) return;
-
-            var kind = Enum.TryParse<RegistryValueKind>(entry.Kind, out var k) ? k : RegistryValueKind.String;
-            switch (kind)
+            object value = entry.Kind switch
             {
-                case RegistryValueKind.DWord:
-                    key.SetValue(entry.ValueName, entry.DwordValue ?? 0, RegistryValueKind.DWord);
-                    break;
-                case RegistryValueKind.QWord:
-                    key.SetValue(entry.ValueName, entry.QwordValue ?? 0L, RegistryValueKind.QWord);
-                    break;
-                case RegistryValueKind.Binary:
-                    key.SetValue(entry.ValueName, entry.BinaryValue ?? Array.Empty<byte>(), RegistryValueKind.Binary);
-                    break;
-                case RegistryValueKind.MultiString:
-                    key.SetValue(entry.ValueName, entry.MultiStringValue ?? Array.Empty<string>(), RegistryValueKind.MultiString);
-                    break;
-                default:
-                    key.SetValue(entry.ValueName, entry.StringValue ?? string.Empty, kind);
-                    break;
-            }
+                "DWord" => entry.DwordValue!,
+                "QWord" => entry.QwordValue!,
+                "Binary" => entry.BinaryValue!,
+                "MultiString" => entry.MultiStringValue!,
+                _ => entry.StringValue!
+            };
+            key.SetValue(entry.ValueName, value, (RegistryValueKind)Enum.Parse(typeof(RegistryValueKind), entry.Kind));
         }
 
         public static void SetDword(RegistryHive hive, string subKey, string valueName, int value)
@@ -149,7 +160,7 @@ namespace Untweak.Tweaks.Windows
         /// Safely parses semicolon-delimited DirectXUserGlobalSettings key=value pairs
         /// and updates only one target key without wiping unrelated settings like VRROptimizeEnable.
         /// </summary>
-        public static string UpsertSemicolonSetting(string? existing, string targetKey, string targetValue)
+        public static string UpsertSemicolonSetting(string? existing, string targetKey, string? targetValue)
         {
             var pairs = new List<string>();
             bool updated = false;
@@ -166,7 +177,7 @@ namespace Untweak.Tweaks.Windows
                         var k = part.Substring(0, eq).Trim();
                         if (string.Equals(k, targetKey, StringComparison.OrdinalIgnoreCase))
                         {
-                            pairs.Add(targetKey + "=" + targetValue);
+                            if (targetValue != null) pairs.Add(targetKey + "=" + targetValue);
                             updated = true;
                             continue;
                         }
@@ -175,12 +186,12 @@ namespace Untweak.Tweaks.Windows
                 }
             }
 
-            if (!updated)
+            if (!updated && targetValue != null)
             {
                 pairs.Add(targetKey + "=" + targetValue);
             }
 
-            return string.Join(";", pairs) + ";";
+            return pairs.Count == 0 ? string.Empty : string.Join(";", pairs) + ";";
         }
 
         public static string? ReadSemicolonSetting(string? existing, string targetKey)

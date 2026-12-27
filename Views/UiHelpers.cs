@@ -119,7 +119,6 @@ namespace Untweak.Views
             {
                 if (string.IsNullOrEmpty(value)) return string.Empty;
                 if (value == "0") return Loc.Get("OptOffShort");
-                if (value == "custom") return Loc.Get("OptCustom");
                 return $"{value} {Loc.Get("LabelFpsUnit")}";
             }
 
@@ -255,8 +254,8 @@ namespace Untweak.Views
         public static Button BuildHelpTrigger(
             Func<HelpContent> contentProvider,
             bool onPageBg,
-            double maxWidth = 404,
-            Func<FrameworkElement?>? leftAlignTargetProvider = null)
+            Func<FrameworkElement> leftAlignTargetProvider,
+            double maxWidth = 404)
         {
             var btn = new Button
             {
@@ -296,8 +295,8 @@ namespace Untweak.Views
 
                 double leftOffset = 0;
                 double effectiveWidth = maxWidth;
-                var alignTarget = leftAlignTargetProvider?.Invoke();
-                if (alignTarget != null && alignTarget.IsLoaded && btn.IsLoaded)
+                var alignTarget = leftAlignTargetProvider();
+                if (alignTarget.IsLoaded && btn.IsLoaded)
                 {
                     try
                     {
@@ -330,7 +329,7 @@ namespace Untweak.Views
                     Background = bubBg,
                     CornerRadius = new CornerRadius(12),
                     Padding = new Thickness(18, 14, 18, 15),
-                    MaxWidth = effectiveWidth,
+                    Width = effectiveWidth,
                     HorizontalAlignment = HorizontalAlignment.Left,
                     Child = stack,
                     Effect = new DropShadowEffect
@@ -342,8 +341,6 @@ namespace Untweak.Views
                         Opacity = 0.30
                     }
                 };
-                if (alignTarget != null)
-                    bubble.Width = effectiveWidth;
 
                 var arrow = new Polygon
                 {
@@ -361,26 +358,19 @@ namespace Untweak.Views
                 TextOptions.SetTextFormattingMode(container, TextFormattingMode.Display);
                 TextOptions.SetTextRenderingMode(container, TextRenderingMode.ClearType);
 
-                double arrowLeft = alignTarget != null
-                    ? Math.Max(12, Math.Min(leftOffset, Math.Max(12, effectiveWidth - 28)))
-                    : 10;
-                arrow.Margin = new Thickness(arrowLeft, 0, 0, 0);
+                arrow.Margin = new Thickness(Math.Max(12, Math.Min(leftOffset, effectiveWidth - 28)), 0, 0, 0);
                 container.Put(arrow);
                 container.Put(bubble, row: 1);
 
                 popup.Child = container;
-                popup.PlacementTarget = alignTarget ?? (UIElement)btn;
+                popup.PlacementTarget = alignTarget;
                 popup.CustomPopupPlacementCallback = (popupSize, targetSize, offset) =>
                 {
-                    double scaleX = (alignTarget != null && alignTarget.ActualWidth > 0)
-                        ? targetSize.Width / alignTarget.ActualWidth
-                        : 1.0;
-                    double scaleY = (alignTarget != null && alignTarget.ActualHeight > 0)
-                        ? targetSize.Height / alignTarget.ActualHeight
-                        : 1.0;
+                    double scaleX = alignTarget.ActualWidth > 0 ? targetSize.Width / alignTarget.ActualWidth : 1.0;
+                    double scaleY = alignTarget.ActualHeight > 0 ? targetSize.Height / alignTarget.ActualHeight : 1.0;
                     double x = -ShadowPadX * scaleX;
                     double y = targetSize.Height;
-                    if (alignTarget != null && alignTarget.IsLoaded && btn.IsLoaded)
+                    if (alignTarget.IsLoaded && btn.IsLoaded)
                     {
                         try
                         {

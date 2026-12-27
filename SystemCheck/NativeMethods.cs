@@ -1,6 +1,9 @@
 using System;
 using System.Runtime.InteropServices;
 
+// Never load a Windows DLL from the folder the exe was downloaded to
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+
 namespace Untweak.SystemCheck
 {
     internal static class NativeMethods
@@ -41,7 +44,14 @@ namespace Untweak.SystemCheck
         public static extern bool SetForegroundWindow(IntPtr hWnd);
 
         [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool IsIconic(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
         public static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        public static extern IntPtr FindWindowExW(IntPtr parent, IntPtr childAfter, string className, string? windowName);
 
         [DllImport("user32.dll")]
         public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
@@ -191,7 +201,9 @@ namespace Untweak.SystemCheck
         public static extern bool GetSystemPowerStatus(out SYSTEM_POWER_STATUS lpSystemPowerStatus);
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-        public static extern IntPtr LoadLibrary(string lpFileName);
+        private static extern IntPtr LoadLibraryEx(string lpFileName, IntPtr hFile, uint dwFlags);
+
+        public static IntPtr LoadLibrary(string fileName) => LoadLibraryEx(fileName, IntPtr.Zero, 0x800); // LOAD_LIBRARY_SEARCH_SYSTEM32
 
         [DllImport("kernel32.dll", CharSet = CharSet.Ansi, SetLastError = true)]
         public static extern IntPtr GetProcAddress(IntPtr hModule, string procName);
@@ -232,6 +244,12 @@ namespace Untweak.SystemCheck
 
         [DllImport("powrprof.dll", EntryPoint = "PowerSetActiveOverlayScheme")]
         public static extern uint PowerSetActiveOverlayScheme(ref Guid overlaySchemeGuid);
+
+        [DllImport("powrprof.dll")] // Windows 11
+        public static extern uint PowerSetUserConfiguredACPowerMode(ref Guid powerModeGuid);
+
+        [DllImport("powrprof.dll")] // Windows 11
+        public static extern uint PowerSetUserConfiguredDCPowerMode(ref Guid powerModeGuid);
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         public static extern IntPtr SendMessageTimeoutW(IntPtr hWnd, uint msg, UIntPtr wParam, string lParam, uint fuFlags, uint uTimeout, out UIntPtr lpdwResult);

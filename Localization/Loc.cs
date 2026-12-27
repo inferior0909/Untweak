@@ -14,7 +14,9 @@ namespace Untweak.Localization
         private static ResourceDictionary? _langDict;
 
         public static string CurrentLanguage { get; private set; } = "zh-CN";
-        public static bool IsZh => CurrentLanguage != "en-US";
+        public static bool IsZh => IsChinese(CurrentLanguage);
+        // Any language other than English is shown in Chinese.
+        internal static bool IsChinese(string language) => language != "en-US";
         public static bool IsDarkTheme { get; private set; }
 
         public static event EventHandler? LanguageChanged;
@@ -50,11 +52,11 @@ namespace Untweak.Localization
 
         public static void ApplyLanguage(string langCode)
         {
-            CurrentLanguage = langCode == "en-US" ? "en-US" : "zh-CN";
+            CurrentLanguage = IsChinese(langCode) ? "zh-CN" : "en-US";
             var app = Application.Current;
             if (app == null) return;
 
-            var uri = new Uri(CurrentLanguage == "en-US" ? EnUri : ZhUri, UriKind.Relative);
+            var uri = new Uri(IsZh ? ZhUri : EnUri, UriKind.Relative);
             var next = new ResourceDictionary { Source = uri };
             if (_langDict != null)
             {

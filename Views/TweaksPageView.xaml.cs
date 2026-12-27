@@ -31,7 +31,7 @@ namespace Untweak.Views
         private int _totalBackupCount;
         private bool _isBusy;
         private string? _selectedTweakId;
-        private string _statusMessage = string.Empty;
+        private Func<string>? _statusMessage; // Not the text itself, so that it follows a language switch
         private bool _fpsCustomMode;
 
         private readonly Dictionary<string, RowVisualRefs> _rowRefs =
@@ -49,7 +49,7 @@ namespace Untweak.Views
         {
             InitializeComponent();
             DndHelpHost.Content = UiHelpers.BuildHelpTrigger(
-                () => UiHelpers.ParagraphHelp(Mode == TweaksPageMode.Windows ? "TipDndGuide" : "TipNvidiaAppGuide"),
+                () => UiHelpers.ParagraphHelp(Mode != TweaksPageMode.Windows ? "TipNvidiaAppGuide" : _profile.IsWindows11 ? "TipDndGuide" : "TipDndGuideWin10"),
                 onPageBg: true,
                 maxWidth: 360,
                 leftAlignTargetProvider: () => ListHeaderGrid);
@@ -62,6 +62,7 @@ namespace Untweak.Views
             _profile = profile;
             _totalBackupCount = totalBackupCount;
             _isBusy = isBusy;
+            _fpsCustomMode = false; // A typed cap is kept as an edit; after a restore the box must not stay open
 
             if (Mode == TweaksPageMode.Gpu && _tweaks.Count > 0)
                 GpuTweaks.UpdateDynamicRecommendations(_tweaks, _profile);
@@ -74,7 +75,6 @@ namespace Untweak.Views
                      !_tweaks.Any(t => string.Equals(t.Id, _selectedTweakId, StringComparison.OrdinalIgnoreCase)))
             {
                 _selectedTweakId = _tweaks[0].Id;
-                _fpsCustomMode = false;
             }
 
             RenderAll();
@@ -98,7 +98,7 @@ namespace Untweak.Views
             }
         }
 
-        public void SetStatusMessage(string message)
+        public void SetStatusMessage(Func<string> message)
         {
             _statusMessage = message;
             RenderStatusText();
@@ -126,7 +126,7 @@ namespace Untweak.Views
             if (Mode == TweaksPageMode.Gpu && _tweaks.Count > 0)
                 GpuTweaks.UpdateDynamicRecommendations(_tweaks, _profile);
 
-            _statusMessage = string.Empty;
+            _statusMessage = null;
             RenderAll();
             SelectionOrEditChanged?.Invoke(this, EventArgs.Empty);
         }
@@ -136,9 +136,7 @@ namespace Untweak.Views
             TweakDescriptor? vrr = null;
             if (Mode == TweaksPageMode.Gpu)
             {
-                vrr = _tweaks.FirstOrDefault(t =>
-                    string.Equals(t.Id, GpuTweaks.IdNvGsync, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(t.Id, GpuTweaks.IdAmdFreeSync, StringComparison.OrdinalIgnoreCase));
+                vrr = _tweaks.FirstOrDefault(t => GpuTweaks.IsVrrSwitch(t.Id));
                 if (vrr != null && !vrr.IsLocked && !string.IsNullOrEmpty(vrr.RecommendedValue))
                     vrr.SelectedValue = vrr.RecommendedValue;
 
@@ -153,7 +151,7 @@ namespace Untweak.Views
             }
 
             _fpsCustomMode = false;
-            _statusMessage = string.Empty;
+            _statusMessage = null;
             RenderAll();
             SelectionOrEditChanged?.Invoke(this, EventArgs.Empty);
         }
@@ -289,9 +287,7 @@ namespace Untweak.Views
         private void ApplyRowValueVisual(TweakDescriptor t, RowVisualRefs refs)
         {
             refs.ValueText.Text = UiHelpers.FormatTweakListValue(t);
-            bool highlight = !t.IsLocked && (t.IsDirty ||
-                (!string.IsNullOrEmpty(t.RecommendedValue) &&
-                 !string.Equals(t.SelectedValue, t.RecommendedValue, StringComparison.OrdinalIgnoreCase)));
+            bool highlight = t.IsDirty || t.DiffersFromRecommended;
 
             refs.ValueText.SetResourceReference(TextBlock.ForegroundProperty, highlight ? "warn" : "mute");
             refs.ValueText.FontWeight = highlight ? FontWeights.SemiBold : FontWeights.Normal;
@@ -419,7 +415,7 @@ namespace Untweak.Views
                 if (string.Equals(t.SelectedValue, nextVal, StringComparison.OrdinalIgnoreCase)) return;
 
                 t.SelectedValue = nextVal;
-                _statusMessage = string.Empty;
+                _statusMessage = null;
                 UpdateListRowVisual(t);
                 UpdateBottomBar();
                 SelectionOrEditChanged?.Invoke(this, EventArgs.Empty);
@@ -485,14 +481,15 @@ namespace Untweak.Views
 
         private UIElement BuildFpsCapBody(TweakDescriptor t)
         {
-            string autoCap = t.Options.Count > 1 ? t.Options[1].Value : "0";
+            string autoCap = t.Options.Count > 1 ? t.Options[1].Value : string.Empty;
             bool IsCustom(string value) => !string.IsNullOrEmpty(value) && value != "0" &&
                 !string.Equals(value, autoCap, StringComparison.OrdinalIgnoreCase);
             bool selectedIsCustom = _fpsCustomMode || IsCustom(t.SelectedValue);
 
             var stack = new StackPanel();
             AddTile(stack, BuildOptionTile(t, Loc.Get("OptOffShort"), "0", 60, 17));
-            AddTile(stack, BuildOptionTile(t, UiHelpers.FormatTweakOptionLabel(t, autoCap), autoCap, 60, 17));
+            if (autoCap.Length > 0)
+                AddTile(stack, BuildOptionTile(t, UiHelpers.FormatTweakOptionLabel(t, autoCap), autoCap, 60, 17));
             AddTile(stack, BuildOptionTile(
                 t,
                 Loc.Get("OptCustom"),
@@ -503,7 +500,7 @@ namespace Untweak.Views
                 onClick: () =>
                 {
                     _fpsCustomMode = true;
-                    RenderDetail();
+                    SelectOptionValue(t, IsCustom(t.SelectedValue) ? t.SelectedValue : t.CurrentValue);
                 }));
 
             if (selectedIsCustom)
@@ -549,11 +546,11 @@ namespace Untweak.Views
                     if (t.IsLocked || _isBusy) return;
                     bool valid = int.TryParse(box.Text, out int fps) && fps >= GpuTweaks.MinFpsCap && fps <= GpuTweaks.MaxFpsCap;
                     unit.Text = (valid ? "" : $"{GpuTweaks.MinFpsCap}–{GpuTweaks.MaxFpsCap} ") + Loc.Get("LabelFpsUnit");
-                    unit.SetResourceReference(Control.ForegroundProperty, valid ? "mute" : "bad");
+                    unit.SetResourceReference(TextBlock.ForegroundProperty, valid ? "mute" : "bad");
                     string next = valid ? fps.ToString() : t.CurrentValue;
                     if (t.SelectedValue == next) return;
                     t.SelectedValue = next;
-                    _statusMessage = string.Empty;
+                    _statusMessage = null;
                     UpdateListRowVisual(t);
                     UpdateBottomBar();
                     SelectionOrEditChanged?.Invoke(this, EventArgs.Empty);
@@ -597,7 +594,7 @@ namespace Untweak.Views
             var btn = new Button
             {
                 MinHeight = minHeight,
-                Padding = new Thickness(20, 0, 20, 0)
+                Padding = new Thickness(20, 8, 20, 8)
             };
             btn.SetResourceReference(StyleProperty, "OptionTileButton");
             btn.SetResourceReference(Control.BackgroundProperty, isSelected ? "inv" : "well");
@@ -605,7 +602,7 @@ namespace Untweak.Views
 
             var grid = UiHelpers.MakeGrid("* Auto");
             grid.Put(UiHelpers.MakeText(label, fontSize, null, isSelected ? FontWeights.Bold : FontWeights.Normal,
-                ellipsis: true, v: VerticalAlignment.Center));
+                wrap: true, v: VerticalAlignment.Center));
 
             if (isCurrent || isRec)
             {
@@ -646,14 +643,12 @@ namespace Untweak.Views
         private void SelectOptionValue(TweakDescriptor t, string value)
         {
             t.SelectedValue = value;
-            if (Mode == TweaksPageMode.Gpu &&
-                (string.Equals(t.Id, GpuTweaks.IdNvGsync, StringComparison.OrdinalIgnoreCase) ||
-                 string.Equals(t.Id, GpuTweaks.IdAmdFreeSync, StringComparison.OrdinalIgnoreCase)))
+            if (Mode == TweaksPageMode.Gpu && GpuTweaks.IsVrrSwitch(t.Id))
             {
                 GpuTweaks.UpdateDynamicRecommendations(_tweaks, _profile);
             }
 
-            _statusMessage = string.Empty;
+            _statusMessage = null;
             RenderList();
             RenderDetail();
             UpdateBottomBar();
@@ -672,51 +667,22 @@ namespace Untweak.Views
 
             RenderStatusText();
 
-            if (isEmptyGpu)
-            {
-                RightActionPanel.Visibility = Visibility.Collapsed;
-                return;
-            }
-            RightActionPanel.Visibility = Visibility.Visible;
+            RightActionPanel.Visibility = ShowIf(!isEmptyGpu);
+            RightActionPanel.IsEnabled = !_isBusy;
 
             int dirtyCount = _tweaks.Count(t => t.IsDirty);
-            bool hasDiffFromRec = _tweaks.Any(t =>
-                !t.IsLocked &&
-                !string.IsNullOrEmpty(t.RecommendedValue) &&
-                !string.Equals(t.SelectedValue, t.RecommendedValue, StringComparison.OrdinalIgnoreCase));
+            BtnDiscard.Content = Loc.Get("BtnDiscard");
+            BtnApply.Content = Loc.Format("BtnApplyCount", dirtyCount);
+            BtnRecommended.Content = Loc.Get("BtnRecommendedPreset");
+            BtnDiscard.Visibility = BtnApply.Visibility = ShowIf(dirtyCount > 0);
+            BtnRecommended.Visibility = ShowIf(dirtyCount == 0 && _tweaks.Any(t => t.DiffersFromRecommended));
 
-            if (dirtyCount > 0)
-            {
-                BtnDiscard.Content = Loc.Get("BtnDiscard");
-                BtnDiscard.IsEnabled = !_isBusy;
-                BtnDiscard.Visibility = Visibility.Visible;
-
-                BtnApply.Content = Loc.Format("BtnApplyCount", dirtyCount);
-                BtnApply.IsEnabled = !_isBusy;
-                BtnApply.Visibility = Visibility.Visible;
-
-                BtnRecommended.Visibility = Visibility.Collapsed;
-            }
-            else if (hasDiffFromRec)
-            {
-                BtnDiscard.Visibility = Visibility.Collapsed;
-                BtnApply.Visibility = Visibility.Collapsed;
-
-                BtnRecommended.Content = Loc.Get("BtnRecommendedPreset");
-                BtnRecommended.IsEnabled = !_isBusy;
-                BtnRecommended.Visibility = Visibility.Visible;
-            }
-            else
-            {
-                BtnDiscard.Visibility = Visibility.Collapsed;
-                BtnApply.Visibility = Visibility.Collapsed;
-                BtnRecommended.Visibility = Visibility.Collapsed;
-            }
+            static Visibility ShowIf(bool show) => show ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void RenderStatusText()
         {
-            StatusText.Text = _isBusy ? Loc.Get("StatusWorking") : _statusMessage;
+            StatusText.Text = _isBusy ? Loc.Get("StatusWorking") : _statusMessage?.Invoke() ?? string.Empty;
         }
 
         private void BtnOpenDnd_Click(object sender, RoutedEventArgs e)

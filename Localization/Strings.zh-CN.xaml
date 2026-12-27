@@ -34,7 +34,6 @@
     <sys:String x:Key="BtnGoAdjust">去调整</sys:String>
     <sys:String x:Key="BtnEnableTrim">开启 TRIM</sys:String>
     <sys:String x:Key="BtnEnabling">正在开启…</sys:String>
-    <sys:String x:Key="BtnEnabled">已开启</sys:String>
     <sys:String x:Key="BtnLog">操作记录</sys:String>
     <sys:String x:Key="BtnOk">确定</sys:String>
     <sys:String x:Key="BtnCancel">取消</sys:String>
@@ -62,7 +61,8 @@
     <sys:String x:Key="StatusRestoredOk">已还原 {0} 项</sys:String>
     <sys:String x:Key="StatusRestorePartial">已还原 {0} 项，{1} 项失败</sys:String>
     <sys:String x:Key="ConfirmRestoreTitle">确认全部还原</sys:String>
-    <sys:String x:Key="ConfirmRestoreBody">将把所有已修改并记录原值的设置恢复到首次修改前的状态，是否继续？</sys:String>
+    <sys:String x:Key="ConfirmRestoreBody">将恢复首次打开时记录的所有设置，撤销在其他软件中做的更改，并放弃未应用的修改。是否继续？</sys:String>
+    <sys:String x:Key="InitialBackupFailed">部分初始设置未能备份</sys:String>
     <sys:String x:Key="ConfirmCloseUnsavedTitle">有未应用的更改</sys:String>
     <sys:String x:Key="ConfirmCloseUnsavedBody">你还有 {0} 项修改尚未点击「应用更改」，直接关闭不会生效。确定要退出吗？</sys:String>
     <sys:String x:Key="ErrorDialogTitle">操作失败</sys:String>
@@ -83,7 +83,7 @@
     <sys:String x:Key="HomeDetailTrim">TRIM</sys:String>
     <sys:String x:Key="HomeDetailRebar">Resizable BAR</sys:String>
     <sys:String x:Key="HomeDetailCapacity">容量</sys:String>
-    <sys:String x:Key="HomeDetailChannel">通道</sys:String>
+    <sys:String x:Key="HomeDetailModules">内存条数</sys:String>
     <sys:String x:Key="HomeDetailSpeed">频率</sys:String>
     <sys:String x:Key="HomeDetailSecureBoot">安全启动</sys:String>
     <sys:String x:Key="HomeDetailHvci">内存完整性</sys:String>
@@ -121,6 +121,7 @@
     <sys:String x:Key="HomeVrrTitle">可变刷新率</sys:String>
     <sys:String x:Key="HomeVrrGuideNv" xml:space="preserve">显示器不支持就不用管。&#10;1. 在显示器菜单里打开 FreeSync 或 Adaptive-Sync&#10;2. 点「查看设置」，在「高级图形设置」里打开「可变刷新率」&#10;3. 在「显卡设置」里打开 G-SYNC</sys:String>
     <sys:String x:Key="HomeVrrGuideAmd" xml:space="preserve">显示器不支持就不用管。&#10;1. 在显示器菜单里打开 FreeSync 或 Adaptive-Sync&#10;2. 点「查看设置」，在「高级图形设置」里打开「可变刷新率」&#10;3. 在「显卡设置」里打开 FreeSync</sys:String>
+    <sys:String x:Key="HomeVrrGuideOther" xml:space="preserve">显示器不支持就不用管。&#10;1. 在显示器菜单里打开 FreeSync 或 Adaptive-Sync&#10;2. 点「查看设置」，在「高级图形设置」里打开「可变刷新率」</sys:String>
     <sys:String x:Key="HomePowerGuide">换成平衡 + 最佳性能，性能一样能跑满，待机还更省电。</sys:String>
     <sys:String x:Key="HomeRestoreGuide" xml:space="preserve">先留一份备份，改坏了能整个退回去。&#10;如果创建失败，点「系统保护」，选中 C 盘，点「配置」，选「启用系统保护」，再试一次。</sys:String>
     <sys:String x:Key="HomeRecMinDisk">至少 20 GB</sys:String>
@@ -153,7 +154,7 @@
     <!-- Action Guides -->
     <sys:String x:Key="ChkRefreshRateGuide">点「打开设置」，在「选择刷新率」里选显示器支持的最高档位，弹窗点「保留更改」。若看不到更高刷新率，请检查显示器线是否插在独立显卡接口上。</sys:String>
     <sys:String x:Key="ChkRebarGuide">重启电脑按 Del 或 F2 进入主板 BIOS，在高级或 PCIe 设置里同时开启「Above 4G Decoding」与「Re-Size BAR Support」，保存重启即可。</sys:String>
-    <sys:String x:Key="ChkRamGuide">当前仅插了 1 根内存条（单通道）。加装一根同规格内存条组成双通道，可明显提升多数游戏的帧率与流畅度。</sys:String>
+    <sys:String x:Key="ChkRamGuide">检测到 1 根内存条。仅凭数量无法确认通道模式，请先查看主板或电脑说明书，确认是否支持加装内存组成双通道。</sys:String>
     <sys:String x:Key="ChkPowerPlanHybridWin10Guide">检测到 Intel 大小核处理器正在运行 Windows 10。Windows 11 内置完整的硬件线程调度器，升级后核心分配与游戏帧率稳定性会更好。</sys:String>
     <sys:String x:Key="ChkMouseGuide">点「去调整」前往「Windows 优化」页，关闭「提高指针精确度（鼠标加速）」，再点右下角「应用更改」。</sys:String>
     <sys:String x:Key="ChkTrimGuide">关闭 TRIM 会让固态硬盘越用越慢。点「开启 TRIM」即可自动重新启用，无需重启。</sys:String>
@@ -162,7 +163,8 @@
     <sys:String x:Key="ChkNetworkWifiGuide">当前正在使用无线网络。如果打网游时容易跳延迟或丢包，条件允许的情况下可以优先改用网线连接，稳定性通常会更好。</sys:String>
     <sys:String x:Key="ChkNetworkSlowLanGuide">当前网线连接速率只有 100 Mbps。如果路由器支持千兆，可以检查网线有没有松动或老化，或换一根超五类 / 六类网线。</sys:String>
     <sys:String x:Key="TipDndGuide">打开「系统 &gt; 通知」，展开「自动启用“请勿打扰”」，勾选「玩游戏时」，游戏时就不会弹消息。</sys:String>
-    <sys:String x:Key="TipNvidiaAppGuide" xml:space="preserve">NVIDIA App 是新版控制中心，已整合 NVIDIA 控制面板和驱动更新，无需登录账号。&#10;NVIDIA 控制面板已停更，新驱动不再默认自带，直接安装 NVIDIA App 即可。&#10;低延迟模式在「图形 → 全局设置」，缩放与 G-SYNC 在「系统 → 显示器」。</sys:String>
+    <sys:String x:Key="TipDndGuideWin10">打开「系统 &gt; 专注助手」，在「自动规则」里打开「当我玩游戏时」，游戏时就不会弹消息。</sys:String>
+    <sys:String x:Key="TipNvidiaAppGuide" xml:space="preserve">NVIDIA App 是新版 NVIDIA GeForce 驱动的控制中心，已整合 NVIDIA 控制面板的功能和驱动更新。&#10;NVIDIA 控制面板已停更，新版 GeForce 驱动也不再默认安装控制面板。</sys:String>
 
     <!-- Shared Option Labels -->
     <sys:String x:Key="OptOff">关闭</sys:String>
@@ -256,6 +258,7 @@
     <sys:String x:Key="LockReasonDualCcd">检测到 AMD 12/16 核 X3D 处理器，必须保持开启，系统才能在玩游戏时优先调用大缓存核心。</sys:String>
     <sys:String x:Key="LockReasonWin10_2004Only">此功能需要 Windows 10（2004 及以上版本）或 Windows 11。</sys:String>
     <sys:String x:Key="LockReasonWin11Only">此功能仅支持 Windows 11（22H2 及以上版本）。</sys:String>
+    <sys:String x:Key="LockReasonNoWsearch">未安装 Windows 搜索服务，或暂时无法读取服务状态。</sys:String>
     <sys:String x:Key="LockReasonNvLlmDriver">当前 NVIDIA 驱动未向第三方开放同步接口，请在 NVIDIA App「图形 → 全局设置」中修改，也可在 NVIDIA 控制面板「管理 3D 设置 → 全局设置」中设置。</sys:String>
     <sys:String x:Key="LockReasonNvScalingDriver">目前 NVIDIA 驱动未向第三方开放缩放接口，请在 NVIDIA App「系统 → 显示器 → 缩放」中调整，也可在 NVIDIA 控制面板「显示 → 调整桌面尺寸和位置」中设置。</sys:String>
 
@@ -388,8 +391,12 @@
     <sys:String x:Key="VerifyChangedWarnPreOne" xml:space="preserve">已经改过 1 项设置，先点 </sys:String>
     <sys:String x:Key="VerifyChangedWarnBold">全部还原</sys:String>
     <sys:String x:Key="VerifyChangedWarnPost">。</sys:String>
-    <sys:String x:Key="VerifyRebootFirst">先重启电脑，再来测。</sys:String>
-    <sys:String x:Key="VerifyNoDataWarn">没有测到帧数，换一款游戏试试。</sys:String>
+    <sys:String x:Key="VerifyRebootFirst">部分设置重启后才生效，现在测试结果可能不准。</sys:String>
+    <sys:String x:Key="VerifyTestInProgress">请先完成或取消测试，再修改或还原设置。</sys:String>
+    <sys:String x:Key="VerifyBeforeRequired">请先测一次「优化前」，才能对比优化后的效果。</sys:String>
+    <sys:String x:Key="VerifyNoDataWarn">没有测到帧数或采集时间不足。请重新测试，并让游戏持续运行 60 秒。</sys:String>
+    <sys:String x:Key="VerifySaveFailed">没能保存到硬盘</sys:String>
+    <sys:String x:Key="VerifySaveFailedBody">这次的记录在关闭程序前仍可查看，关闭后会丢失。原因：{0}</sys:String>
     <sys:String x:Key="VerifyHotkeyBusyWarn">F11 被别的软件占用了，关掉它再试。</sys:String>
     <sys:String x:Key="VerifyMeasureHelp" xml:space="preserve">游戏自带的跑分、创意工坊的跑分地图，或者直接打一局，都可以。&#10;优化前后用同一种方式，画质也不变，结果才准。&#10;Windows 问是否允许时，点「是」。&#10;按 F11 没反应，可能是反作弊拦住了，换一款游戏测。</sys:String>
     <sys:String x:Key="BtnStartTest">开始测试</sys:String>

@@ -2,7 +2,7 @@
 
 # Untweak
 
-**Open-source, transparent, 100% reversible, evidence-based Windows 10/11 gaming checkup & optimizer**
+**Open-source Windows 10/11 gaming checkup and optimizer with backup and restore**
 
 ![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D4?logo=windows&logoColor=white)
 ![Runtime](https://img.shields.io/badge/.NET%20Framework-4.8-512BD4?logo=dotnet&logoColor=white)
@@ -17,15 +17,15 @@
 
 ## Why Untweak?
 
-Many "one-click gaming optimizers" run opaque batch scripts that disable security features, wipe the pagefile, or break Windows services with no clean way back. Untweak takes the opposite approach:
+There is no shortage of "PC tuning guides" and "latest Windows optimization scripts" online. They often drop piles of unverified batch commands, Group Policies, and registry edits into your system—and casually tell you to turn off security features or manually tweak the pagefile along the way. When something breaks later, there is no clean way back to how your PC used to be.
 
-| Principle | How Untweak Works |
-| :--- | :--- |
-| **Read-only first** | Launches unprivileged and makes zero changes while inspecting 16 hardware, display, power, storage, network, and security items. Admin rights are requested only when you click Apply. |
-| **100% reversible** | Saves the first-seen original state before touching any setting (never overwrites your baseline). Supports per-item restore, Restore All, and one-click Windows System Restore Points. |
-| **Evidence-based** | Every recommendation links back to official Microsoft docs, driver specs, or hardware benchmarks (see [DESIGN_AND_EVIDENCE.md](docs/DESIGN_AND_EVIDENCE.md)). Never crosses safety red lines. |
-| **Built-in verification** | Bundles Intel's open-source [PresentMon v2.6.1](https://github.com/GameTechDev/PresentMon) for a guided `Before → Apply → After` comparison of FPS, 1% Low, and latency. |
-| **Single portable EXE** | Pure x64 C# + WPF targeting the inbox `.NET Framework 4.8` runtime. No third-party UI libraries, no kernel drivers, and no temporary `.bat`/`.ps1` scripts. |
+Untweak takes the opposite approach:
+
+- **Read-only checks first, no surprise changes**: Starts with standard user rights, reads your hardware, power, storage, network, and security status, and saves a local copy of your initial settings without changing a single system setting. It requests admin permission as needed to apply or restore system-wide settings, create restore points, enable SSD TRIM, or capture frame data.
+- **Back up before changing settings.** Untweak saves the settings it can read on first launch. **Restore** undoes a single setting. **Restore All** returns recorded settings to their earliest saved values, including settings later changed in other apps. You can also create a Windows System Restore Point in one click.
+- **Backed by sources, not guesswork**: Every recommendation references official Microsoft docs, hardware reviews, or GPU driver documentation (see [Rationale & Evidence (ZH)](docs/DESIGN_AND_EVIDENCE.md)), and never crosses safety red lines.
+- **Built-in before/after measurements**: Bundles Intel's open-source [PresentMon v2.6.1](https://github.com/GameTechDev/PresentMon) for a controlled `Before → Apply → After` comparison, so you can see real numbers for average FPS, 1% Low, frame times, and latency.
+- **Single portable file, zero extra dependencies**: Written in 64-bit C# + WPF targeting Windows' built-in `.NET Framework 4.8`. No third-party UI libraries, no kernel drivers, and no temporary scripts—just one `.exe`.
 
 ---
 
@@ -37,14 +37,14 @@ Many "one-click gaming optimizers" run opaque batch scripts that disable securit
 | **GPU Settings (Dark · ZH · NVIDIA)** | **Verification (Light · ZH)** |
 | ![GPU Settings](docs/screenshots/gpu_nvidia.png) | ![Verification](docs/screenshots/verify.png) |
 
-> Both **Light / Dark themes** and **English / 简体中文** can be toggled anytime from the sidebar footer. On first launch, Untweak automatically follows your Windows theme and language.
+> You can switch between **Light / Dark themes** and **English / 简体中文** from the bottom-left corner at any time. On first launch, Untweak follows your Windows settings automatically.
 
 ---
 
-## Key Features
+## What It Does
 
 ### 1. System Check (16 Read-Only Checks)
-Completes unprivileged on startup. Actionable findings appear as top priority tiles with step-by-step `?` guidance; core hardware is displayed as a visual grid with shortcuts to create a Windows Restore Point, open System Protection, open the backup folder, and enable SSD TRIM.
+Runs with standard user rights and inspects 16 items relevant to gaming. Anything worth looking at appears at the top with a `?` button showing step-by-step instructions. Your GPU, CPU, memory, monitor, system drive, and network details sit in the cards below. You can also create a Windows Restore Point, open System Protection, open the backup folder, and more right from the home page.
 
 <details>
 <summary>Show all 16 checks</summary>
@@ -53,115 +53,118 @@ Completes unprivileged on startup. Actionable findings appear as top priority ti
 - Windows install state (Fresh install vs. daily-driver system)
 - Primary monitor refresh rate vs. highest supported rate
 - Variable Refresh Rate (VRR / G-SYNC / FreeSync)
-- Resizable BAR / SAM status (via native 64-bit `cfgmgr32`, no kernel driver)
+- Resizable BAR / SAM status
 - Hardware-Accelerated GPU Scheduling (HAGS)
-- Memory capacity, channel count (single / dual), and clock speed
-- Active power plan & CPU architecture checks (AMD dual-CCD X3D / Intel hybrid P+E)
+- Memory capacity, module count, and clock speed. Module count alone cannot confirm dual-channel operation.
+- Active power plan & CPU architecture hints (AMD dual-CCD X3D / Intel hybrid P+E)
 - CPU model
-- Discrete GPU model & official driver API status
+- Discrete GPU model & official driver interface status
 - Mouse acceleration (Enhance Pointer Precision)
-- SSD TRIM status (checks NTFS only)
+- SSD TRIM status
 - System drive free space
 - Pagefile status (detects disabled virtual memory)
-- Network connection type (Ethernet / Wi-Fi) & negotiated link speed (flags 100 Mbps wired links)
-- Anti-cheat security status (Secure Boot & Memory Integrity / HVCI, read-only)
+- Network type (Ethernet / Wi-Fi) & link speed
+- Anti-cheat security status (Secure Boot & Memory Integrity / HVCI)
 
 </details>
 
 ### 2. Windows Optimizations (16 Items)
-Every toggle follows the same convention ("On" means the Windows feature is enabled). Prefers native Windows APIs and per-user settings, automatically locks unsupported or unsafe items based on OS build and CPU topology, and includes Use Recommended, Discard, per-item Restore, and Restore All.
+Untweak sticks to native Windows APIs and per-user settings wherever possible instead of Group Policies or risky system overrides; options that do not apply to your Windows build or CPU are automatically locked.
 
 <details>
 <summary>Show all 16 items</summary>
 
-- **General & Power**: Power Plan & Mode (Balanced + Best Performance; hides High / Ultimate on AMD dual-CCD X3D), Game Mode (locked On when active on X3D), Record in the Background (GameDVR — disables only the replay buffer on X3D)
-- **Input**: Enhance Pointer Precision (Mouse Accel), classic 11-notch Mouse Pointer Speed slider, Sticky / Filter / Toggle Keys popups
-- **Graphics & Audio**: Communications Audio Ducking, Optimizations for Windowed Games (locked below Win11 22H2), Hardware-Accelerated GPU Scheduling (locked below Win10 2004)
-- **System**: Windows Update Delivery Optimization (WMI + `HKU\S-1-5-20`, turns off P2P uploads only), Animation & Transparency Effects, System Suggestions & Tips (tailored for Win10 vs. Win11)
-- **Advanced**: Windows Search Indexing (`WSearch`), Group Service Hosts (`SvcHost`), Background Power Throttling (`EcoQoS`), Game Bar Shortcut (permanently locked with guidance, as Windows has no native `Win+G` toggle)
+- **General & Power**: Power Plan & Mode, Game Mode, Record in the Background (GameDVR)
+- **Input**: Enhance Pointer Precision (Mouse Accel), Mouse Pointer Speed, Sticky / Filter / Toggle Keys popups
+- **Graphics & Audio**: Communications Audio Ducking, Optimizations for Windowed Games, Hardware-Accelerated GPU Scheduling (HAGS)
+- **System**: Windows Update Delivery Optimization, Animation & Transparency Effects, System Suggestions & Tips
+- **Advanced**: Windows Search Indexing (`WSearch`), Group Service Hosts (`SvcHost`), Background Power Throttling (`EcoQoS`), Game Bar Shortcut
 
 </details>
 
 ### 3. GPU Settings (Direct Official Driver APIs)
-Detects your discrete GPU and reads/writes global driver settings through official public APIs. If no supported discrete GPU driver is found, Untweak displays a safe notice and disables write controls.
+Detects your discrete GPU and reads/writes global settings through the vendor's public official API, saving you from digging through multiple menus. If no supported discrete GPU driver is detected, Untweak shows a notice and disables the write controls.
 
-- **NVIDIA (`nvapi64.dll` · 14 items)**: Includes a quick **Open / Get NVIDIA App** header shortcut with guidance. Enabling or disabling G-SYNC dynamically updates recommended values for Vertical Sync and Max Frame Rate. Options blocked or not exposed by the driver (such as Low Latency Mode on newer drivers, Scaling Mode, and Scaling Device) are locked with clear instructions.
-- **AMD (`amdadlx64.dll` · 10 items · Experimental)**: Covers Anti-Lag, disabling side-effect features, FreeSync (linked with Wait for Vertical Refresh and FRTC), Enhanced Sync, Scaling Mode, Anisotropic Filtering, Morphological Anti-Aliasing, and Tessellation Mode.
-  > **Note**: AMD support is currently marked **experimental** due to lack of local AMD hardware for live testing. Real-world feedback and bug reports via Issues are welcome.
+- **NVIDIA (`nvapi64.dll` · up to 14 items)**: Includes an **Open / Get NVIDIA App** shortcut and brief guide at the top. Changing G-SYNC automatically updates the recommended values for Vertical Sync and Max Frame Rate. Settings that NVIDIA does not expose for third-party changes (Scaling Mode, Scaling Device, and Low Latency Mode on some newer drivers) are locked with instructions on where to change them.
+- **AMD (`amdadlx64.dll` · up to 10 items · Experimental)**: Covers Anti-Lag, disabling side-effect features, FreeSync (linked with Wait for Vertical Refresh and FRTC), Enhanced Sync, Scaling Mode, Anisotropic Filtering, Morphological Anti-Aliasing, and Tessellation Mode.
+  > **Note**: The developer does not currently have a physical AMD discrete GPU for testing, so AMD support is marked **experimental**. Feedback and Issue reports from AMD users are welcome.
 
 <details>
 <summary>Show full NVIDIA & AMD setting lists</summary>
 
-**NVIDIA (14 items)**
-Low Latency Mode · Power Management Mode · Shader Cache Size · G-SYNC · Vertical Sync (incl. Fast Sync / Adaptive / Adaptive half refresh rate) · Max Frame Rate · Preferred Refresh Rate · Scaling Mode (locked guide) · Scaling Device (locked guide) · Anisotropic Filtering (incl. Off) · Texture Filtering - Quality · Antialiasing - FXAA · Threaded Optimization · Vulkan/OpenGL Present Method
-
-**AMD (10 items, experimental)**
-Radeon Anti-Lag · Disable Side-Effect Features · FreeSync · Wait for Vertical Refresh · Frame Rate Target Control (FRTC) · Radeon Enhanced Sync · Scaling Mode · Anisotropic Filtering · Morphological Anti-Aliasing (MLAA) · Tessellation Mode
+- **NVIDIA**: Low Latency Mode · Power Management Mode · Shader Cache Size · G-SYNC · Vertical Sync · Max Frame Rate · Preferred Refresh Rate · Scaling Mode · Scaling Device · Anisotropic Filtering · Texture Filtering - Quality · Antialiasing - FXAA · Threaded Optimization · Vulkan/OpenGL Present Method
+- **AMD (Experimental)**: Radeon Anti-Lag · Disable Side-Effect Features · FreeSync · Wait for Vertical Refresh · Frame Rate Target Control (FRTC) · Radeon Enhanced Sync · Scaling Mode · Anisotropic Filtering · Morphological Anti-Aliasing (MLAA) · Tessellation Mode
 
 </details>
 
 ### 4. Verification (Built-in PresentMon v2.6.1)
-Bundles Intel's open-source [PresentMon v2.6.1](https://github.com/GameTechDev/PresentMon) (MIT license). After elevation, it extracts to the admin-protected `%ProgramData%\Untweak\bin` directory and verifies its SHA-256 hash before launch.
+Bundles Intel's open-source [PresentMon v2.6.1](https://github.com/GameTechDev/PresentMon) (MIT license). After elevation, it extracts to the admin-protected `%ProgramData%\Untweak\bin` folder and checks its SHA-256 hash before running.
 
-Follow the 3-step workflow — **① Before → ② Apply Changes → ③ After**: press `F11` in-game for a 60-second capture (with a completion sound) to compare **Average FPS, 1% Low, P99 frame time, Display latency, GPU frame time, and CPU frame time**.
+Three simple steps: **① Before → ② Apply Changes → ③ After**. Press `F11` inside your game to record 60 seconds (a chime plays when it finishes), then compare **Average FPS, 1% Low, P99 frame time, Display latency, GPU frame time, and CPU frame time**.
+
+PresentMon must exit successfully. At least 100 valid frame intervals from one swap chain must cover 59 seconds or more, allowing one second for the first and last frames. If the run falls short, Untweak skips saving the result. Please repeat the test.
 
 ---
 
 ## Safety Red Lines
 
-| What Untweak Will Never Touch | Why |
+| Untweak Will Never Touch | Why |
 | :--- | :--- |
-| Secure Boot | Required by modern anti-cheat systems and platform security |
+| Secure Boot | Required by modern anti-cheat and platform boot security |
 | Memory Integrity (VBS / HVCI) | Core Windows protection often required by anti-cheat |
-| Windows Defender Antivirus | Never trade system security for placebo FPS gains |
-| Core Windows Update functionality | Only allows disabling background P2P uploads |
-| Microsoft Store & installed user apps | No destructive debloating or forced removals |
-| Globally disabling Fullscreen Optimizations | Microsoft telemetry shows FSO matches or beats exclusive fullscreen |
-| Disabling the Pagefile | Can cause crashes in modern games and applications |
-| Disabling `SysMain` | No proven gaming benefit; can hurt everyday launch responsiveness |
-| Unverified network / TCP registry tweaks | Avoids superstition-based networking parameters |
-| Third-party kernel drivers or temp scripts | Zero kernel drivers, zero dropped `.bat`/`.ps1` scripts |
+| Windows Defender Antivirus | Security shouldn't be traded for questionable FPS gains |
+| Core Windows Update | Only lets you turn off background P2P uploads |
+| Microsoft Store & installed apps | Doesn't strip Windows or uninstall your apps |
+| Globally disabling Fullscreen Optimizations | Microsoft telemetry shows FSO performs as well as or better than exclusive fullscreen |
+| Disabling the Pagefile | Turning it off can cause games and apps to crash |
+| Disabling `SysMain` | Little to no gaming benefit and can slow down everyday app launches |
+| Unverified registry tweaks | Skips unverified "responsiveness / feel" tweaks |
+| Third-party kernel drivers or temp scripts | No kernel drivers and no dropped `.bat`/`.ps1` scripts |
 
 ---
 
-## Backup & Precise Restore
+## Backup & Restore
 
-1. **System-level**: One-click Windows System Restore Point creation via native `SRSetRestorePointW`.
-2. **Item-level snapshots**: Before modifying any setting for the first time, Untweak atomically saves its original state to `%LocalAppData%\Untweak\backup_snapshot.json` (**never overwrites the initial baseline**).
-3. **3-state restore**:
+If Untweak cannot back up a registry value in full, it skips that setting and reports the reason. New backups record both the Windows Search startup type and whether the service was running. When an older backup lacks the running state, restoring it starts the service unless it was disabled.
+
+If an older backup lacks the battery power mode, Untweak adds it on the first successful read and keeps the original plugged-in settings. If required mouse, accessibility shortcut or graphics values are missing, Untweak preserves the file and stops changes and restores that depend on it.
+
+1. **System Restore Point**: Create a restore point directly from the home page using Windows' built-in feature.
+2. **Restore All** uses the Windows and graphics settings saved at first launch in `%LocalAppData%\Untweak\backup_snapshot.json`. Upgrades preserve values in existing backups. New or temporarily unavailable settings are added when they can first be read. Restoring keeps this initial snapshot.
+3. **Restore** returns one setting to its value before the first change in the current round. For example, restoring Optimizations for Windowed Games preserves later changes to Variable Refresh Rate. The next edit after a restore starts a new undo record.
 
 | Original State | Restore Behavior |
 | :--- | :--- |
-| Did not exist / driver default | Deletes the override cleanly (never writes `0`) |
+| Did not exist / driver default | Deletes the added override |
 | Predefined OS or driver value | Restores the predefined default |
-| Custom user value | Writes back the exact original value |
+| Your own custom value | Writes back the exact original value |
 
 ---
 
 ## Download, Verify & Build
 
 ### Download
-Grab the latest standalone `Untweak.exe` and `SHA256SUMS.txt` from the **Releases** page. No installer and no sidecar `.config` file required.
+Grab the latest `.exe` file from this repository's **Releases** page. It is a single `.exe` file with no installation required.
 
-Verify the file hash in PowerShell:
+After downloading the checksum file (`SHA256SUMS.txt`), you can verify the file hash in PowerShell:
 
 ```powershell
 Get-FileHash .\Untweak.exe -Algorithm SHA256
 ```
 
-Match the output against `SHA256SUMS.txt` before running.
+If the output matches the checksum file, you are good to go.
 
 ### Build from Source
 
-Requirements: Windows 10/11 + `.NET SDK` (e.g., .NET 8 SDK). Targets the pre-installed `.NET Framework 4.8` (x64) runtime.
+Requires Windows 10/11 and a `.NET SDK` (such as .NET 8 SDK). Targets the inbox `.NET Framework 4.8` (x64) runtime.
 
 ```powershell
 dotnet build Untweak.csproj -c Release
 ```
 
-Output: `bin\Release\net48\Untweak.exe`.
+The output file is at `bin\Release\net48\Untweak.exe`.
 
-Run the read-only self-check (makes zero system modifications):
+Run the read-only self-check (makes zero system changes):
 
 ```powershell
 .\bin\Release\net48\Untweak.exe --self-check
@@ -172,33 +175,33 @@ Run the read-only self-check (makes zero system modifications):
 ## FAQ
 
 <details>
-<summary><b>Why does Windows SmartScreen warn when I first run Untweak.exe?</b></summary>
+<summary><b>Why does Windows SmartScreen warn when I open Untweak.exe for the first time?</b></summary>
 
-As an open-source project without a paid commercial code-signing certificate, Windows SmartScreen may show a warning on newly downloaded binaries. You can verify the SHA-256 hash against `SHA256SUMS.txt` or build directly from source.
+Untweak does not currently have a code-signing certificate, so Windows will show a warning on the first launch of an unsigned `.exe`. You can verify the file hash first, or build it yourself from source.
 
 </details>
 
 <details>
-<summary><b>Is Untweak safe with game anti-cheat?</b></summary>
+<summary><b>Can Untweak trigger anti-cheat bans?</b></summary>
 
-Untweak does not inject into game processes, load kernel drivers, alter game files, or disable Secure Boot / Memory Integrity. Verification uses Intel's open-source PresentMon (read-only ETW frame-time capture). If a game's anti-cheat blocks the `F11` hotkey, test with another game or built-in benchmark.
+None of Untweak's changes inject into game processes. Untweak itself does not load kernel drivers, modify game files, or disable Secure Boot or Memory Integrity. Verification uses Intel's open-source PresentMon. If a game blocks the `F11` hotkey, try another game with a built-in benchmark.
 
 </details>
 
 <details>
 <summary><b>Why are some settings marked "Locked"?</b></summary>
 
-Settings are intentionally locked with guidance when:
-1. Your Windows build does not support the feature (e.g., Windowed Game Optimizations below Win11 22H2, HAGS below Win10 2004).
+Options are locked with an explanation when changing them wouldn't work or wouldn't be safe:
+1. Your Windows build doesn't support it (e.g., Optimizations for Windowed Games below Win11 22H2, Hardware-Accelerated GPU Scheduling below Win10 2004), or a stripped-down system lacks the component (e.g., no Windows Search service).
 2. Hardware protection applies (e.g., keeping Game Mode On for AMD dual-CCD X3D CPUs).
-3. Microsoft or NVIDIA does not expose the setting via public APIs (e.g., disabling `Win+G` alone, Scaling Mode & Scaling Device, or Low Latency Mode on newer NVIDIA drivers).
+3. Microsoft or hardware vendors don't expose a public API (e.g., disabling `Win+G` alone, Scaling Mode & Scaling Device, or Low Latency Mode on some newer NVIDIA drivers).
 
 </details>
 
 <details>
-<summary><b>How do I completely undo all changes and uninstall Untweak?</b></summary>
+<summary><b>How do I undo everything and remove Untweak?</b></summary>
 
-1. Open **Windows** or **GPU** and click **Restore All**.
+1. Open Untweak and click **Restore All** on either the **Windows** or **GPU** page.
 2. Restart your PC if you previously changed any item tagged **Restart**.
 3. Delete `Untweak.exe` and `%LocalAppData%\Untweak` (and optionally `%ProgramData%\Untweak` as admin if you used Verification).
 
@@ -206,8 +209,8 @@ Settings are intentionally locked with guidance when:
 
 ---
 
-## Design Evidence & Licenses
+## References & Licenses
 
-- **Design & Evidence (Chinese)**: Rationale, key decisions, VM test records, and 31 official sources & benchmarks are documented in [docs/DESIGN_AND_EVIDENCE.md](docs/DESIGN_AND_EVIDENCE.md).
+- **Rationale & Evidence (Chinese)**: Why each setting is recommended, key trade-offs, and official sources & reviews are in [docs/DESIGN_AND_EVIDENCE.md](docs/DESIGN_AND_EVIDENCE.md).
 - **Project License**: [GNU General Public License v3.0 only (`GPL-3.0-only`)](LICENSE).
 - **Third-Party Component**: Bundles Intel [PresentMon v2.6.1](https://github.com/GameTechDev/PresentMon) under the MIT License — full text in [Assets/PresentMon-LICENSE.txt](Assets/PresentMon-LICENSE.txt).

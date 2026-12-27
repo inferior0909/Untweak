@@ -1,8 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.Serialization.Json;
 using System.Text;
 using Untweak.Models;
+using Untweak.Tweaks.Gpu;
+using Untweak.Tweaks.Windows;
 
 namespace Untweak.Backup
 {
@@ -33,7 +37,27 @@ namespace Untweak.Backup
             try { loaded = JsonFile.Read<BackupSnapshot>(path); }
             catch (Exception ex) { cause = ex; }
 
-            if (loaded?.Records != null) return loaded;
+            if (loaded?.Records != null && loaded.InitialRecords != null &&
+                !loaded.Records.ContainsValue(null!) && !loaded.InitialRecords.ContainsValue(null!))
+            {
+                // Older builds only populated Records. Keep these values even after an individual undo.
+                foreach (var pair in loaded.Records)
+                    if (!loaded.InitialRecords.ContainsKey(pair.Key)) loaded.InitialRecords.Add(pair.Key, pair.Value);
+                // Missing collections in older files mean no values of that type, just like empty lists today.
+                foreach (var pair in loaded.InitialRecords.Concat(loaded.Records))
+                {
+                    var record = pair.Value;
+                    record.TweakId = pair.Key;
+                    record.RegistryEntries ??= new List<RegistryBackupEntry>();
+                    record.Services ??= new List<ServiceBackupEntry>();
+                    record.NvSettings ??= new List<NvDrsBackupEntry>();
+                    record.AmdGroups ??= new List<AmdAdlxGroupBackup>();
+                    if (record.RegistryEntries.Contains(null!) || record.Services.Contains(null!) ||
+                        record.NvSettings.Contains(null!) || record.AmdGroups.Contains(null!) || record.AmdDisplays?.Contains(null!) == true)
+                        throw new IOException($"备份中存在空记录 / Empty backup entry: {pair.Key}");
+                }
+                return loaded;
+            }
             if (!File.Exists(path)) return new BackupSnapshot();
             throw new IOException(
                 $"备份文件读不出来，为保护原始设置已停止，没有改动 / Backup file cannot be read; stopped to protect the original settings: {path}", cause);
@@ -45,29 +69,161 @@ namespace Untweak.Backup
             JsonFile.SaveAtomic(path, snapshot);
         }
 
+        private static IEnumerable<TweakBackupRecord> CaptureSettings(SystemProfile profile, List<string> ids, List<TweakOperationLog> errors)
+        {
+            using var drs = ids.Any(GpuTweaks.IsNvidiaId) ? NvidiaDrs.Open() : null;
+            using var adlx = ids.Any(GpuTweaks.IsAmdId) ? AmdAdlx.Open() : null;
+            foreach (var id in ids)
+            {
+                TweakBackupRecord record;
+                try
+                {
+                    record = WindowsTweaks.IsWindowsTweakId(id)
+                        ? WindowsTweaks.Capture(id, profile)
+                        : GpuTweaks.Capture(id, drs, adlx);
+                    RequireOriginal(id, record);
+                }
+                catch (Exception ex)
+                {
+                    errors.Add(TweakOperationLog.Fail(id, ex.Message));
+                    continue;
+                }
+                record.TweakId = id;
+                yield return record;
+            }
+        }
+
+        internal static List<string> SaveInitial(SystemProfile profile, IEnumerable<TweakDescriptor> items, string? filePath = null)
+        {
+            var snapshot = LoadStrict(filePath);
+            var missing = items.Where(t => !t.IsLocked &&
+                (GpuTweaks.IsAmdId(t.Id) || !snapshot.InitialRecords.TryGetValue(t.Id, out var original) ||
+                 WindowsTweaks.NeedsMoreValues(t.Id, original, profile))).Select(t => t.Id).ToList();
+            var errors = new List<TweakOperationLog>();
+            bool changed = false;
+            foreach (var record in CaptureSettings(profile, missing, errors))
+            {
+                record.SavedAtUtc = DateTime.UtcNow.ToString("o");
+                changed |= UpdateInitial(snapshot, record);
+            }
+            if (changed) Save(snapshot, filePath);
+            return errors.Select(e => e.TweakId + ": " + e.Message).ToList();
+        }
+
+        private static bool UpdateInitial(BackupSnapshot snapshot, TweakBackupRecord current)
+        {
+            string id = current.TweakId;
+            if (!snapshot.InitialRecords.TryGetValue(id, out var original))
+            {
+                snapshot.InitialRecords.Add(id, current);
+                return true;
+            }
+            // An earlier undo may already contain the pre-change value of a newly supported field.
+            bool changed = snapshot.Records.TryGetValue(id, out var undo) && AddMissingValues(original, undo);
+            return AddMissingValues(original, current) || changed;
+        }
+
+        private static bool AddMissingValues(TweakBackupRecord saved, TweakBackupRecord current)
+        {
+            if (saved == current) return false;
+            if (GpuTweaks.IsAmdId(current.TweakId))
+                return GpuTweaks.AddMissingDevices(saved, current);
+            if (current.TweakId == WindowsTweaks.IdPowerMode && saved.Power is { BatteryOverlayGuid: null } &&
+                current.Power?.BatteryOverlayGuid is Guid battery)
+            {
+                saved.Power.BatteryOverlayGuid = battery;
+                return true;
+            }
+            // Do not replace an effective mode captured earlier with values from a different mode.
+            if (saved.DeliveryOptMode.HasValue && saved.DeliveryOptMode != current.DeliveryOptMode) return false;
+            bool changed = false;
+            if (!saved.DeliveryOptMode.HasValue && current.DeliveryOptMode.HasValue)
+            {
+                saved.DeliveryOptMode = current.DeliveryOptMode;
+                changed = true;
+            }
+            foreach (var value in current.RegistryEntries)
+            {
+                if (saved.RegistryEntries.Exists(r => r.IsAt(value.Hive, value.SubKey, value.ValueName))) continue;
+                saved.RegistryEntries.Add(value);
+                changed = true;
+            }
+            return changed;
+        }
+
+        // Compare raw values, including unrelated fields sharing the same registry value.
+        internal static List<string> RestoreAllIds(BackupSnapshot snapshot, SystemProfile profile, List<TweakOperationLog> errors)
+        {
+            // After switching to another brand of card, the old card's backups are kept but cannot be restored.
+            bool Restorable(string id) => profile.GpuVendor == GpuVendor.Unknown ||
+                !(GpuTweaks.IsNvidiaId(id) && profile.GpuVendor != GpuVendor.Nvidia ||
+                  GpuTweaks.IsAmdId(id) && profile.GpuVendor != GpuVendor.Amd);
+            var ids = snapshot.Records.Keys.Where(Restorable).ToList();
+            var others = snapshot.InitialRecords.Keys.Where(Restorable).Except(ids).ToList();
+            foreach (var current in CaptureSettings(profile, others, errors))
+            {
+                var original = snapshot.InitialRecords[current.TweakId];
+                current.SavedAtUtc = original.SavedAtUtc;
+                if (current.Power != null && original.Power?.BatteryOverlayGuid == null)
+                    current.Power.BatteryOverlayGuid = null;
+                if (current.TweakId == WindowsTweaks.IdWsearch && original.Services.Count == 1 &&
+                    original.Services[0] is { } service)
+                {
+                    // Older snapshots cannot tell us whether the service was running.
+                    if (!service.WasRunning.HasValue) current.Services[0].WasRunning = null;
+                    if (!service.DelayedAutoStart.HasValue || service.StartType != 2)
+                        current.Services[0].DelayedAutoStart = service.DelayedAutoStart;
+                }
+                // A normal account can read this item's mode but not its registry values.
+                bool same = GpuTweaks.IsAmdId(current.TweakId)
+                    ? GpuTweaks.AmdValues(current.TweakId, current).SequenceEqual(GpuTweaks.AmdValues(current.TweakId, original))
+                    : current.DeliveryOptMode.HasValue && current.RegistryEntries.Count == 0
+                    ? current.DeliveryOptMode == original.DeliveryOptMode
+                    : Comparable(current) == Comparable(original);
+                if (!same) ids.Add(current.TweakId);
+            }
+            return ids;
+        }
+
+        private static string Comparable(TweakBackupRecord record)
+        {
+            // Values added by an upgrade may be in a different order.
+            record.RegistryEntries.Sort((a, b) => string.CompareOrdinal(a.SubKey + "\\" + a.ValueName, b.SubKey + "\\" + b.ValueName));
+            return JsonFile.ToSingleLineString(record);
+        }
+
+        private static void RequireOriginal(string id, TweakBackupRecord record)
+        {
+            if (WindowsTweaks.IsWindowsTweakId(id) ? !WindowsTweaks.HasOriginal(id, record) : !GpuTweaks.HasOriginal(id, record))
+                throw new IOException("备份不完整，已停止修改 / Incomplete backup. No changes made.");
+        }
+
         /// <summary>
-        /// Saves the original state ONLY if no record exists for this tweak yet.
-        /// Never overwrites the very first pre-Untweak baseline.
+        /// Saves the original state before a change. Values already saved are never overwritten;
+        /// values missing from an older backup are added. Returns true if this is the first record.
         /// </summary>
         public static bool EnsureSaved(string tweakId, Func<TweakBackupRecord> captureOriginal, string? filePath = null)
         {
             var snapshot = LoadStrict(filePath);
-            if (snapshot.Records.ContainsKey(tweakId))
-            {
-                return false;
-            }
-
+            bool exists = snapshot.Records.TryGetValue(tweakId, out var undo);
+            if (exists) RequireOriginal(tweakId, undo!);
             var record = captureOriginal();
+            RequireOriginal(tweakId, record);
+            if (exists && !GpuTweaks.IsAmdId(tweakId) && tweakId is not (WindowsTweaks.IdPowerMode or WindowsTweaks.IdTipsAds or WindowsTweaks.IdGameDvr or WindowsTweaks.IdDeliveryOpt))
+                return false;
             record.TweakId = tweakId;
             record.SavedAtUtc = DateTime.UtcNow.ToString("o");
-            snapshot.Records[tweakId] = record;
-            Save(snapshot, filePath);
-            return true;
+            bool changed = UpdateInitial(snapshot, record);
+            if (exists) changed |= AddMissingValues(undo!, record);
+            else snapshot.Records.Add(tweakId, record);
+            if (!exists || changed) Save(snapshot, filePath);
+            return !exists;
         }
 
-        public static TweakBackupRecord? GetRecord(string tweakId, string? filePath = null)
+        public static TweakBackupRecord? GetRecord(string tweakId, string? filePath = null, bool restoreAll = false)
         {
             var snapshot = LoadStrict(filePath);
+            if (restoreAll && snapshot.InitialRecords.TryGetValue(tweakId, out var original)) return original;
             return snapshot.Records.TryGetValue(tweakId, out var rec) ? rec : null;
         }
 
@@ -141,12 +297,20 @@ namespace Untweak.Backup
                 new DataContractJsonSerializer(typeof(T), Settings).WriteObject(writer, obj);
 
             // Atomic replace so a sudden crash never leaves a half-written file.
-            var tmpPath = path + ".tmp";
-            File.WriteAllBytes(tmpPath, ms.ToArray());
-            if (File.Exists(path))
-                File.Replace(tmpPath, path, null);
-            else
-                File.Move(tmpPath, path);
+            var tmpPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                using (var tmp = new FileStream(tmpPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    ms.WriteTo(tmp);
+                    tmp.Flush(flushToDisk: true); // Otherwise a power cut can leave an empty file behind the new name
+                }
+                if (File.Exists(path))
+                    File.Replace(tmpPath, path, null);
+                else
+                    File.Move(tmpPath, path);
+            }
+            finally { TryDelete(tmpPath); }
         }
     }
 }

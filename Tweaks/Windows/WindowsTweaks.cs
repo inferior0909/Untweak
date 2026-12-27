@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Management;
 using System.Runtime.InteropServices;
 using System.ServiceProcess;
-using System.Text.RegularExpressions;
 using Untweak.Backup;
 using Untweak.Models;
 using static Untweak.Models.TweakOperationLog;
@@ -47,32 +47,26 @@ namespace Untweak.Tweaks.Windows
         private const string GameDvrKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\GameDVR";
         private const string GameBarKey = @"SOFTWARE\Microsoft\GameBar";
         private const string AudioKey = @"Software\Microsoft\Multimedia\Audio";
-        private const string UserGpuPrefKey = @"Software\Microsoft\DirectX\UserGpuPreferences";
-        private const string DirectXGlobalVal = "DirectXUserGlobalSettings";
-        private const string GraphicsDriversKey = @"SYSTEM\CurrentControlSet\Control\GraphicsDrivers";
+        internal const string UserGpuPrefKey = @"Software\Microsoft\DirectX\UserGpuPreferences";
+        internal const string DirectXGlobalVal = "DirectXUserGlobalSettings";
+        private const string WindowedGameOptName = "SwapEffectUpgradeEnable";
+        internal const string GraphicsDriversKey = @"SYSTEM\CurrentControlSet\Control\GraphicsDrivers";
+        internal const string HagsVal = "HwSchMode";
+        internal const string WindowsVersionKey = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion";
         private const string DoSettingsUsersKey = @"S-1-5-20\Software\Microsoft\Windows\CurrentVersion\DeliveryOptimization\Settings";
         private const string DoPolicyKey = @"SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization";
         private const string DoWmiNamespace = @"\\.\root\Microsoft\Windows\DeliveryOptimization";
-        private const string PersonalizeKey = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
+        internal const string PersonalizeKey = @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
         private const string ContentDeliveryKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\ContentDeliveryManager";
         private const string ControlKey = @"SYSTEM\CurrentControlSet\Control";
         private const string PowerThrottlingKey = @"SYSTEM\CurrentControlSet\Control\Power\PowerThrottling";
+        private const string PowerSchemesKey = @"SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes";
         private const int DefaultSvcHostThresholdKb = 0x00380000; // 3.5 GB
+        internal const int MinMouseSpeed = 1;
+        internal const int MaxMouseSpeed = 20;
         private const int HagsMinBuild = 19041; // Windows 10 2004
         private const int WindowedGameOptMinBuild = 22621; // Windows 11 22H2
         private const uint SpiSave = NativeMethods.SPIF_UPDATEINIFILE | NativeMethods.SPIF_SENDCHANGE;
-
-        // The backup file is user-writable but restored with admin rights:
-        // only the machine-wide values this app itself saves may be written back.
-        private static readonly string[] MachineValues =
-        {
-            GraphicsDriversKey + @"\HwSchMode",
-            ControlKey + @"\SvcHostSplitThresholdInKB",
-            PowerThrottlingKey + @"\PowerThrottlingOff",
-            DoSettingsUsersKey + @"\DownloadMode",
-            DoSettingsUsersKey + @"\DownloadMode_ProviderSet",
-            @"SOFTWARE\Microsoft\Windows\CurrentVersion\DeliveryOptimization\Config\DODownloadMode" // Backups made by older versions
-        };
 
         private const string ExplorerAdvancedKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
         private const string UserProfileEngagementKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\UserProfileEngagement";
@@ -99,7 +93,6 @@ namespace Untweak.Tweaks.Windows
 
         public static List<TweakDescriptor> BuildDescriptors(SystemProfile profile)
         {
-            var snap = BackupStore.Load();
             var list = new List<TweakDescriptor>
             {
                 TweakDescriptor.Create(IdPowerMode, TweakControlKind.Select, "GroupWinGeneral", "TwWinPowerTitle",
@@ -149,21 +142,24 @@ namespace Untweak.Tweaks.Windows
             foreach (var item in list)
             {
                 item.CurrentValue = item.SelectedValue = ReadCurrentValue(item.Id, profile);
+                if (item.Id == IdWsearch && item.CurrentValue.Length == 0) Lock(IdWsearch, "LockReasonNoWsearch");
                 item.RequiresReboot = item.Id is IdHags or IdSvcHostMerge or IdPowerThrottling;
-                item.HasBackup = snap.Records.ContainsKey(item.Id);
             }
 
             var powerItem = Item(IdPowerMode);
             if (profile.IsAmdDualCcdX3D)
             {
-                powerItem.Options.RemoveAll(o => o.Value is "high" or "ultimate" && o.Value != powerItem.CurrentValue);
+                powerItem.Options.RemoveAll(o => o.Value is "high" or "ultimate");
                 if (Item(IdGameMode).CurrentValue == "true") Lock(IdGameMode, "LockReasonDualCcd");
             }
             else
             {
-                var installedSchemes = EnumeratePowerSchemes();
-                if (installedSchemes.Count > 0 && powerItem.CurrentValue != "high" && !installedSchemes.Exists(s => s.Id == HighPerfSchemeGuid))
-                    powerItem.Options.RemoveAll(o => o.Value == "high");
+                // Only plans this PC has are offered
+                var installed = EnumeratePowerSchemes();
+                if (installed.Count > 0)
+                    powerItem.Options.RemoveAll(o => o.Value != powerItem.CurrentValue &&
+                        (o.Value == "high" && !installed.Exists(s => s.Id == HighPerfSchemeGuid) ||
+                         o.Value == "ultimate" && FindUltimatePerformanceSchemeGuid() == null));
             }
 
             return list;
@@ -171,13 +167,8 @@ namespace Untweak.Tweaks.Windows
 
         public static bool IsWindowsTweakId(string id) => id.StartsWith("win.", StringComparison.OrdinalIgnoreCase);
 
-        public static bool RequiresAdmin(string id, string? targetValue = null) =>
-            id == IdHags ||
-            id == IdDeliveryOpt ||
-            id == IdWsearch ||
-            id == IdSvcHostMerge ||
-            id == IdPowerThrottling ||
-            (id == IdPowerMode && string.Equals(targetValue, "ultimate", StringComparison.OrdinalIgnoreCase));
+        public static bool RequiresAdmin(string id) =>
+            id is IdHags or IdDeliveryOpt or IdWsearch or IdSvcHostMerge or IdPowerThrottling;
 
         public static string ReadCurrentValue(string id, SystemProfile? profile = null)
         {
@@ -219,21 +210,21 @@ namespace Untweak.Tweaks.Windows
 
                     case IdAccessibilityPopups:
                         var accessKeys = AccessKeys.Select(ReadAccessKeys).Where(v => v != null).ToList();
-                        return accessKeys.Count == 0 || accessKeys.Exists(v => (v![1] & AccessKeysPopup) != 0) ? "true" : "false";
+                        return accessKeys.Count == 0 || accessKeys.Exists(v => (v![1] & NativeMethods.ACCESSKEYS_ON) == 0 && (v[1] & AccessKeysPopup) == AccessKeysPopup) ? "true" : "false";
 
                     case IdAudioDucking:
                         return (RegistryHelper.ReadDword(RegistryHive.CurrentUser, AudioKey, "UserDuckingPreference") ?? 1).ToString();
 
                     case IdWindowedGameOpt:
                         var dx = RegistryHelper.ReadString(RegistryHive.CurrentUser, UserGpuPrefKey, DirectXGlobalVal);
-                        var sw = RegistryHelper.ReadSemicolonSetting(dx, "SwapEffectUpgradeEnable");
+                        var sw = RegistryHelper.ReadSemicolonSetting(dx, WindowedGameOptName);
                         if (sw == "0") return "false";
                         if (sw == "1") return "true";
                         return ResolveOsBuild(profile) >= WindowedGameOptMinBuild ? "true" : "false";
 
                     case IdHags:
                         // Absent value = system default: on for Windows 11, off for Windows 10
-                        return (RegistryHelper.ReadDword(RegistryHive.LocalMachine, GraphicsDriversKey, "HwSchMode") ?? (ResolveIsWin11(profile) ? 2 : 1)) == 2 ? "true" : "false";
+                        return (RegistryHelper.ReadDword(RegistryHive.LocalMachine, GraphicsDriversKey, HagsVal) ?? (ResolveIsWin11(profile) ? 2 : 1)) == 2 ? "true" : "false";
 
                     case IdDeliveryOpt:
                         // true = P2P enabled (default LAN=1); false = HTTP only (0)
@@ -249,28 +240,16 @@ namespace Untweak.Tweaks.Windows
                         return (transpOn || animOn) ? "true" : "false";
 
                     case IdTipsAds:
-                    {
-                        bool anyZero = false;
-                        foreach (var target in TipTargets)
-                        {
-                            if (!target.ShowsState || (target.Win11Only && !ResolveIsWin11(profile))) continue;
-                            int? val = RegistryHelper.ReadDword(RegistryHive.CurrentUser, target.SubKey, target.ValueName);
-                            if (val.HasValue)
-                            {
-                                if (val.Value != 0) return "true";
-                                anyZero = true;
-                            }
-                        }
-                        return anyZero ? "false" : "true";
-                    }
+                        // Windows treats an absent value as on
+                        return TipTargets.Any(t => t.ShowsState && (!t.Win11Only || ResolveIsWin11(profile)) &&
+                            (RegistryHelper.ReadDword(RegistryHive.CurrentUser, t.SubKey, t.ValueName) ?? 1) != 0) ? "true" : "false";
 
                     case IdWsearch:
-                        using (var sc = new ServiceController("WSearch"))
-                            return sc.StartType != ServiceStartMode.Disabled ? "true" : "false";
+                        return CaptureService("WSearch").StartType != (int)ServiceStartMode.Disabled ? "true" : "false";
 
                     case IdSvcHostMerge:
                         var th = RegistryHelper.ReadDword(RegistryHive.LocalMachine, ControlKey, "SvcHostSplitThresholdInKB");
-                        return (th.HasValue && th.Value > 8_388_608) ? "true" : "false";
+                        return (th.HasValue && (uint)th.Value > 8_388_608) ? "true" : "false";
 
                     case IdPowerThrottling:
                         // true = EcoQoS enabled (PowerThrottlingOff absent or 0)
@@ -285,51 +264,118 @@ namespace Untweak.Tweaks.Windows
             }
             catch
             {
-                return "false";
+                return id == IdWsearch ? string.Empty : "false";
             }
+        }
+
+        private static (RegistryHive Hive, string SubKey, string ValueName)[] DwordTargets(string id, SystemProfile? profile) =>
+            id switch
+            {
+                IdGameMode => new[] { (RegistryHive.CurrentUser, GameBarKey, "AutoGameModeEnabled"), (RegistryHive.CurrentUser, GameBarKey, "AllowAutoGameMode") },
+                IdGameDvr when profile?.IsAmdDualCcdX3D == true => new[] { (RegistryHive.CurrentUser, GameDvrKey, "HistoricalCaptureEnabled") },
+                IdGameDvr => new[] { (RegistryHive.CurrentUser, GameDvrKey, "AppCaptureEnabled"), (RegistryHive.CurrentUser, GameDvrKey, "HistoricalCaptureEnabled"),
+                    (RegistryHive.CurrentUser, GameConfigStoreKey, "GameDVR_Enabled") },
+                IdAudioDucking => new[] { (RegistryHive.CurrentUser, AudioKey, "UserDuckingPreference") },
+                IdHags => new[] { (RegistryHive.LocalMachine, GraphicsDriversKey, HagsVal) },
+                IdTipsAds => TipTargets.Where(t => profile == null || ResolveIsWin11(profile) || !t.Win11Only)
+                    .Select(t => (RegistryHive.CurrentUser, t.SubKey, t.ValueName)).ToArray(),
+                IdSvcHostMerge => new[] { (RegistryHive.LocalMachine, ControlKey, "SvcHostSplitThresholdInKB") },
+                IdPowerThrottling => new[] { (RegistryHive.LocalMachine, PowerThrottlingKey, "PowerThrottlingOff") },
+                _ => throw new ArgumentException("Unknown tweak: " + id)
+            };
+
+        internal static bool NeedsMoreValues(string id, TweakBackupRecord saved, SystemProfile profile) =>
+            id switch
+            {
+                IdPowerMode => saved.Power is { BatteryOverlayGuid: null },
+                IdTipsAds or IdGameDvr => DwordTargets(id, profile).Any(t => !saved.RegistryEntries.Exists(r => r.IsAt("HKCU", t.SubKey, t.ValueName))),
+                IdDeliveryOpt => !saved.RegistryEntries.Exists(r => r.Hive == "HKU"),
+                _ => false
+            };
+
+        internal static TweakBackupRecord Capture(string id, SystemProfile profile)
+        {
+            var record = new TweakBackupRecord();
+            switch (id)
+            {
+                case IdPowerMode:
+                    var scheme = GetActivePowerSchemeGuid();
+                    if (scheme == Guid.Empty) throw new InvalidOperationException("Cannot read the active power plan.");
+                    record.Power = new PowerBackupEntry
+                    {
+                        ActiveSchemeGuid = scheme.ToString(),
+                        OverlaySchemeGuid = ReadPowerMode(battery: false).ToString(),
+                        BatteryOverlayGuid = ReadPowerMode(battery: true)
+                    };
+                    break;
+                case IdMouseAccel:
+                    var mp = new int[3];
+                    if (!NativeMethods.SystemParametersInfo(NativeMethods.SPI_GETMOUSE, 0, mp, 0))
+                        throw new InvalidOperationException("SPI_GETMOUSE failed.");
+                    record.Mouse = new MouseBackupEntry { Threshold1 = mp[0], Threshold2 = mp[1], Speed = mp[2] };
+                    break;
+                case IdMouseSpeed:
+                    if (!NativeMethods.SystemParametersInfo(NativeMethods.SPI_GETMOUSESPEED, 0, out int speed, 0) || speed <= 0)
+                        throw new InvalidOperationException("SPI_GETMOUSESPEED failed.");
+                    record.MouseSpeed = speed;
+                    break;
+                case IdAccessibilityPopups:
+                    return CaptureAccessibility();
+                case IdWindowedGameOpt:
+                    record.RegistryEntries.Add(CaptureDirectXSettings());
+                    break;
+                case IdDeliveryOpt:
+                    if (TryReadDeliveryOptMode(out int mode)) record.DeliveryOptMode = mode;
+                    try
+                    {
+                        record.RegistryEntries.Add(RegistryHelper.Capture(RegistryHive.Users, DoSettingsUsersKey, "DownloadMode"));
+                        record.RegistryEntries.Add(RegistryHelper.Capture(RegistryHive.Users, DoSettingsUsersKey, "DownloadMode_ProviderSet"));
+                    }
+                    catch (Exception ex) when (record.DeliveryOptMode.HasValue && ex is System.Security.SecurityException or UnauthorizedAccessException)
+                    {
+                        // Standard users can read the effective mode but not the service account's registry.
+                        record.RegistryEntries.Clear();
+                    }
+                    break;
+                case IdVisualEffects:
+                    if (!NativeMethods.SystemParametersInfo(NativeMethods.SPI_GETCLIENTAREAANIMATION, 0, out int anim, 0))
+                        throw new InvalidOperationException("SPI_GETCLIENTAREAANIMATION failed.");
+                    record.ClientAreaAnimation = anim != 0;
+                    record.RegistryEntries.Add(RegistryHelper.Capture(RegistryHive.CurrentUser, PersonalizeKey, "EnableTransparency"));
+                    break;
+                case IdWsearch:
+                    record.Services.Add(CaptureService("WSearch"));
+                    break;
+                default:
+                    foreach (var v in DwordTargets(id, profile))
+                        record.RegistryEntries.Add(RegistryHelper.Capture(v.Hive, v.SubKey, v.ValueName));
+                    break;
+            }
+            return record;
         }
 
         public static TweakOperationLog Apply(string id, string targetValue, SystemProfile profile, bool zh, string? backupPath = null)
         {
+            void SaveOriginal() => BackupStore.EnsureSaved(id, () => Capture(id, profile), backupPath);
+
             // Saves the original values (once), writes the new ones and reads every one of them back.
-            TweakOperationLog WriteDwords(string failed, string done, params (RegistryHive Hive, string SubKey, string ValueName, int Value)[] values)
+            TweakOperationLog WriteDwords(string failed, string done, int value)
             {
-                BackupStore.EnsureSaved(id, () => new TweakBackupRecord
-                {
-                    RegistryEntries = values.Select(v => RegistryHelper.Capture(v.Hive, v.SubKey, v.ValueName)).ToList()
-                }, backupPath);
+                SaveOriginal();
+                var values = DwordTargets(id, profile);
                 foreach (var v in values)
-                    RegistryHelper.SetDword(v.Hive, v.SubKey, v.ValueName, v.Value);
-                return values.All(v => RegistryHelper.ReadDword(v.Hive, v.SubKey, v.ValueName) == v.Value) ? Ok(id, done) : Fail(id, failed);
+                    RegistryHelper.SetDword(v.Hive, v.SubKey, v.ValueName, value);
+                return values.All(v => RegistryHelper.ReadDword(v.Hive, v.SubKey, v.ValueName) == value) ? Ok(id, done) : Fail(id, failed);
             }
 
             try
             {
                 bool on = string.Equals(targetValue, "true", StringComparison.OrdinalIgnoreCase);
 
-                if (id == IdGameBarShortcut)
-                    return Fail(id, zh ? "Windows 原生未提供单独关闭键盘 Win+G 的开关，请按说明气泡中的方法操作。" : "Windows has no native switch to disable Win+G alone. Follow the steps in the help popup.");
-
-                if (id == IdWindowedGameOpt && IsOlderThan(profile, WindowedGameOptMinBuild))
-                    return Fail(id, zh ? "此功能仅支持 Windows 11（22H2 及以上版本）。" : "Requires Windows 11 (22H2 or newer).");
-
-                if (id == IdHags && IsOlderThan(profile, HagsMinBuild))
-                    return Fail(id, zh ? "此功能需要 Windows 10（2004 及以上版本）或 Windows 11。" : "Requires Windows 10 (2004 or newer) or Windows 11.");
-
                 switch (id)
                 {
                     case IdPowerMode:
-                        if (profile.IsAmdDualCcdX3D && (targetValue == "high" || targetValue == "ultimate"))
-                            return Fail(id, zh ? "检测到 AMD 12/16 核 X3D 处理器，必须使用平衡电源计划，才能让游戏优先调用大缓存核心。" : "AMD 12/16-core X3D requires the Balanced power plan so games stay on the 3D V-Cache cores.");
-
-                        BackupStore.EnsureSaved(id, () => new TweakBackupRecord
-                        {
-                            Power = new PowerBackupEntry
-                            {
-                                ActiveSchemeGuid = GetActivePowerSchemeGuid().ToString(),
-                                OverlaySchemeGuid = GetOverlayPowerSchemeGuid().ToString()
-                            }
-                        }, backupPath);
+                        SaveOriginal();
                         if (targetValue == "balanced_best" || targetValue == "balanced")
                         {
                             var bal = BalancedSchemeGuid;
@@ -337,70 +383,38 @@ namespace Untweak.Tweaks.Windows
                             if (prc != 0)
                                 return Fail(id, zh ? $"切换平衡电源计划失败（错误码 {prc}）。" : $"Failed to set Balanced power plan (code {prc}).");
                             uint orc = TrySetOverlayScheme(targetValue == "balanced_best" ? BestPerformanceOverlayGuid : BalancedOverlayGuid);
-                            if (targetValue == "balanced_best" && orc != 0)
-                                return Fail(id, zh ? $"设置最佳性能电源模式失败（错误码 {orc}）。" : $"Failed to set Best Performance overlay (code {orc}).");
+                            if (orc != 0)
+                                return Fail(id, zh ? $"设置电源模式失败（错误码 {orc}）。" : $"Failed to set power mode (code {orc}).");
                         }
-                        else if (targetValue == "high")
+                        else if (targetValue is "high" or "ultimate")
                         {
-                            var hp = HighPerfSchemeGuid;
-                            if (NativeMethods.PowerSetActiveScheme(IntPtr.Zero, ref hp) != 0)
-                                return Fail(id, zh ? "当前设备未提供传统「高性能」电源计划（如现代待机笔记本），请改用「平衡 + 最佳性能」。" : "Legacy High Performance plan is not available on this device; use Balanced + Best Performance.");
-                        }
-                        else if (targetValue == "ultimate")
-                        {
-                            Guid? ultGuid = FindUltimatePerformanceSchemeGuid();
-                            if (!ultGuid.HasValue)
-                            {
-                                RunHidden("powercfg.exe", $"-duplicatescheme {UltimatePerfSchemeGuid}", out string dupOut);
-                                var match = Regex.Match(dupOut, @"[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}");
-                                if (match.Success && Guid.TryParse(match.Value, out var parsed))
-                                    ultGuid = parsed;
-                                else
-                                    ultGuid = FindUltimatePerformanceSchemeGuid();
-                            }
-                            if (!ultGuid.HasValue)
-                                return Fail(id, zh ? "当前设备无法创建「卓越性能」电源计划，请改用「平衡 + 最佳性能」。" : "Could not create Ultimate Performance plan on this device; use Balanced + Best Performance.");
-                            var targetUlt = ultGuid.Value;
-                            uint urc = NativeMethods.PowerSetActiveScheme(IntPtr.Zero, ref targetUlt);
-                            if (urc != 0 || GetActivePowerSchemeGuid() != targetUlt)
-                                return Fail(id, zh ? $"激活「卓越性能」电源计划失败（错误码 {urc}）。" : $"Failed to activate Ultimate Performance plan (code {urc}).");
+                            var plan = targetValue == "high" ? HighPerfSchemeGuid : FindUltimatePerformanceSchemeGuid() ?? UltimatePerfSchemeGuid;
+                            uint rc = NativeMethods.PowerSetActiveScheme(IntPtr.Zero, ref plan);
+                            if (rc != 0 || GetActivePowerSchemeGuid() != plan)
+                                return Fail(id, zh ? $"这台设备用不了这个电源计划，请改用「平衡 + 最佳性能」（错误码 {rc}）。" : $"This power plan is not available on this device; use Balanced + Best Performance (code {rc}).");
                         }
                         return Ok(id, zh ? "已更新电源计划与电源模式。" : "Power plan updated.");
 
                     case IdGameMode:
-                        if (profile.IsAmdDualCcdX3D && !on)
-                            return Fail(id, zh ? "检测到 AMD 12/16 核 X3D 处理器，必须保持「游戏模式」开启，才能让游戏优先调用大缓存核心。" : "AMD 12/16-core X3D requires Game Mode to stay On so games stay on the 3D V-Cache cores.");
                         return WriteDwords(
                             zh ? "游戏模式写入后校验未生效。" : "Game Mode verification failed.",
                             zh ? (on ? "已开启 Windows 游戏模式。" : "已关闭 Windows 游戏模式。") : (on ? "Game Mode enabled." : "Game Mode disabled."),
-                            (RegistryHive.CurrentUser, GameBarKey, "AutoGameModeEnabled", on ? 1 : 0),
-                            (RegistryHive.CurrentUser, GameBarKey, "AllowAutoGameMode", on ? 1 : 0));
+                            on ? 1 : 0);
 
                     case IdGameDvr:
                     {
                         string failed = zh ? "后台录制设置写入后校验未生效。" : "GameDVR verification failed.";
-                        var replay = (RegistryHive.CurrentUser, GameDvrKey, "HistoricalCaptureEnabled", on ? 1 : 0);
                         if (profile.IsAmdDualCcdX3D)
                             return WriteDwords(failed,
                                 zh ? (on ? "已开启后台游戏录屏。" : "已关闭后台回放缓冲（已保留 Game Bar 识别）。") : (on ? "GameDVR enabled." : "Replay buffer disabled (Game Bar detection kept)."),
-                                replay);
+                                on ? 1 : 0);
                         return WriteDwords(failed,
                             zh ? (on ? "已开启后台游戏录屏。" : "已关闭后台游戏录屏。") : (on ? "GameDVR enabled." : "GameDVR disabled."),
-                            (RegistryHive.CurrentUser, GameDvrKey, "AppCaptureEnabled", on ? 1 : 0),
-                            replay,
-                            (RegistryHive.CurrentUser, GameConfigStoreKey, "GameDVR_Enabled", on ? 1 : 0));
+                            on ? 1 : 0);
                     }
 
                     case IdMouseAccel:
-                        BackupStore.EnsureSaved(id, () =>
-                        {
-                            var mp = new int[3];
-                            NativeMethods.SystemParametersInfo(NativeMethods.SPI_GETMOUSE, 0, mp, 0);
-                            return new TweakBackupRecord
-                            {
-                                Mouse = new MouseBackupEntry { Threshold1 = mp[0], Threshold2 = mp[1], Speed = mp[2] }
-                            };
-                        }, backupPath);
+                        SaveOriginal();
                         var targetMp = on ? new[] { 6, 10, 1 } : new[] { 0, 0, 0 };
                         bool okMouse = NativeMethods.SystemParametersInfo(NativeMethods.SPI_SETMOUSE, 0, targetMp, SpiSave);
                         if (!okMouse)
@@ -410,18 +424,14 @@ namespace Untweak.Tweaks.Windows
                     case IdMouseSpeed:
                         if (!int.TryParse(targetValue, out int spd)) return Fail(id, "Invalid mouse speed.");
                         spd = ClampMouseSpeed(spd);
-                        BackupStore.EnsureSaved(id, () =>
-                        {
-                            NativeMethods.SystemParametersInfo(NativeMethods.SPI_GETMOUSESPEED, 0, out int curSpd, 0);
-                            return new TweakBackupRecord { MouseSpeed = curSpd > 0 ? curSpd : 10 };
-                        }, backupPath);
+                        SaveOriginal();
                         bool okSpd = NativeMethods.SystemParametersInfo(NativeMethods.SPI_SETMOUSESPEED, 0, new IntPtr(spd), SpiSave);
                         if (!okSpd)
                             return Fail(id, $"SPI_SETMOUSESPEED failed (Win32={Marshal.GetLastWin32Error()}).");
                         return Ok(id, zh ? $"已将鼠标指针速度设为 {spd}。" : $"Mouse speed set to {spd}.");
 
                     case IdAccessibilityPopups:
-                        BackupStore.EnsureSaved(id, CaptureAccessibility, backupPath);
+                        SaveOriginal();
                         if (!SetAccessibilityHotkeys(enable: on, out int accErr))
                             return Fail(id, $"SPI accessibility update failed (Win32={accErr}).");
                         return Ok(id, zh ? (on ? "已恢复无障碍快捷键弹窗。" : "已关闭无障碍快捷键弹窗。") : (on ? "Accessibility popups enabled." : "Accessibility popups disabled."));
@@ -431,15 +441,12 @@ namespace Untweak.Tweaks.Windows
                         return WriteDwords(
                             zh ? "音频衰减策略写入后校验未生效。" : "Audio ducking verification failed.",
                             zh ? "已更新通话音频衰减策略。" : "Audio ducking updated.",
-                            (RegistryHive.CurrentUser, AudioKey, "UserDuckingPreference", duck));
+                            duck);
 
                     case IdWindowedGameOpt:
-                        BackupStore.EnsureSaved(id, () => new TweakBackupRecord
-                        {
-                            RegistryEntries = { RegistryHelper.Capture(RegistryHive.CurrentUser, UserGpuPrefKey, DirectXGlobalVal) }
-                        }, backupPath);
-                        var existing = RegistryHelper.ReadString(RegistryHive.CurrentUser, UserGpuPrefKey, DirectXGlobalVal);
-                        var updated = RegistryHelper.UpsertSemicolonSetting(existing, "SwapEffectUpgradeEnable", on ? "1" : "0");
+                        SaveOriginal();
+                        var existing = CaptureDirectXSettings().StringValue;
+                        var updated = RegistryHelper.UpsertSemicolonSetting(existing, WindowedGameOptName, on ? "1" : "0");
                         RegistryHelper.SetString(RegistryHive.CurrentUser, UserGpuPrefKey, DirectXGlobalVal, updated);
                         if (ReadCurrentValue(id, profile) != (on ? "true" : "false"))
                             return Fail(id, zh ? "窗口化游戏优化写入后校验未生效。" : "Windowed game optimizations verification failed.");
@@ -449,7 +456,7 @@ namespace Untweak.Tweaks.Windows
                         return WriteDwords(
                             zh ? "硬件加速 GPU 计划写入后校验未生效。" : "HAGS verification failed.",
                             zh ? "已更新硬件加速 GPU 计划（重启生效）。" : "HAGS updated (reboot required).",
-                            (RegistryHive.LocalMachine, GraphicsDriversKey, "HwSchMode", on ? 2 : 1));
+                            on ? 2 : 1);
 
                     case IdDeliveryOpt:
                     {
@@ -458,18 +465,7 @@ namespace Untweak.Tweaks.Windows
                         if (policyMode.HasValue && IsDeliveryOptP2pEnabled(policyMode.Value) != on)
                             return Fail(id, zh ? "当前传递优化受组策略控制，无法通过普通设置修改。" : "Delivery Optimization is controlled by Group Policy.");
 
-                        BackupStore.EnsureSaved(id, () => new TweakBackupRecord(), backupPath);
-                        // Fills a new record, and backups made by older versions that only covered a policy value.
-                        var doSnap = BackupStore.LoadStrict(backupPath);
-                        var doRec = doSnap.Records[id];
-                        if (!doRec.DeliveryOptMode.HasValue && !doRec.RegistryEntries.Exists(r => string.Equals(r.Hive, "HKU", StringComparison.OrdinalIgnoreCase)))
-                        {
-                            doRec.DeliveryOptMode = TryReadDeliveryOptMode(out int curMode) ? curMode : 1;
-                            doRec.RegistryEntries.Add(RegistryHelper.Capture(RegistryHive.Users, DoSettingsUsersKey, "DownloadMode"));
-                            doRec.RegistryEntries.Add(RegistryHelper.Capture(RegistryHive.Users, DoSettingsUsersKey, "DownloadMode_ProviderSet"));
-                            BackupStore.Save(doSnap, backupPath);
-                        }
-
+                        SaveOriginal();
                         bool wmiOk = TrySetDeliveryOptModeViaWmi(targetMode, out var wmiErr);
                         try
                         {
@@ -488,15 +484,7 @@ namespace Untweak.Tweaks.Windows
                     }
 
                     case IdVisualEffects:
-                        BackupStore.EnsureSaved(id, () =>
-                        {
-                            NativeMethods.SystemParametersInfo(NativeMethods.SPI_GETCLIENTAREAANIMATION, 0, out int curAnim, 0);
-                            return new TweakBackupRecord
-                            {
-                                RegistryEntries = { RegistryHelper.Capture(RegistryHive.CurrentUser, PersonalizeKey, "EnableTransparency") },
-                                ClientAreaAnimation = curAnim != 0
-                            };
-                        }, backupPath);
+                        SaveOriginal();
                         RegistryHelper.SetDword(RegistryHive.CurrentUser, PersonalizeKey, "EnableTransparency", on ? 1 : 0);
                         BroadcastThemeChange();
                         bool okAnim = NativeMethods.SystemParametersInfo(NativeMethods.SPI_SETCLIENTAREAANIMATION, 0, new IntPtr(on ? 1 : 0), SpiSave);
@@ -507,39 +495,22 @@ namespace Untweak.Tweaks.Windows
                         return Ok(id, zh ? (on ? "已开启窗口动画与透明效果。" : "已关闭窗口动画与透明效果。") : (on ? "Animations and transparency enabled." : "Animations and transparency disabled."));
 
                     case IdTipsAds:
-                    {
-                        bool win11 = ResolveIsWin11(profile);
-                        var targets = TipTargets.Where(t => win11 || !t.Win11Only).ToList();
-                        BackupStore.EnsureSaved(id, () => new TweakBackupRecord(), backupPath);
-                        // Also adds values to backups made by older versions that covered fewer of them.
-                        var snap = BackupStore.LoadStrict(backupPath);
-                        var saved = snap.Records[id].RegistryEntries;
-                        foreach (var t in targets)
-                        {
-                            if (!saved.Exists(r => string.Equals(r.SubKey, t.SubKey, StringComparison.OrdinalIgnoreCase) &&
-                                                   string.Equals(r.ValueName, t.ValueName, StringComparison.OrdinalIgnoreCase)))
-                                saved.Add(RegistryHelper.Capture(RegistryHive.CurrentUser, t.SubKey, t.ValueName));
-                        }
-                        BackupStore.Save(snap, backupPath);
                         return WriteDwords(
                             zh ? "系统推荐与提示写入后校验未生效。" : "System suggestions verification failed.",
                             zh ? (on ? "已开启系统推荐与提示。" : "已关闭系统推荐与提示。") : (on ? "System suggestions enabled." : "System suggestions disabled."),
-                            targets.Select(t => (RegistryHive.CurrentUser, t.SubKey, t.ValueName, on ? 1 : 0)).ToArray());
-                    }
-
+                            on ? 1 : 0);
                     case IdWsearch:
-                        BackupStore.EnsureSaved(id, () => new TweakBackupRecord { Services = { CaptureService("WSearch") } }, backupPath);
+                        SaveOriginal();
                         if (on)
                         {
-                            int scRc = SetServiceStartType("WSearch", "delayed-auto", stopNow: false);
+                            int scRc = SetServiceStartType("WSearch", "delayed-auto", running: true);
                             if (scRc != 0)
                                 return Fail(id, zh ? $"配置 WSearch 服务失败（sc 返回码 {scRc}）。" : $"Failed to configure WSearch (sc exit {scRc}).");
-                            TryStartService("WSearch");
                             if (ReadCurrentValue(id, profile) != "true")
                                 return Fail(id, zh ? "WSearch 启动类型校验未生效。" : "WSearch start type verification failed.");
                             return Ok(id, zh ? "已开启 Windows 搜索索引。" : "Windows Search enabled.");
                         }
-                        int scOffRc = SetServiceStartType("WSearch", "disabled", stopNow: true);
+                        int scOffRc = SetServiceStartType("WSearch", "disabled", running: false);
                         if (scOffRc != 0)
                             return Fail(id, zh ? $"禁用 WSearch 服务失败（sc 返回码 {scOffRc}）。" : $"Failed to disable WSearch (sc exit {scOffRc}).");
                         if (ReadCurrentValue(id, profile) != "false")
@@ -551,13 +522,13 @@ namespace Untweak.Tweaks.Windows
                         return WriteDwords(
                             zh ? "SvcHost 阈值写入后校验未生效。" : "SvcHost threshold verification failed.",
                             zh ? "已更新服务进程合并设置（重启生效）。" : "Service host setting updated (reboot required).",
-                            (RegistryHive.LocalMachine, ControlKey, "SvcHostSplitThresholdInKB", on ? (int)Math.Min(ramKb, int.MaxValue) : DefaultSvcHostThresholdKb));
+                            on ? (int)Math.Min(ramKb, int.MaxValue) : DefaultSvcHostThresholdKb);
 
                     case IdPowerThrottling:
                         return WriteDwords(
                             zh ? "后台电源节流写入后校验未生效。" : "EcoQoS verification failed.",
                             zh ? (on ? "已开启后台电源节流（重启生效）。" : "已关闭后台电源节流（重启生效）。") : (on ? "EcoQoS throttling enabled (reboot required)." : "EcoQoS throttling disabled (reboot required)."),
-                            (RegistryHive.LocalMachine, PowerThrottlingKey, "PowerThrottlingOff", on ? 0 : 1));
+                            on ? 0 : 1);
 
                     default:
                         return Fail(id, "Unknown tweak ID: " + id);
@@ -569,53 +540,104 @@ namespace Untweak.Tweaks.Windows
             }
         }
 
-        public static TweakOperationLog Restore(string id, bool zh, string? backupPath = null)
+        // Backups are user-editable. Verify all destinations before writing any of them.
+        private static bool IsExpectedValue(string id, RegistryBackupEntry r) =>
+            id switch
+            {
+                IdWindowedGameOpt => r.IsAt("HKCU", UserGpuPrefKey, DirectXGlobalVal),
+                IdVisualEffects => r.IsAt("HKCU", PersonalizeKey, "EnableTransparency"),
+                IdDeliveryOpt => r.IsAt("HKU", DoSettingsUsersKey, "DownloadMode") ||
+                    r.IsAt("HKU", DoSettingsUsersKey, "DownloadMode_ProviderSet"),
+                IdGameMode or IdGameDvr or IdTipsAds or IdAudioDucking or IdHags or IdSvcHostMerge or IdPowerThrottling =>
+                    DwordTargets(id, null).Any(t => r.IsAt(RegistryHelper.HiveToString(t.Hive), t.SubKey, t.ValueName)),
+                _ => false
+            };
+
+        internal static bool HasOriginal(string id, TweakBackupRecord rec)
+        {
+            if (rec == null) return false;
+            rec.RegistryEntries ??= new List<RegistryBackupEntry>();
+            rec.Services ??= new List<ServiceBackupEntry>();
+            if (rec.RegistryEntries.Any(r => !RegistryHelper.IsComplete(r) || !IsExpectedValue(id, r))) return false;
+            return id switch
+            {
+                IdPowerMode => rec.Power != null && Guid.TryParse(rec.Power.ActiveSchemeGuid, out var scheme) &&
+                    scheme != Guid.Empty && Guid.TryParse(rec.Power.OverlaySchemeGuid, out _),
+                IdMouseAccel => rec.Mouse != null,
+                IdMouseSpeed => rec.MouseSpeed is >= MinMouseSpeed and <= MaxMouseSpeed,
+                IdAccessibilityPopups => rec.Accessibility is { StickySaved: true, FilterSaved: true, ToggleSaved: true },
+                IdVisualEffects => rec.ClientAreaAnimation.HasValue && rec.RegistryEntries.Count == 1,
+                IdWsearch => rec.Services.Count == 1 && rec.Services[0] is { ServiceName: "WSearch", StartType: 2 or 3 or 4 },
+                IdDeliveryOpt => rec.DeliveryOptMode.HasValue || rec.RegistryEntries.Count > 0,
+                IdGameMode => rec.RegistryEntries.Count == 2 &&
+                    !string.Equals(rec.RegistryEntries[0].ValueName, rec.RegistryEntries[1].ValueName, StringComparison.OrdinalIgnoreCase),
+                IdGameDvr or IdTipsAds => rec.RegistryEntries.Count > 0,
+                IdAudioDucking or IdWindowedGameOpt or IdHags or IdSvcHostMerge or IdPowerThrottling => rec.RegistryEntries.Count == 1,
+                _ => false
+            };
+        }
+
+        public static TweakOperationLog Restore(string id, bool zh, string? backupPath = null, bool restoreAll = false)
         {
             try
             {
-                var rec = BackupStore.GetRecord(id, backupPath);
+                var rec = BackupStore.GetRecord(id, backupPath, restoreAll);
                 if (rec == null)
-                    return Ok(id, zh ? "无原始快照，已跳过。" : "No snapshot found; skipped.");
+                    return Fail(id, zh ? "找不到原始快照。" : "No snapshot found.");
+                if (!HasOriginal(id, rec))
+                    return Fail(id, zh ? "备份不完整，已停止还原并保留备份。" : "Incomplete backup. Restore stopped and backup kept.");
 
                 bool ok = true;
+                if (id == IdPowerMode)
+                {
+                    var scheme = Guid.Parse(rec.Power!.ActiveSchemeGuid);
+                    ok = RestorePowerModes(Guid.Parse(rec.Power.OverlaySchemeGuid), rec.Power.BatteryOverlayGuid) &
+                         (NativeMethods.PowerSetActiveScheme(IntPtr.Zero, ref scheme) == 0 && GetActivePowerSchemeGuid() == scheme);
+                }
 
                 // WMI only knows modes 0/1/3, so it goes first and the exact registry values have the last word.
-                if (rec.DeliveryOptMode.HasValue)
-                    TrySetDeliveryOptModeViaWmi(rec.DeliveryOptMode.Value, out _);
+                if (id == IdDeliveryOpt && rec.DeliveryOptMode.HasValue)
+                {
+                    int mode = rec.DeliveryOptMode.Value;
+                    if (rec.RegistryEntries.Count == 0)
+                    {
+                        var saved = BackupStore.GetRecord(id, backupPath);
+                        if (saved?.DeliveryOptMode == mode && HasOriginal(id, saved)) rec = saved;
+                    }
+                    if (mode is 0 or 1 or 3) TrySetDeliveryOptModeViaWmi(mode, out _);
+                    if (rec.RegistryEntries.Count == 0 && (!TryReadDeliveryOptMode(out int actual) || actual != mode))
+                        ok = false;
+                }
 
                 foreach (var reg in rec.RegistryEntries)
                 {
-                    string path = reg.SubKey + @"\" + reg.ValueName;
-                    if (RegistryHelper.ParseHive(reg.Hive) != RegistryHive.CurrentUser && !MachineValues.Contains(path, StringComparer.OrdinalIgnoreCase))
-                        throw new InvalidOperationException("Unexpected registry value in backup: " + path);
-                    RegistryHelper.Restore(reg);
+                    if (!restoreAll && id == IdWindowedGameOpt)
+                    {
+                        var current = CaptureDirectXSettings();
+                        RestoreWindowedOption(reg, current);
+                        RegistryHelper.Restore(current);
+                    }
+                    else
+                        RegistryHelper.Restore(reg);
                 }
 
-                if (rec.Mouse != null)
+                if (id == IdMouseAccel && rec.Mouse != null)
                 {
                     var mp = new[] { rec.Mouse.Threshold1, rec.Mouse.Threshold2, rec.Mouse.Speed };
                     ok &= NativeMethods.SystemParametersInfo(NativeMethods.SPI_SETMOUSE, 0, mp, SpiSave);
                 }
-                if (rec.MouseSpeed.HasValue)
+                if (id == IdMouseSpeed && rec.MouseSpeed.HasValue)
                     ok &= NativeMethods.SystemParametersInfo(NativeMethods.SPI_SETMOUSESPEED, 0, new IntPtr(rec.MouseSpeed.Value), SpiSave);
-                if (rec.ClientAreaAnimation.HasValue)
-                    ok &= NativeMethods.SystemParametersInfo(NativeMethods.SPI_SETCLIENTAREAANIMATION, 0, new IntPtr(rec.ClientAreaAnimation.Value ? 1 : 0), SpiSave);
-                if (string.Equals(id, IdVisualEffects, StringComparison.OrdinalIgnoreCase))
-                    BroadcastThemeChange();
-                if (rec.Accessibility != null)
-                    ok &= RestoreAccessibility(rec.Accessibility);
-
-                if (rec.Power != null)
+                if (id == IdVisualEffects && rec.ClientAreaAnimation.HasValue)
                 {
-                    if (Guid.TryParse(rec.Power.ActiveSchemeGuid, out var scheme) && scheme != Guid.Empty)
-                        ok &= NativeMethods.PowerSetActiveScheme(IntPtr.Zero, ref scheme) == 0;
-                    // The overlay only exists on top of Balanced; elsewhere a refusal does not matter.
-                    if (Guid.TryParse(rec.Power.OverlaySchemeGuid, out var overlay))
-                        ok &= TrySetOverlayScheme(overlay) == 0 || overlay == BalancedOverlayGuid || scheme != BalancedSchemeGuid;
+                    ok &= NativeMethods.SystemParametersInfo(NativeMethods.SPI_SETCLIENTAREAANIMATION, 0, new IntPtr(rec.ClientAreaAnimation.Value ? 1 : 0), SpiSave);
+                    BroadcastThemeChange();
                 }
+                if (id == IdAccessibilityPopups && rec.Accessibility != null)
+                    ok &= RestoreAccessibility(rec.Accessibility, restoreAll);
 
-                foreach (var svc in rec.Services)
-                    ok &= RestoreService(svc);
+                if (id == IdWsearch)
+                    ok &= RestoreService(rec.Services[0]);
 
                 if (!ok)
                     return Fail(id, zh ? "没有完全还原成功，原始备份已保留，可以再试一次。" : "Not fully restored. The original backup was kept, so you can try again.");
@@ -626,6 +648,24 @@ namespace Untweak.Tweaks.Windows
             {
                 return Fail(id, ex.Message);
             }
+        }
+
+        private static RegistryBackupEntry CaptureDirectXSettings()
+        {
+            var entry = RegistryHelper.Capture(RegistryHive.CurrentUser, UserGpuPrefKey, DirectXGlobalVal);
+            if (entry.Existed && entry.Kind != nameof(RegistryValueKind.String))
+                throw new InvalidOperationException("Invalid DirectX settings.");
+            return entry;
+        }
+
+        internal static void RestoreWindowedOption(RegistryBackupEntry original, RegistryBackupEntry current)
+        {
+            if ((current.Existed && current.StringValue == null) || (original.Existed && original.StringValue == null))
+                throw new InvalidOperationException("Invalid DirectX settings.");
+            var value = RegistryHelper.ReadSemicolonSetting(original.StringValue, WindowedGameOptName);
+            current.StringValue = RegistryHelper.UpsertSemicolonSetting(current.StringValue, WindowedGameOptName, value);
+            current.Existed = current.StringValue.Length > 0 || original.StringValue == "";
+            current.Kind = nameof(RegistryValueKind.String);
         }
 
         public static Guid GetActivePowerSchemeGuid()
@@ -650,6 +690,34 @@ namespace Untweak.Tweaks.Windows
             catch { return 1; }
         }
 
+        // Kept apart from the power plan, and readable whichever plan is active. No value = Balanced (all zeros).
+        private static Guid ReadPowerMode(bool battery)
+        {
+            var entry = RegistryHelper.Capture(RegistryHive.LocalMachine, PowerSchemesKey,
+                battery ? "ActiveOverlayDcPowerScheme" : "ActiveOverlayAcPowerScheme");
+            if (!entry.Existed) return Guid.Empty;
+            if (Guid.TryParse(entry.StringValue, out var mode)) return mode;
+            throw new InvalidOperationException("无法读取电源模式 / Invalid power mode: " + entry.ValueName);
+        }
+
+        private static bool RestorePowerModes(Guid pluggedIn, Guid? battery)
+        {
+            try
+            {
+                NativeMethods.PowerSetUserConfiguredACPowerMode(ref pluggedIn);
+                if (battery is Guid dc) NativeMethods.PowerSetUserConfiguredDCPowerMode(ref dc);
+            }
+            catch (EntryPointNotFoundException)
+            {
+                // Windows 10 only sets the mode of the power source in use. If the other one differs too,
+                // the check below fails and the backup stays for a second try on that power source.
+                bool onBattery = NativeMethods.GetSystemPowerStatus(out var power) && power.ACLineStatus == 0;
+                if (!onBattery) TrySetOverlayScheme(pluggedIn);
+                else if (battery.HasValue) TrySetOverlayScheme(battery.Value);
+            }
+            return ReadPowerMode(battery: false) == pluggedIn && (!battery.HasValue || ReadPowerMode(battery: true) == battery);
+        }
+
         private static void BroadcastThemeChange()
         {
             try
@@ -667,7 +735,7 @@ namespace Untweak.Tweaks.Windows
         }
 
         internal static int GetCurrentOsBuild() =>
-            RegistryHelper.ReadDword(RegistryHive.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber") ?? Environment.OSVersion.Version.Build;
+            RegistryHelper.ReadDword(RegistryHive.LocalMachine, WindowsVersionKey, "CurrentBuildNumber") ?? Environment.OSVersion.Version.Build;
 
         private static int ResolveOsBuild(SystemProfile? profile) => profile?.OsBuild > 0 ? profile.OsBuild : GetCurrentOsBuild();
 
@@ -675,7 +743,7 @@ namespace Untweak.Tweaks.Windows
 
         private static bool IsOlderThan(SystemProfile profile, int minBuild) => profile.OsBuild > 0 && profile.OsBuild < minBuild;
 
-        private static int ClampMouseSpeed(int speed) => Math.Max(1, Math.Min(20, speed));
+        private static int ClampMouseSpeed(int speed) => Math.Max(MinMouseSpeed, Math.Min(MaxMouseSpeed, speed));
 
         internal static string GetPowerSchemeFriendlyName(Guid schemeGuid)
         {
@@ -756,18 +824,28 @@ namespace Untweak.Tweaks.Windows
             { a.FilterSaved = true; a.FilterFlags = filter[1]; a.FilterWaitMSec = filter[2]; a.FilterDelayMSec = filter[3]; a.FilterRepeatMSec = filter[4]; a.FilterBounceMSec = filter[5]; }
             if (ReadAccessKeys(AccessKeys[2]) is { } toggle)
             { a.ToggleSaved = true; a.ToggleFlags = toggle[1]; }
+            if (!a.StickySaved || !a.FilterSaved || !a.ToggleSaved)
+                throw new InvalidOperationException("Cannot read all accessibility hotkeys.");
             return new TweakBackupRecord { Accessibility = a };
         }
 
-        private static bool SetAccessibilityHotkeys(bool enable, out int win32Err)
+        private static bool SetAccessibilityHotkeys(bool enable, out int win32Err, uint[]? saved = null)
         {
             win32Err = 0;
-            foreach (var keys in AccessKeys)
+            for (int i = 0; i < AccessKeys.Length; i++)
             {
+                var keys = AccessKeys[i];
                 var v = ReadAccessKeys(keys);
-                // Someone who has the feature itself turned on keeps its hotkey
-                if (v == null || (!enable && (v[1] & NativeMethods.ACCESSKEYS_ON) != 0)) continue;
-                v[1] = enable ? v[1] | AccessKeysPopup : v[1] & ~AccessKeysPopup;
+                if (v == null)
+                {
+                    win32Err = Marshal.GetLastWin32Error();
+                    return false;
+                }
+                // Someone who has the feature itself turned on keeps its hotkey.
+                if (saved == null && !enable && (v[1] & NativeMethods.ACCESSKEYS_ON) != 0) continue;
+                uint merged = RestorePopupFlags(v[1], saved?[i] ?? (enable ? AccessKeysPopup : 0));
+                if (merged == v[1]) continue;
+                v[1] = merged;
                 if (!WriteAccessKeys(keys, v.Skip(1).ToArray()))
                 {
                     win32Err = Marshal.GetLastWin32Error();
@@ -777,8 +855,13 @@ namespace Untweak.Tweaks.Windows
             return true;
         }
 
-        private static bool RestoreAccessibility(AccessibilityBackupEntry a)
+        internal static uint RestorePopupFlags(uint current, uint saved) =>
+            (current & ~AccessKeysPopup) | (saved & AccessKeysPopup);
+
+        private static bool RestoreAccessibility(AccessibilityBackupEntry a, bool restoreAll)
         {
+            if (!restoreAll)
+                return SetAccessibilityHotkeys(false, out _, new[] { a.StickyFlags, a.FilterFlags, a.ToggleFlags });
             bool ok = true;
             if (a.StickySaved) ok &= WriteAccessKeys(AccessKeys[0], a.StickyFlags);
             if (a.FilterSaved) ok &= WriteAccessKeys(AccessKeys[1], a.FilterFlags, a.FilterWaitMSec, a.FilterDelayMSec, a.FilterRepeatMSec, a.FilterBounceMSec);
@@ -789,38 +872,45 @@ namespace Untweak.Tweaks.Windows
         private static ServiceBackupEntry CaptureService(string name)
         {
             using var sc = new ServiceController(name);
-            int startType = RegistryHelper.ReadDword(RegistryHive.LocalMachine, $@"SYSTEM\CurrentControlSet\Services\{name}", "Start") ?? 2;
-            return new ServiceBackupEntry { ServiceName = name, StartType = startType, WasRunning = sc.Status == ServiceControllerStatus.Running };
+            var status = sc.Status;
+            if (status is not (ServiceControllerStatus.Running or ServiceControllerStatus.Stopped))
+                throw new InvalidOperationException($"无法备份当前服务状态 / Cannot back up {name}: {status}");
+            return new ServiceBackupEntry
+            {
+                ServiceName = name,
+                WasRunning = status == ServiceControllerStatus.Running,
+                StartType = (int)sc.StartType,
+                DelayedAutoStart = RegistryHelper.ReadDword(RegistryHive.LocalMachine, $@"SYSTEM\CurrentControlSet\Services\{name}", "DelayedAutostart") == 1
+            };
         }
 
-        private static int SetServiceStartType(string name, string scMode, bool stopNow)
+        private static int SetServiceStartType(string name, string scMode, bool running)
         {
             int rc = RunHidden("sc.exe", $"config \"{name}\" start= {scMode}", out _);
-            if (stopNow)
-            {
-                try { using var sc = new ServiceController(name); if (sc.Status == ServiceControllerStatus.Running) { sc.Stop(); sc.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(8)); } }
-                catch { }
-            }
-            return rc;
-        }
-
-        private static void TryStartService(string name)
-        {
-            try { using var sc = new ServiceController(name); if (sc.Status != ServiceControllerStatus.Running) { sc.Start(); sc.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(8)); } }
-            catch { }
+            if (rc != 0) return rc;
+            using var sc = new ServiceController(name);
+            if (running && sc.Status == ServiceControllerStatus.Stopped) sc.Start();
+            if (!running && sc.Status == ServiceControllerStatus.Running) sc.Stop();
+            sc.WaitForStatus(running ? ServiceControllerStatus.Running : ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(30));
+            return 0;
         }
 
         private static bool RestoreService(ServiceBackupEntry svc)
         {
             if (svc.ServiceName != "WSearch")
                 throw new InvalidOperationException("Unexpected service in backup: " + svc.ServiceName);
-            string mode = svc.StartType switch { 2 => "auto", 3 => "demand", 4 => "disabled", _ => "demand" };
-            RegistryHelper.SetDword(RegistryHive.LocalMachine, $@"SYSTEM\CurrentControlSet\Services\{svc.ServiceName}", "Start", svc.StartType);
-            if (svc.StartType == 2 && RegistryHelper.ReadDword(RegistryHive.LocalMachine, $@"SYSTEM\CurrentControlSet\Services\{svc.ServiceName}", "DelayedAutostart") == 1)
-                mode = "delayed-auto";
-            bool ok = RunHidden("sc.exe", $"config \"{svc.ServiceName}\" start= {mode}", out _) == 0;
-            if (svc.WasRunning) TryStartService(svc.ServiceName);
-            return ok;
+            string mode = svc.StartType switch
+            {
+                2 => svc.DelayedAutoStart == true ? "delayed-auto" : "auto", 3 => "demand", 4 => "disabled",
+                _ => throw new InvalidOperationException("Invalid service start type.")
+            };
+            bool running = svc.WasRunning ?? mode != "disabled";
+            // A service can be disabled while still running. Start it before disabling future starts.
+            if (running && mode == "disabled" && SetServiceStartType(svc.ServiceName, "demand", true) != 0) return false;
+            if (SetServiceStartType(svc.ServiceName, mode, running) != 0) return false;
+            var actual = CaptureService(svc.ServiceName);
+            return actual.StartType == svc.StartType && actual.WasRunning == running &&
+                (svc.StartType != 2 || actual.DelayedAutoStart == (svc.DelayedAutoStart ?? false));
         }
 
         internal static int RunHidden(string file, string args, out string stdout)
@@ -828,7 +918,7 @@ namespace Untweak.Tweaks.Windows
             stdout = string.Empty;
             using var p = Process.Start(new ProcessStartInfo
             {
-                FileName = file,
+                FileName = Path.Combine(Environment.SystemDirectory, file),
                 Arguments = args,
                 UseShellExecute = false,
                 RedirectStandardOutput = true,

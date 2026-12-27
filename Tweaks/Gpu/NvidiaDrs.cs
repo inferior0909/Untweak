@@ -242,11 +242,12 @@ namespace Untweak.Tweaks.Gpu
 
         public NvDrsBackupEntry CaptureSetting(uint settingId)
         {
-            var entry = new NvDrsBackupEntry { SettingId = settingId };
-            entry.Found = TryReadDword(settingId, out uint value, out bool predefined);
-            entry.WasPredefined = predefined;
-            entry.U32Value = value;
-            return entry;
+            var setting = NVDRS_SETTING_V1.Create(settingId);
+            int rc = _getSetting(_session, _baseProfile, settingId, ref setting);
+            if (rc != NVAPI_OK && rc != NVAPI_SETTING_NOT_FOUND)
+                throw new InvalidOperationException($"Cannot read NVIDIA setting {settingId:X8} ({rc}).");
+            return new NvDrsBackupEntry { SettingId = settingId, Found = rc == NVAPI_OK,
+                WasPredefined = setting.isCurrentPredefined != 0, U32Value = setting.CurrentDword };
         }
 
         public bool TryReadDword(uint settingId, out uint value, out bool isPredefined)
@@ -274,8 +275,8 @@ namespace Untweak.Tweaks.Gpu
         public bool ProbeSettingWritableInMemory(uint settingId) => SetDword(settingId, 0) == NVAPI_OK;
 
         public int DeleteOrRestoreDefault(uint settingId) =>
-            _deleteSetting?.Invoke(_session, _baseProfile, settingId)
-                ?? _restoreDefault?.Invoke(_session, _baseProfile, settingId) ?? -1;
+            RestoreResult(false, _deleteSetting?.Invoke(_session, _baseProfile, settingId)
+                ?? _restoreDefault?.Invoke(_session, _baseProfile, settingId) ?? -1);
 
         public int RestoreSetting(NvDrsBackupEntry entry)
         {
@@ -283,9 +284,11 @@ namespace Untweak.Tweaks.Gpu
             int rc = !entry.Found ? DeleteOrRestoreDefault(entry.SettingId)
                 : entry.WasPredefined ? _restoreDefault?.Invoke(_session, _baseProfile, entry.SettingId) ?? -1
                 : SetDword(entry.SettingId, entry.U32Value);
-            // No override left to remove, or a newer driver dropped the setting: nothing to restore.
-            return rc == NVAPI_SETTING_NOT_FOUND ? NVAPI_OK : rc;
+            return RestoreResult(entry.Found, rc);
         }
+
+        internal static int RestoreResult(bool originallyFound, int rc) =>
+            !originallyFound && rc == NVAPI_SETTING_NOT_FOUND ? NVAPI_OK : rc;
 
         public int Save() => _saveSettings?.Invoke(_session) ?? -1;
 
@@ -317,14 +320,6 @@ namespace Untweak.Tweaks.Gpu
             {
                 return false;
             }
-            return false;
-        }
-
-        public bool IsGsyncEnabled()
-        {
-            if (TryReadDword(SET_VRR_MODE, out var vrr, out _) && vrr > 0) return true;
-            if (TryReadDword(SET_GSYNC_GLOBAL_FEATURE, out var gsync, out _) && gsync > 0) return true;
-            if (TryReadDword(SET_GSYNC_APP_MODE, out var appMode, out _) && appMode > 0) return true;
             return false;
         }
 

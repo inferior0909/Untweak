@@ -36,7 +36,6 @@ namespace Untweak.Views
         private string? _selectedBottomId;
 
         private bool _createdRestorePointInSession;
-        private bool _enabledTrimInSession;
         private bool _restoreInProgress;
         private bool _trimInProgress;
 
@@ -67,8 +66,7 @@ namespace Untweak.Views
                     (x.item.Severity == CheckSeverity.Warn ||
                      x.item.Severity == CheckSeverity.Danger ||
                      !string.IsNullOrEmpty(x.item.ActionLabelKey))
-                    && !(x.item.Id == "freshness" && _createdRestorePointInSession)
-                    && !(x.item.Id == "trim" && _enabledTrimInSession))
+                    && !(x.item.Id == "freshness" && _createdRestorePointInSession))
                 .OrderBy(x => x.item.Severity == CheckSeverity.Danger ? 0 : (x.item.Severity == CheckSeverity.Warn ? 1 : 2))
                 .ThenBy(x => x.idx)
                 .Select(x => x.item)
@@ -82,7 +80,6 @@ namespace Untweak.Views
                 if (_pending.Count == 0)
                 {
                     _selectionKind = SelectionKind.Part;
-                    if (string.IsNullOrEmpty(_selectedPartKey)) _selectedPartKey = "gpu";
                     _pendingIndex = 0;
                     _selectedPendingId = null;
                     return;
@@ -182,8 +179,7 @@ namespace Untweak.Views
                 inner.Put(badge);
 
                 var label = UiHelpers.MakeText(GetPendingActionLabel(item), IsZh ? 18 : 16, isSelected ? "onInv" : "ink", FontWeights.Bold,
-                    lineHeight: IsZh ? 23.4 : 20, wrap: true, ellipsis: true, h: HorizontalAlignment.Left, v: VerticalAlignment.Bottom);
-                label.MaxHeight = 46;
+                    lineHeight: 20, wrap: true, ellipsis: true, h: HorizontalAlignment.Left, v: VerticalAlignment.Bottom); // The tile has room for 44, two lines
                 inner.Put(label, row: 1);
 
                 btn.Content = inner;
@@ -268,7 +264,7 @@ namespace Untweak.Views
                     break;
 
                 case "ram":
-                    AddValue(_profile.TotalRamGb > 0 ? $"{_profile.TotalRamGb} GB" : GetCheckValue("ram"), 152);
+                    AddValue(GetCheckValue("ram"), 152);
                     break;
 
                 case "monitor":
@@ -379,7 +375,11 @@ namespace Untweak.Views
             arrows.Children.Add(MakeArrowBtn(true, IsZh ? "下一项" : "Next", (_, __) => StepPending(1)));
             header.Put(arrows, 1);
             DetailContent.Children.Add(header);
+            RenderActionDetail(item);
+        }
 
+        private void RenderActionDetail(CheckItem item)
+        {
             var meta = GetPendingMeta(item);
             var titleRow = UiHelpers.MakeGrid("Auto Auto *", margin: new Thickness(0, 14, 0, 0));
             titleRow.MinHeight = 44;
@@ -455,7 +455,7 @@ namespace Untweak.Views
                         return b;
                     }
 
-                    secRow.Put(MakeSecBtn("BtnOpenSysProtection", () => UiHelpers.OpenUri("SystemPropertiesProtection.exe")));
+                    secRow.Put(MakeSecBtn("BtnOpenSysProtection", () => UiHelpers.OpenUri(Path.Combine(Environment.SystemDirectory, "SystemPropertiesProtection.exe"))));
                     secRow.Put(MakeSecBtn("BtnOpenBackupFolder", () =>
                     {
                         try { Directory.CreateDirectory(BackupStore.DefaultDirectory); } catch { }
@@ -482,9 +482,8 @@ namespace Untweak.Views
 
                 case "trim":
                     RunPendingCommand("enable_trim",
-                        () => !_trimInProgress && !_enabledTrimInSession,
-                        busy => _trimInProgress = busy,
-                        () => _enabledTrimInSession = true);
+                        () => !_trimInProgress,
+                        busy => _trimInProgress = busy);
                     break;
 
                 case "vrr":
@@ -524,10 +523,8 @@ namespace Untweak.Views
 
                 case "ram":
                     rows.Add((Loc.Get("HomeDetailCapacity"), _profile.TotalRamGb > 0 ? $"{_profile.TotalRamGb} GB" : "—"));
-                    if (_profile.RamModulesCount >= 2)
-                        rows.Add((Loc.Get("HomeDetailChannel"), Loc.Get("HomeRecDualChannel")));
-                    else if (_profile.RamModulesCount == 1)
-                        rows.Add((Loc.Get("HomeDetailChannel"), IsZh ? "单通道" : "Single-channel"));
+                    if (_profile.RamModulesCount > 0)
+                        rows.Add((Loc.Get("HomeDetailModules"), _profile.RamModulesCount.ToString()));
                     if (_profile.RamSpeedMhz > 0)
                         rows.Add((Loc.Get("HomeDetailSpeed"), $"{_profile.RamSpeedMhz} MT/s"));
                     break;
@@ -566,8 +563,10 @@ namespace Untweak.Views
                 return;
             }
 
-            string val = item.Id == "freshness" ? Loc.Get("HomeFreshNormalValue") : item.ValueText;
-            BuildNormalDetailBody(title, null, val);
+            if (item.Id == "freshness")
+                RenderActionDetail(item);
+            else
+                BuildNormalDetailBody(title, null, item.ValueText);
         }
 
         private void BuildNormalDetailBody(string title, List<(string Label, string Value)>? rows, string? singleValue)
@@ -671,7 +670,7 @@ namespace Untweak.Views
                 if (pp != null) result.Add(pp);
             }
 
-            if (_profile.IsFreshInstall && !_pending.Any(c => c.Id == "freshness"))
+            if (!_pending.Any(c => c.Id == "freshness"))
             {
                 var fr = _profile.Checks.FirstOrDefault(c => c.Id == "freshness");
                 if (fr != null) result.Add(fr);
@@ -690,7 +689,7 @@ namespace Untweak.Views
                 return Loc.Get("HomeSecurityBothOff");
             }
             if (item.Id == "freshness")
-                return Loc.Get("HomeFreshNormalValue");
+                return Loc.Get(_createdRestorePointInSession ? "BtnCreated" : "HomeFreshNormalValue");
             return item.ValueText;
         }
 
@@ -703,7 +702,7 @@ namespace Untweak.Views
                 "ram" => Loc.Get("HomePartRam"),
                 "monitor" => Loc.Get("HomePartMonitor"),
                 "disk" => Loc.Get("HomePartDisk"),
-                "net" => Loc.Get((!_profile.IsEthernetActive && _profile.IsWifiActive) ? "HomePartWifi" : "HomePartWired"),
+                "net" => Loc.Get(_profile.IsWifiOnly ? "HomePartWifi" : "HomePartWired"),
                 _ => partKey
             };
         }
@@ -760,6 +759,7 @@ namespace Untweak.Views
             {
                 case "freshness":
                     meta.DetailTitle = Loc.Get("HomeActionCreateRestore");
+                    meta.HelpKey = "HomeRestoreGuide";
                     meta.PrimaryLabel = _createdRestorePointInSession
                         ? Loc.Get("BtnCreated")
                         : (_restoreInProgress ? Loc.Get("BtnCreating") : Loc.Get("BtnCreateRestorePointShort"));
@@ -797,7 +797,7 @@ namespace Untweak.Views
                     break;
                 case "ram":
                     meta.ShowCompare = true;
-                    meta.NowValue = IsZh ? "单通道" : "Single-channel";
+                    meta.NowValue = IsZh ? "1 根内存" : "1 module";
                     meta.RecValue = Loc.Get("HomeRecDualChannel");
                     break;
                 case "mouse":
@@ -810,10 +810,8 @@ namespace Untweak.Views
                     meta.ShowCompare = true;
                     meta.NowValue = Loc.Get("HomeStateDisabled");
                     meta.RecValue = Loc.Get("HomeRecOn");
-                    meta.PrimaryLabel = _enabledTrimInSession
-                        ? Loc.Get("BtnEnabled")
-                        : (_trimInProgress ? Loc.Get("BtnEnabling") : Loc.Get("BtnEnableTrim"));
-                    meta.PrimaryEnabled = !_enabledTrimInSession && !_trimInProgress;
+                    meta.PrimaryLabel = Loc.Get(_trimInProgress ? "BtnEnabling" : "BtnEnableTrim");
+                    meta.PrimaryEnabled = !_trimInProgress;
                     break;
                 case "system_drive":
                     meta.ShowCompare = true;
@@ -843,7 +841,7 @@ namespace Untweak.Views
             return meta;
         }
 
-        private void RunPendingCommand(string cmdId, Func<bool> canStart, Action<bool> setBusy, Action markDone)
+        private void RunPendingCommand(string cmdId, Func<bool> canStart, Action<bool> setBusy, Action? markDone = null)
         {
             if (!canStart()) return;
             setBusy(true);
@@ -852,7 +850,7 @@ namespace Untweak.Views
             {
                 setBusy(false);
                 if (ok)
-                    markDone();
+                    markDone?.Invoke();
                 else if (!string.IsNullOrEmpty(err))
                     UiHelpers.ShowErrorDialog(Window.GetWindow(this), Loc.Get("ErrorDialogTitle"), err!);
                 RenderDetailCard();

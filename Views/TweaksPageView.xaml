@@ -126,8 +126,7 @@
                                            FontWeight="Bold"
                                            Foreground="{DynamicResource ink}"
                                            VerticalAlignment="Center"
-                                           TextWrapping="NoWrap"
-                                           TextTrimming="CharacterEllipsis" />
+                                           TextWrapping="Wrap" />
                                 <ContentControl x:Name="DetailHelpHost"
                                                 Grid.Column="1"
                                                 Margin="10,0,0,0"

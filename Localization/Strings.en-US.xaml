@@ -34,7 +34,6 @@
     <sys:String x:Key="BtnGoAdjust">Adjust</sys:String>
     <sys:String x:Key="BtnEnableTrim">Enable TRIM</sys:String>
     <sys:String x:Key="BtnEnabling">Enabling…</sys:String>
-    <sys:String x:Key="BtnEnabled">Enabled</sys:String>
     <sys:String x:Key="BtnLog">Log</sys:String>
     <sys:String x:Key="BtnOk">OK</sys:String>
     <sys:String x:Key="BtnCancel">Cancel</sys:String>
@@ -62,7 +61,8 @@
     <sys:String x:Key="StatusRestoredOk">Restored {0}</sys:String>
     <sys:String x:Key="StatusRestorePartial">{0} restored, {1} failed</sys:String>
     <sys:String x:Key="ConfirmRestoreTitle">Restore All</sys:String>
-    <sys:String x:Key="ConfirmRestoreBody">All modified settings with saved snapshots will revert to their original values. Continue?</sys:String>
+    <sys:String x:Key="ConfirmRestoreBody">Restore all settings recorded at first launch? This also undoes later changes made outside Untweak and discards pending edits.</sys:String>
+    <sys:String x:Key="InitialBackupFailed">Some initial settings could not be saved</sys:String>
     <sys:String x:Key="ConfirmCloseUnsavedTitle">Unsaved Changes</sys:String>
     <sys:String x:Key="ConfirmCloseUnsavedBody">You have {0} unapplied change(s) that will not take effect if you close now. Exit anyway?</sys:String>
     <sys:String x:Key="ErrorDialogTitle">Action failed</sys:String>
@@ -83,7 +83,7 @@
     <sys:String x:Key="HomeDetailTrim">TRIM</sys:String>
     <sys:String x:Key="HomeDetailRebar">Resizable BAR</sys:String>
     <sys:String x:Key="HomeDetailCapacity">Capacity</sys:String>
-    <sys:String x:Key="HomeDetailChannel">Channel</sys:String>
+    <sys:String x:Key="HomeDetailModules">Modules</sys:String>
     <sys:String x:Key="HomeDetailSpeed">Speed</sys:String>
     <sys:String x:Key="HomeDetailSecureBoot">Secure Boot</sys:String>
     <sys:String x:Key="HomeDetailHvci">Memory integrity</sys:String>
@@ -121,6 +121,7 @@
     <sys:String x:Key="HomeVrrTitle">Variable refresh rate</sys:String>
     <sys:String x:Key="HomeVrrGuideNv" xml:space="preserve">Ignore if your monitor does not support it.&#10;1. Turn on FreeSync or Adaptive-Sync in your monitor menu&#10;2. Click "View Settings" and turn on "Variable refresh rate" under Advanced graphics settings&#10;3. Turn on G-SYNC in GPU settings</sys:String>
     <sys:String x:Key="HomeVrrGuideAmd" xml:space="preserve">Ignore if your monitor does not support it.&#10;1. Turn on FreeSync or Adaptive-Sync in your monitor menu&#10;2. Click "View Settings" and turn on "Variable refresh rate" under Advanced graphics settings&#10;3. Turn on FreeSync in GPU settings</sys:String>
+    <sys:String x:Key="HomeVrrGuideOther" xml:space="preserve">Ignore if your monitor does not support it.&#10;1. Turn on FreeSync or Adaptive-Sync in your monitor menu&#10;2. Click "View Settings" and turn on "Variable refresh rate" under Advanced graphics settings</sys:String>
     <sys:String x:Key="HomePowerGuide">Switch to Balanced + Best Performance for full performance and lower idle power.</sys:String>
     <sys:String x:Key="HomeRestoreGuide" xml:space="preserve">Save a backup first so you can roll back if anything goes wrong.&#10;If creation fails, click "System Protection", select C:, click "Configure", choose "Turn on system protection", and try again.</sys:String>
     <sys:String x:Key="HomeRecMinDisk">At least 20 GB</sys:String>
@@ -153,7 +154,7 @@
     <!-- Action Guides -->
     <sys:String x:Key="ChkRefreshRateGuide">Click "Open Settings", select your monitor's highest rate under "Choose a refresh rate", then click "Keep changes". If higher rates are missing, check that the cable is plugged into your discrete GPU.</sys:String>
     <sys:String x:Key="ChkRebarGuide">Reboot into BIOS (Del or F2), enable both "Above 4G Decoding" and "Re-Size BAR Support" under Advanced or PCIe settings, then save and reboot.</sys:String>
-    <sys:String x:Key="ChkRamGuide">Only 1 RAM stick (single-channel) detected. Adding a matching stick for dual-channel significantly improves gaming FPS and smoothness.</sys:String>
+    <sys:String x:Key="ChkRamGuide">One memory module detected. The module count alone cannot confirm the channel mode. Check your computer or motherboard manual for dual-channel upgrade options.</sys:String>
     <sys:String x:Key="ChkPowerPlanHybridWin10Guide">Intel hybrid (P+E core) CPU detected on Windows 10. Windows 11 includes full Thread Director scheduling for better core allocation and gaming consistency.</sys:String>
     <sys:String x:Key="ChkMouseGuide">Click "Adjust" to open Windows, turn off "Enhance Pointer Precision (Mouse Accel)", then click "Apply" at the bottom right.</sys:String>
     <sys:String x:Key="ChkTrimGuide">Disabling TRIM slows SSDs down over time. Click "Enable TRIM" to turn it back on automatically, no reboot needed.</sys:String>
@@ -162,7 +163,8 @@
     <sys:String x:Key="ChkNetworkWifiGuide">Currently using Wi-Fi. If you run into ping spikes or packet loss in online games, switching to an Ethernet cable when practical usually offers steadier latency.</sys:String>
     <sys:String x:Key="ChkNetworkSlowLanGuide">Your Ethernet link is running at 100 Mbps. If your router supports Gigabit, check for a loose or worn cable, or try a Cat5e / Cat6 cable.</sys:String>
     <sys:String x:Key="TipDndGuide">Open System &gt; Notifications, expand "Turn on do not disturb automatically", and check "When playing a game" to block popups while gaming.</sys:String>
-    <sys:String x:Key="TipNvidiaAppGuide" xml:space="preserve">NVIDIA App is the modern hub integrating NVIDIA Control Panel and driver updates, with no login required.&#10;NVIDIA Control Panel is retired and no longer bundled with new drivers; install NVIDIA App instead.&#10;Low Latency Mode (Graphics → Global Settings), Scaling, and G-SYNC (System → Displays) are all inside NVIDIA App.</sys:String>
+    <sys:String x:Key="TipDndGuideWin10">Open System &gt; Focus assist and turn on "When I'm playing a game" under Automatic rules to block popups while gaming.</sys:String>
+    <sys:String x:Key="TipNvidiaAppGuide" xml:space="preserve">NVIDIA App is the control center for the latest GeForce drivers. It combines NVIDIA Control Panel features with driver updates.&#10;NVIDIA has stopped updating the Control Panel for GeForce users. New GeForce drivers no longer install it by default.</sys:String>
 
     <!-- Shared Option Labels -->
     <sys:String x:Key="OptOff">Off</sys:String>
@@ -256,6 +258,7 @@
     <sys:String x:Key="LockReasonDualCcd">AMD 12/16-core X3D CPU detected — must stay On so games stay scheduled on the 3D V-Cache cores.</sys:String>
     <sys:String x:Key="LockReasonWin10_2004Only">Requires Windows 10 (version 2004 or newer) or Windows 11.</sys:String>
     <sys:String x:Key="LockReasonWin11Only">Requires Windows 11 (22H2 or newer).</sys:String>
+    <sys:String x:Key="LockReasonNoWsearch">Windows Search is missing or its status is currently unavailable.</sys:String>
     <sys:String x:Key="LockReasonNvLlmDriver">Current NVIDIA driver blocks third-party sync for this setting. Change it in NVIDIA App (Graphics → Global Settings) or NVIDIA Control Panel (Manage 3D Settings → Global Settings).</sys:String>
     <sys:String x:Key="LockReasonNvScalingDriver">NVIDIA drivers do not expose display scaling to third-party tools. Adjust it in NVIDIA App (System → Displays → Scaling) or NVIDIA Control Panel (Display → Adjust desktop size and position).</sys:String>
 
@@ -388,8 +391,12 @@
     <sys:String x:Key="VerifyChangedWarnPreOne" xml:space="preserve">1 setting already changed. </sys:String>
     <sys:String x:Key="VerifyChangedWarnBold">Restore All</sys:String>
     <sys:String x:Key="VerifyChangedWarnPost" xml:space="preserve"> first.</sys:String>
-    <sys:String x:Key="VerifyRebootFirst">Restart your PC first, then test again.</sys:String>
-    <sys:String x:Key="VerifyNoDataWarn">No frame data captured. Try another game.</sys:String>
+    <sys:String x:Key="VerifyRebootFirst">Some changes need a restart. Results may be inaccurate until then.</sys:String>
+    <sys:String x:Key="VerifyTestInProgress">Finish or cancel the test before changing or restoring settings.</sys:String>
+    <sys:String x:Key="VerifyBeforeRequired">Run the Before test first so you can compare the two results.</sys:String>
+    <sys:String x:Key="VerifyNoDataWarn">No frame data captured or the sample was too short. Try again and keep the game running for 60 seconds.</sys:String>
+    <sys:String x:Key="VerifySaveFailed">Could not save to disk</sys:String>
+    <sys:String x:Key="VerifySaveFailedBody">You can still view it until you close the app; after that it is lost. Reason: {0}</sys:String>
     <sys:String x:Key="VerifyHotkeyBusyWarn">F11 is in use by another app. Close it and try again.</sys:String>
     <sys:String x:Key="VerifyMeasureHelp" xml:space="preserve">A built-in benchmark, a Workshop benchmark map or a normal match all work.&#10;Test the same way both times, with the same graphics, so the results are fair.&#10;When Windows asks for permission, click Yes.&#10;Nothing happens when you press F11? Anti-cheat may be blocking the test. Try another game.</sys:String>
     <sys:String x:Key="BtnStartTest">Start Test</sys:String>
