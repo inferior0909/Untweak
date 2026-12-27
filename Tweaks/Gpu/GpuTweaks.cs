@@ -261,8 +261,18 @@ namespace Untweak.Tweaks.Gpu
             else if (profile.GpuVendor == GpuVendor.Amd && profile.AdlxAvailable)
             {
                 using var adlx = AmdAdlx.Open();
-                if (adlx != null)
-                    return BuildAmdDescriptors(profile, adlx.CaptureAllDisplayBackups(), adlx.CaptureAllGpuGroups());
+                if (adlx == null)
+                {
+                    profile.AdlxProblem = AmdAdlx.OpenProblem;
+                    return list;
+                }
+                var displays = adlx.CaptureAllDisplayBackups();
+                string displayError = adlx.LastProblem;
+                var gpus = adlx.CaptureAllGpuGroups();
+                string gpuError = adlx.LastProblem;
+                profile.AdlxProblem = string.Join("; ", new[] { displayError, gpuError }.Where(e => e.Length > 0));
+                list = BuildAmdDescriptors(profile, displays, gpus, displayError.Length > 0, gpuError.Length > 0);
+                return list;
             }
 
             UpdateDynamicRecommendations(list, profile);
@@ -270,7 +280,7 @@ namespace Untweak.Tweaks.Gpu
         }
 
         internal static List<TweakDescriptor> BuildAmdDescriptors(SystemProfile profile,
-            List<AmdDisplayBackup> displays, List<AmdAdlxGroupBackup> gpus)
+            List<AmdDisplayBackup> displays, List<AmdAdlxGroupBackup> gpus, bool displaysFailed = false, bool gpusFailed = false)
         {
             var list = new List<TweakDescriptor>();
             if (displays.Count == 0 && gpus.Count == 0) return list;
@@ -327,7 +337,8 @@ namespace Untweak.Tweaks.Gpu
                 {
                     item.IsLocked = true;
                     item.RecommendedValue = string.Empty;
-                    item.LockReasonKey = id == IdAmdFreeSync ? "LockReasonNoFreeSyncDisplay" : "LockReasonAmdUnsupported";
+                    item.LockReasonKey = (IsAmdDisplayId(id) ? displaysFailed : gpusFailed) ? "LockReasonAmdReadFailed"
+                        : id == IdAmdFreeSync ? "LockReasonNoFreeSyncDisplay" : "LockReasonAmdUnsupported";
                 }
             }
 
@@ -505,19 +516,7 @@ namespace Untweak.Tweaks.Gpu
             }
 
             if (IsAmdId(id))
-            {
-                using var adlx = AmdAdlx.Open();
-                if (adlx == null)
-                    return Fail(id, "Failed to open amdadlx64.dll.");
-
-                bool ok = IsAmdDisplayId(id)
-                    ? adlx.RestoreDisplays(rec.AmdDisplays ?? new List<AmdDisplayBackup>(), id)
-                    : adlx.RestoreGroups(rec.AmdGroups, id);
-                if (!ok)
-                    return Fail(id, "ADLX restore failed.");
-                BackupStore.RemoveRecord(id, backupPath);
-                return Ok(id, zh ? "已还原 AMD 设置。" : "AMD setting restored.");
-            }
+                return RestoreAmd(id, rec, zh, backupPath);
 
             return Fail(id, "Unknown GPU tweak: " + id);
         }
@@ -536,7 +535,7 @@ namespace Untweak.Tweaks.Gpu
                 }
                 var groups = adlx.CaptureAllGpuGroups();
                 if (!groups.Exists(g => AmdAdlx.HasSetting(g, id))) throw new InvalidOperationException("Cannot read AMD graphics settings.");
-                return new TweakBackupRecord { AmdGroups = groups };
+                return new TweakBackupRecord { AmdGroups = groups, AntiLagLeavesBoost = id == IdAmdAntiLag };
             }
 
             if (drs == null) throw new InvalidOperationException("NVIDIA driver unavailable.");
@@ -583,12 +582,12 @@ namespace Untweak.Tweaks.Gpu
                 yield return g.GpuUniqueId;
                 yield return id switch
                 {
-                    IdAmdAntiLag => (g.AntiLagEnabled, g.ChillEnabled, g.ChillMinFps, g.ChillMaxFps, g.BoostEnabled, g.BoostResolution),
-                    IdAmdCleanup => (g.BoostEnabled, g.BoostResolution, g.RsrEnabled, g.AfmfEnabled),
+                    IdAmdAntiLag => (g.AntiLagEnabled, g.ChillEnabled, g.ChillEnabled ? g.ChillMinFps : 0, g.ChillEnabled ? g.ChillMaxFps : 0),
+                    IdAmdCleanup => (g.BoostEnabled, g.BoostEnabled ? g.BoostResolution : 0, g.RsrEnabled, g.AfmfEnabled),
                     IdAmdVsync => (g.VsyncMode, g.EnhancedSyncEnabled),
-                    IdAmdFrtc => (g.FrtcEnabled, g.FrtcFps),
+                    IdAmdFrtc => (g.FrtcEnabled, g.FrtcEnabled ? g.FrtcFps : 0),
                     IdAmdEnhancedSync => g.EnhancedSyncEnabled,
-                    IdAmdAnisotropic => (g.AfEnabled, g.AfLevel),
+                    IdAmdAnisotropic => (g.AfEnabled, g.AfEnabled ? g.AfLevel : 0),
                     IdAmdMlaa => g.MlaaEnabled,
                     IdAmdTessellation => g.TessMode,
                     _ => throw new ArgumentException("Unknown AMD tweak: " + id)
@@ -615,10 +614,85 @@ namespace Untweak.Tweaks.Gpu
             {
                 foreach (var g in current.AmdGroups)
                 {
-                    if (!AmdAdlx.HasSetting(g, id) || saved.AmdGroups.Exists(s => s.GpuUniqueId == g.GpuUniqueId && AmdAdlx.HasSetting(s, id))) continue;
-                    saved.AmdGroups.RemoveAll(s => s.GpuUniqueId == g.GpuUniqueId);
-                    saved.AmdGroups.Add(g);
-                    changed = true;
+                    var s = saved.AmdGroups.Find(b => b.GpuUniqueId == g.GpuUniqueId);
+                    if (s == null)
+                    {
+                        if (!AmdAdlx.HasSetting(g, id)) continue;
+                        saved.AmdGroups.Add(g);
+                        changed = true;
+                        continue;
+                    }
+                    if (id == IdAmdAntiLag && !s.AntiLagSupported && g.AntiLagSupported)
+                    {
+                        s.AntiLagSupported = true;
+                        s.AntiLagEnabled = g.AntiLagEnabled;
+                        changed = true;
+                    }
+                    if (id == IdAmdAntiLag && !s.ChillSupported && g.ChillSupported)
+                    {
+                        s.ChillSupported = true;
+                        s.ChillEnabled = g.ChillEnabled;
+                        s.ChillMinFps = g.ChillMinFps;
+                        s.ChillMaxFps = g.ChillMaxFps;
+                        changed = true;
+                    }
+                    if (id == IdAmdCleanup && !s.BoostSupported && g.BoostSupported)
+                    {
+                        s.BoostSupported = true;
+                        s.BoostEnabled = g.BoostEnabled;
+                        s.BoostResolution = g.BoostResolution;
+                        changed = true;
+                    }
+                    if (id == IdAmdCleanup && !s.RsrSupported && g.RsrSupported)
+                    {
+                        s.RsrSupported = true;
+                        s.RsrEnabled = g.RsrEnabled;
+                        changed = true;
+                    }
+                    if (id == IdAmdCleanup && !s.AfmfSupported && g.AfmfSupported)
+                    {
+                        s.AfmfSupported = true;
+                        s.AfmfEnabled = g.AfmfEnabled;
+                        changed = true;
+                    }
+                    if (id == IdAmdVsync && !s.VsyncSupported && g.VsyncSupported)
+                    {
+                        s.VsyncSupported = true;
+                        s.VsyncMode = g.VsyncMode;
+                        changed = true;
+                    }
+                    if ((id is IdAmdVsync or IdAmdEnhancedSync) && !s.EnhancedSyncSupported && g.EnhancedSyncSupported)
+                    {
+                        s.EnhancedSyncSupported = true;
+                        s.EnhancedSyncEnabled = g.EnhancedSyncEnabled;
+                        changed = true;
+                    }
+                    if (id == IdAmdFrtc && !s.FrtcSupported && g.FrtcSupported)
+                    {
+                        s.FrtcSupported = true;
+                        s.FrtcEnabled = g.FrtcEnabled;
+                        s.FrtcFps = g.FrtcFps;
+                        changed = true;
+                    }
+                    if (id == IdAmdAnisotropic && !s.AfSupported && g.AfSupported)
+                    {
+                        s.AfSupported = true;
+                        s.AfEnabled = g.AfEnabled;
+                        s.AfLevel = g.AfLevel;
+                        changed = true;
+                    }
+                    if (id == IdAmdMlaa && !s.MlaaSupported && g.MlaaSupported)
+                    {
+                        s.MlaaSupported = true;
+                        s.MlaaEnabled = g.MlaaEnabled;
+                        changed = true;
+                    }
+                    if (id == IdAmdTessellation && !s.TessSupported && g.TessSupported)
+                    {
+                        s.TessSupported = true;
+                        s.TessMode = g.TessMode;
+                        changed = true;
+                    }
                 }
             }
             return changed;
@@ -722,21 +796,14 @@ namespace Untweak.Tweaks.Gpu
                         rc = drs.SetDword(NvidiaDrs.SET_AF_MODE, 0);
                         if (rc == NvidiaDrs.NVAPI_OK) rc = drs.DeleteOrRestoreDefault(NvidiaDrs.SET_AF_LEVEL);
                     }
-                    else if (targetValue == "off")
+                    else
                     {
-                        rc = drs.SetDword(NvidiaDrs.SET_AF_MODE, 1);
-                        if (rc == NvidiaDrs.NVAPI_OK)
-                            rc = drs.SetDword(NvidiaDrs.SET_AF_LEVEL, 1);
-                    }
-                    else if (uint.TryParse(targetValue, out uint afLevel) && IsAnisotropicLevel(afLevel))
-                    {
+                        uint afLevel = 1;
+                        if (targetValue != "off" && (!uint.TryParse(targetValue, out afLevel) || !IsAnisotropicLevel(afLevel)))
+                            return Fail(id, "Invalid anisotropic filtering level: " + targetValue);
                         rc = drs.SetDword(NvidiaDrs.SET_AF_MODE, 1);
                         if (rc == NvidiaDrs.NVAPI_OK)
                             rc = drs.SetDword(NvidiaDrs.SET_AF_LEVEL, afLevel);
-                    }
-                    else
-                    {
-                        return Fail(id, "Invalid anisotropic filtering level: " + targetValue);
                     }
                     break;
                 case IdNvThreadedOpt:
@@ -759,29 +826,177 @@ namespace Untweak.Tweaks.Gpu
             using (var verifyDrs = NvidiaDrs.Open())
             {
                 if (verifyDrs == null) return Fail(id, zh ? "无法重新读取 NVIDIA 设置。" : "Cannot verify NVIDIA settings.");
-                string readBack = ReadNvidiaValue(verifyDrs, id);
+                return VerifyNvidiaSave(id, targetValue, zh, () =>
+                {
+                    Capture(id, verifyDrs, null);
+                    verifyDrs.StrictReads = true;
+                    return ReadNvidiaValue(verifyDrs, id);
+                });
+            }
+        }
+
+        internal static TweakOperationLog VerifyNvidiaSave(string id, string targetValue, bool zh, Func<string> read)
+        {
+            try
+            {
+                string readBack = read();
                 if (!string.Equals(readBack, targetValue, StringComparison.OrdinalIgnoreCase))
                     return Fail(id, zh
                         ? "NVIDIA 驱动保存后校验未生效，请在 NVIDIA App 或 NVIDIA 控制面板中确认。"
                         : "NVIDIA setting did not persist after save; check NVIDIA App or NVIDIA Control Panel.");
             }
+            catch (InvalidOperationException ex)
+            {
+                return Fail(id, (zh ? "NVIDIA 保存后校验失败，无法读取设置。" : "NVIDIA verification failed after save. Cannot read setting. ") + ex.Message);
+            }
 
             return Ok(id, zh ? "已保存到 NVIDIA 驱动配置。" : "Saved to NVIDIA driver settings.");
+        }
+
+        private static bool HasCleanupBackup(TweakBackupRecord rec) =>
+            rec.AmdGroups.Exists(g => g.BoostSupported && g.BoostEnabled || g.RsrSupported && g.RsrEnabled || g.AfmfSupported && g.AfmfEnabled);
+
+        public static bool CanTurnOffCleanup(TweakDescriptor item, BackupSnapshot backup) =>
+            item.Id != IdAmdCleanup || !string.Equals(item.CurrentValue, "true", StringComparison.OrdinalIgnoreCase)
+            || (backup.Records.TryGetValue(IdAmdCleanup, out var rec) && HasCleanupBackup(rec));
+
+        private static TweakOperationLog AmdOpenFailed(string id, bool zh) =>
+            Fail(id, (zh ? "无法初始化 AMD 驱动接口。" : "Failed to initialize AMD driver interface. ") + AmdAdlx.OpenProblem);
+
+        internal static List<AmdAdlxGroupBackup> LegacyBoostTargets(string id, TweakBackupRecord rec) =>
+            id == IdAmdAntiLag && !rec.AntiLagLeavesBoost
+                ? rec.AmdGroups.FindAll(b => b.AntiLagSupported && b.BoostSupported && b.BoostEnabled)
+                : [];
+
+        internal static bool CleanupConflictsWithBoost(TweakBackupRecord? cleanup, List<int> restoreBoost) =>
+            cleanup?.AmdGroups?.Exists(c => c.BoostSupported && restoreBoost.Contains(c.GpuUniqueId)) == true;
+
+        private static TweakOperationLog RestoreAmd(string id, TweakBackupRecord rec, bool zh, string? backupPath)
+        {
+            using var adlx = AmdAdlx.Open();
+            if (adlx == null) return AmdOpenFailed(id, zh);
+            var restoreBoost = new List<int>();
+            var targets = LegacyBoostTargets(id, rec);
+            if (targets.Count > 0)
+            {
+                var current = adlx.CaptureAllGpuGroups();
+                foreach (var b in targets)
+                {
+                    var g = current.Find(x => x.GpuUniqueId == b.GpuUniqueId);
+                    if (g == null || !g.BoostSupported)
+                        return Fail(id, zh ? "无法确认 Boost 状态，已保留 Anti-Lag 备份。" : "Cannot verify Boost. Anti-Lag backup kept.");
+                    if (!g.BoostEnabled) restoreBoost.Add(b.GpuUniqueId);
+                }
+                if (restoreBoost.Count > 0 && CleanupConflictsWithBoost(BackupStore.GetRecord(IdAmdCleanup, backupPath), restoreBoost))
+                    return Fail(id, zh ? "还原 Anti-Lag 会重新开启同一张显卡上的 Boost。请先还原“关闭常见副作用选项”，再重试。已保留 Anti-Lag 备份。"
+                        : "Restoring Anti-Lag would re-enable Boost on the same GPU. Restore “Disable Side-Effect Features” first, then retry. Anti-Lag backup kept.");
+            }
+            bool ok = IsAmdDisplayId(id)
+                ? adlx.RestoreDisplays(rec.AmdDisplays ?? new List<AmdDisplayBackup>(), id)
+                : adlx.RestoreGroups(rec.AmdGroups, id, restoreBoost);
+            if (!ok) return Fail(id, (zh ? "AMD 设置还原失败，已保留备份。" : "AMD restore failed. Backup kept. ") + adlx.LastProblem);
+            return VerifyAmd(id, adlx, zh, "", rec, backupPath, restoreBoost);
+        }
+
+        private static TweakOperationLog VerifyAmd(string id, AmdAdlx adlx, bool zh, string target, TweakBackupRecord? original, string? backupPath, List<int>? checkBoost = null)
+        {
+            TweakBackupRecord actual;
+            try { actual = Capture(id, null, adlx); }
+            catch (InvalidOperationException ex)
+            {
+                return Fail(id, (zh ? "无法读回 AMD 设置，已保留备份。" : "Cannot verify AMD settings. Backup kept. ")
+                    + (adlx.LastProblem.Length > 0 ? adlx.LastProblem : ex.Message));
+            }
+            if (original == null ? !AmdMatchesTarget(id, target, actual) : !AmdRestoreMatches(id, original, actual, checkBoost))
+            {
+                string expected = original == null ? target : string.Join(", ", AmdValues(id, original));
+                string read = string.Join(", ", AmdValues(id, actual));
+                return Fail(id, zh ? $"AMD 设置未生效，期望 {expected}，读回 {read}。已保留备份。"
+                    : $"AMD verification failed. Expected {expected}, read {read}. Backup kept.");
+            }
+            if (original == null) return Ok(id, zh ? "已应用 AMD 驱动设置。" : "AMD setting applied.");
+            BackupStore.RemoveRecord(id, backupPath);
+            return Ok(id, zh ? "已还原 AMD 设置。" : "AMD setting restored.");
+        }
+
+        internal static bool AmdMatchesTarget(string id, string target, TweakBackupRecord actual)
+        {
+            bool on = string.Equals(target, "true", StringComparison.OrdinalIgnoreCase);
+            int.TryParse(target, out int number);
+            if (IsAmdDisplayId(id))
+                return actual.AmdDisplays?.Where(d => AmdAdlx.HasSetting(d, id)).All(d => id == IdAmdFreeSync
+                    ? d.FreeSyncEnabled == on : d.ScalingMode == number && (!d.GpuScalingSupported || d.GpuScalingEnabled)) == true;
+
+            return actual.AmdGroups.Where(g => AmdAdlx.HasSetting(g, id)).All(g => id switch
+            {
+                IdAmdAntiLag => g.AntiLagEnabled == on,
+                IdAmdCleanup => (!g.BoostSupported || !g.BoostEnabled) && (!g.RsrSupported || !g.RsrEnabled) && (!g.AfmfSupported || !g.AfmfEnabled),
+                IdAmdVsync => g.VsyncMode == number && (!g.EnhancedSyncSupported || !g.EnhancedSyncEnabled),
+                IdAmdFrtc => number == 0 ? !g.FrtcEnabled : g.FrtcEnabled && g.FrtcFps == number,
+                IdAmdEnhancedSync => g.EnhancedSyncEnabled == on,
+                IdAmdAnisotropic => target == "app" ? !g.AfEnabled : g.AfEnabled && g.AfLevel == number,
+                IdAmdMlaa => g.MlaaEnabled == on,
+                IdAmdTessellation => g.TessMode == number,
+                _ => false
+            });
+        }
+
+        internal static bool AmdRestoreMatches(string id, TweakBackupRecord original, TweakBackupRecord actual, List<int>? checkBoost = null)
+        {
+            if (IsAmdDisplayId(id))
+            {
+                if (original.AmdDisplays == null || actual.AmdDisplays == null) return false;
+                foreach (var b in original.AmdDisplays.Where(d => AmdAdlx.HasSetting(d, id)))
+                {
+                    var d = actual.AmdDisplays.Find(x => x.DisplayUniqueId == b.DisplayUniqueId);
+                    if (d == null || !AmdAdlx.HasSetting(d, id)) return false;
+                    if (id == IdAmdFreeSync ? d.FreeSyncEnabled != b.FreeSyncEnabled
+                        : d.ScalingMode != b.ScalingMode || (b.GpuScalingSupported && (!d.GpuScalingSupported || d.GpuScalingEnabled != b.GpuScalingEnabled)))
+                        return false;
+                }
+                return true;
+            }
+
+            foreach (var b in original.AmdGroups.Where(g => AmdAdlx.HasSetting(g, id)))
+            {
+                var g = actual.AmdGroups.Find(x => x.GpuUniqueId == b.GpuUniqueId);
+                if (g == null || !AmdAdlx.HasSetting(g, id)) return false;
+                bool BoostMatches() => g.BoostSupported && g.BoostEnabled == b.BoostEnabled &&
+                    (!b.BoostEnabled || b.BoostResolution <= 0 || g.BoostResolution == b.BoostResolution);
+                bool matches = id switch
+                {
+                    IdAmdAntiLag => g.AntiLagEnabled == b.AntiLagEnabled && (original.AntiLagLeavesBoost || checkBoost?.Contains(b.GpuUniqueId) != true || BoostMatches())
+                        && (!b.ChillSupported || (g.ChillSupported && g.ChillEnabled == b.ChillEnabled && (!b.ChillEnabled ||
+                            ((b.ChillMinFps <= 0 || g.ChillMinFps == b.ChillMinFps) && (b.ChillMaxFps <= 0 || g.ChillMaxFps == b.ChillMaxFps))))),
+                    IdAmdCleanup => (!b.BoostSupported || BoostMatches())
+                        && (!b.RsrSupported || g.RsrSupported && g.RsrEnabled == b.RsrEnabled)
+                        && (!b.AfmfSupported || g.AfmfSupported && g.AfmfEnabled == b.AfmfEnabled),
+                    IdAmdVsync => g.VsyncMode == b.VsyncMode && (!b.EnhancedSyncSupported || g.EnhancedSyncSupported && g.EnhancedSyncEnabled == b.EnhancedSyncEnabled),
+                    IdAmdFrtc => g.FrtcEnabled == b.FrtcEnabled && (!b.FrtcEnabled || g.FrtcFps == b.FrtcFps),
+                    IdAmdEnhancedSync => g.EnhancedSyncEnabled == b.EnhancedSyncEnabled,
+                    IdAmdAnisotropic => g.AfEnabled == b.AfEnabled && (!b.AfEnabled || g.AfLevel == b.AfLevel),
+                    IdAmdMlaa => g.MlaaEnabled == b.MlaaEnabled,
+                    IdAmdTessellation => g.TessMode == b.TessMode,
+                    _ => false
+                };
+                if (!matches) return false;
+            }
+            return true;
         }
 
         private static TweakOperationLog ApplyAmd(string id, string targetValue, bool zh, string? backupPath)
         {
             if (id == IdAmdCleanup && !string.Equals(targetValue, "true", StringComparison.OrdinalIgnoreCase))
             {
-                // "Off" puts back what was on before, so it needs the original backup.
-                return BackupStore.GetRecord(id, backupPath) != null
-                    ? Restore(id, zh, backupPath)
-                    : Fail(id, zh ? "没有原始备份，不知道之前开了哪些功能，请在 AMD Software 中手动开启。" : "No original backup to go back to; turn the features on in AMD Software.");
+                var rec = BackupStore.GetRecord(id, backupPath);
+                if (rec != null && HasCleanupBackup(rec)) return RestoreAmd(id, rec, zh, backupPath);
+                return Fail(id, zh ? "备份中没有可重新开启的功能，请在 AMD Software 中手动开启。"
+                    : "No previously enabled features were found in the backup. Enable them manually in AMD Software.");
             }
 
             using var adlx = AmdAdlx.Open();
             if (adlx == null)
-                return Fail(id, "Failed to initialize amdadlx64.dll.");
+                return AmdOpenFailed(id, zh);
 
             BackupStore.EnsureSaved(id, () => Capture(id, null, adlx), backupPath);
             bool on = string.Equals(targetValue, "true", StringComparison.OrdinalIgnoreCase);
@@ -801,9 +1016,8 @@ namespace Untweak.Tweaks.Gpu
                 _ => false
             };
 
-            return ok
-                ? Ok(id, zh ? "已应用 AMD 驱动设置。" : "AMD setting applied.")
-                : Fail(id, zh ? "AMD 设置应用失败。" : "AMD apply failed.");
+            if (!ok) return Fail(id, (zh ? "AMD 设置应用失败。" : "AMD apply failed. ") + adlx.LastProblem);
+            return VerifyAmd(id, adlx, zh, targetValue, null, backupPath);
         }
     }
 }

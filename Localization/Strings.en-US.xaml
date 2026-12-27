@@ -64,9 +64,9 @@
     <sys:String x:Key="StatusUacCanceled">Admin prompt canceled. No changes made.</sys:String>
     <sys:String x:Key="StatusDoneOk">Applied {0}</sys:String>
     <sys:String x:Key="StatusNeedsReboot">. Restart to apply.</sys:String>
-    <sys:String x:Key="StatusDonePartial">{0} applied, {1} failed</sys:String>
+    <sys:String x:Key="StatusDonePartial">{0} applied, {1} failed (click Log for details)</sys:String>
     <sys:String x:Key="StatusRestoredOk">Restored {0}</sys:String>
-    <sys:String x:Key="StatusRestorePartial">{0} restored, {1} failed</sys:String>
+    <sys:String x:Key="StatusRestorePartial">{0} restored, {1} failed (click Log for details)</sys:String>
     <sys:String x:Key="ConfirmRestoreTitle">Restore All</sys:String>
     <sys:String x:Key="ConfirmRestoreBody">Restore all settings recorded at first launch? This also undoes later changes made outside Untweak and discards pending edits. If anything fails to restore, settings that were not restored keep their pending edits.</sys:String>
     <sys:String x:Key="InitialBackupFailed">Some initial settings could not be saved</sys:String>
@@ -142,8 +142,13 @@
     <sys:String x:Key="ChkDisplayPort">Display Connection</sys:String>
     <sys:String x:Key="ChkDisplayPortGuide" xml:space="preserve">The main display is plugged into the motherboard, so every frame passes through the integrated graphics. That can cost FPS and may block variable refresh rate.&#10;1. Shut down the PC&#10;2. Move the cable from the motherboard to the graphics card&#10;3. Start the PC and click "Recheck"</sys:String>
     <sys:String x:Key="HomeVrrGuideNvMain" xml:space="preserve">Only a secondary display supports G-SYNC, and NVIDIA requires it to be the main display.&#10;1. Click "Open Settings" and select the display that supports G-SYNC&#10;2. Under "Multiple displays", check "Make this my main display"</sys:String>
+
+    <!-- AMD Lock Reasons (GPU page) -->
     <sys:String x:Key="LockReasonAmdUnsupported">This graphics card or its current driver doesn't support this setting.</sys:String>
+    <sys:String x:Key="LockReasonAmdReadFailed">Couldn't read this setting. Update AMD Software, restart the PC and try again.</sys:String>
     <sys:String x:Key="LockReasonNoFreeSyncDisplay">No display with FreeSync was found. Turn on FreeSync or Adaptive-Sync in the display's own menu, then click "Recheck".</sys:String>
+
+    <!-- More Home Pending Guides & Values -->
     <sys:String x:Key="HomeVrrGuideNv" xml:space="preserve">Ignore if your monitor does not support it.&#10;1. Turn on FreeSync or Adaptive-Sync in your monitor menu&#10;2. Click "View Settings" and turn on "Variable refresh rate" under Advanced graphics settings&#10;3. Turn on G-SYNC in GPU settings</sys:String>
     <sys:String x:Key="HomeVrrGuideAmd" xml:space="preserve">Ignore if your monitor does not support it.&#10;1. Turn on FreeSync or Adaptive-Sync in your monitor menu&#10;2. Click "View Settings" and turn on "Variable refresh rate" under Advanced graphics settings&#10;3. Turn on FreeSync in GPU settings</sys:String>
     <sys:String x:Key="HomeVrrGuideOther" xml:space="preserve">Ignore if your monitor does not support it.&#10;1. Turn on FreeSync or Adaptive-Sync in your monitor menu&#10;2. Click "View Settings" and turn on "Variable refresh rate" under Advanced graphics settings</sys:String>
@@ -169,6 +174,8 @@
     <sys:String x:Key="DisplayMain">Main</sys:String>
     <sys:String x:Key="DisplaySecondaryFmt">Secondary {0}</sys:String>
     <sys:String x:Key="DisplaySeparator" xml:space="preserve">, </sys:String>
+
+    <!-- More Home Labels & Values -->
     <sys:String x:Key="HomeDetailModel">Model</sys:String>
     <sys:String x:Key="HomeRamOneModule">1 module</sys:String>
     <sys:String x:Key="HomePrevItem">Previous</sys:String>
@@ -197,7 +204,7 @@
     <sys:String x:Key="ChkRebarGuide">Reboot into BIOS (Del or F2), enable both "Above 4G Decoding" and "Re-Size BAR Support" under Advanced or PCIe settings, then save and reboot.</sys:String>
     <sys:String x:Key="ChkRamGuide">One memory module detected. The module count alone cannot confirm the channel mode. Check your computer or motherboard manual for dual-channel upgrade options.</sys:String>
     <sys:String x:Key="ChkPowerPlanHybridWin10Guide">Intel hybrid (P+E core) CPU detected on Windows 10. Windows 11 includes full Thread Director scheduling for better core allocation and gaming consistency.</sys:String>
-    <sys:String x:Key="ChkMouseGuide">Click "Adjust" to open Windows, turn off "Enhance Pointer Precision (Mouse Accel)", then click "Apply" at the bottom right.</sys:String>
+    <sys:String x:Key="ChkMouseGuide">Click "Adjust" to open the Windows page, turn off "Enhance Pointer Precision (Mouse Accel)", then click "Apply" at the bottom right.</sys:String>
     <sys:String x:Key="ChkTrimGuide">Disabling TRIM slows SSDs down over time. Click "Enable TRIM" to turn it back on automatically, no reboot needed.</sys:String>
     <sys:String x:Key="ChkSystemDriveGuide">Low free space on your system drive can slow caching and game loading. Clear temp files or move large games to another drive, keeping at least 20 GB free.</sys:String>
     <sys:String x:Key="ChkPagefileGuide">Disabling the pagefile can cause demanding games to crash. Press Win+R, run sysdm.cpl, open Advanced → Performance Settings → Advanced → Change, check "Automatically manage paging file size", and reboot.</sys:String>
@@ -314,9 +321,11 @@
     <sys:String x:Key="GroupGpuSync">Sync &amp; Frame Rate</sys:String>
     <sys:String x:Key="GroupGpuQuality">Quality &amp; Presentation</sys:String>
     <sys:String x:Key="GpuNoDiscreteTitle">No supported discrete GPU driver detected</sys:String>
-    <sys:String x:Key="GpuNoDiscreteDesc">Only official NVIDIA or AMD driver interfaces are supported.</sys:String>
-    <sys:String x:Key="GpuIntelIntegratedDesc" xml:space="preserve">Untweak can't change Intel integrated graphics settings yet.&#10;Please use Intel's own graphics app.</sys:String>
-    <sys:String x:Key="GpuIntelDiscreteDesc" xml:space="preserve">Untweak can't change Intel graphics card settings yet.&#10;Please use Intel's own graphics app.</sys:String>
+    <sys:String x:Key="GpuNoDiscreteDesc">Only NVIDIA or AMD discrete GPU global settings can be changed, through the official driver interfaces.</sys:String>
+    <sys:String x:Key="GpuAmdFailedTitle">Can't read {0} settings</sys:String>
+    <sys:String x:Key="GpuAmdNoDriverDesc" xml:space="preserve">The settings interface that comes with AMD's driver (amdadlx64.dll) is missing.&#10;Please install the full AMD Software from AMD's website, restart the PC and try again.</sys:String>
+    <sys:String x:Key="GpuAmdFailedDesc" xml:space="preserve">The AMD driver did not respond as expected. Please update AMD Software, restart the PC and try again.&#10;If that doesn't help, include this in your report: {0}</sys:String>
+    <sys:String x:Key="GpuIntelDesc" xml:space="preserve">Untweak can't change Intel graphics settings yet.&#10;Please use Intel's own graphics app.</sys:String>
 
     <!-- NVIDIA Options & Tweaks -->
     <sys:String x:Key="OptNvPowerNormal">Normal</sys:String>
@@ -395,18 +404,19 @@
 
     <sys:String x:Key="TwAmdCleanupTitle">Disable Side-Effect Features</sys:String>
     <sys:String x:Key="TwAmdCleanupHelp">One-click disables extra effects that can blur visuals or add latency swings, such as dynamic resolution scaling and frame interpolation.</sys:String>
+    <sys:String x:Key="AmdCleanupAlreadyOffNote">These features were already off, so there is nothing to restore. Turn them on in AMD Software.</sys:String>
 
     <sys:String x:Key="TwAmdFreeSyncTitle">FreeSync</sys:String>
     <sys:String x:Key="TwAmdFreeSyncHelp">Syncs monitor refresh rate with GPU frame rate (requires a supported display). Turning it on updates the recommendations for the two items below.</sys:String>
 
     <sys:String x:Key="TwAmdVsyncTitle">Wait for Vertical Refresh</sys:String>
-    <sys:String x:Key="TwAmdVsyncHelp">On regular displays V-Sync adds input latency. Only use Always On when FreeSync is enabled with an FPS cap.</sys:String>
+    <sys:String x:Key="TwAmdVsyncHelp">On regular displays V-Sync adds input latency. Only use Always On when FreeSync is enabled with an FPS cap. Mutually exclusive with Radeon Enhanced Sync; enabling one turns the other off.</sys:String>
 
     <sys:String x:Key="TwAmdFrtcTitle">Frame Rate Target Control (FRTC)</sys:String>
     <sys:String x:Key="TwAmdFrtcHelp">Uncapped by default. Only set to refresh rate minus 3 FPS when using FreeSync.</sys:String>
 
     <sys:String x:Key="TwAmdEnhancedSyncTitle">Radeon Enhanced Sync</sys:String>
-    <sys:String x:Key="TwAmdEnhancedSyncHelp">Can cause stutter near or below your monitor's refresh rate; best kept off.</sys:String>
+    <sys:String x:Key="TwAmdEnhancedSyncHelp">Can cause stutter near or below your monitor's refresh rate; best kept off. Mutually exclusive with Wait for Vertical Refresh; enabling one turns the other off.</sys:String>
 
     <sys:String x:Key="TwAmdScalingTitle">Scaling Mode</sys:String>
     <sys:String x:Key="TwAmdScalingHelp">"Full panel" stretches the image, "Preserve aspect ratio" keeps proportions with black bars, and "Center" shows the original size.</sys:String>

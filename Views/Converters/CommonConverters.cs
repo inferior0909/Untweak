@@ -14,6 +14,15 @@ namespace Untweak.Views.Converters
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();
     }
 
+    /// <summary>Collapsed for true, otherwise visible.</summary>
+    public sealed class HideConverter : IValueConverter
+    {
+        public object Convert(object? value, Type targetType, object parameter, CultureInfo culture) =>
+            value is true ? Visibility.Collapsed : Visibility.Visible;
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();
+    }
+
     /// <summary>Ties an enum to one of its values: a radio button is checked, or a page visible, while it has that value.</summary>
     public sealed class MatchConverter : IValueConverter
     {

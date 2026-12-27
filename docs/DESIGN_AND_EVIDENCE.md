@@ -127,8 +127,8 @@ Intel 从 Core Ultra 200 系列（如桌面端 Core Ultra 200S）开始取消了
 
 | # | 设置项 | 默认推荐 | 理由与说明 | 依据 |
 | :--- | :--- | :--- | :--- | :--- |
-| 1 | **Radeon Anti-Lag** | 按个人习惯 | 标准的驱动降延迟功能，不影响反作弊。和 Chill / Boost 互斥，改动前会整组备份。 | [27] |
-| 2 | **关闭常见副作用选项** | 开 | 一键关掉动态降分辨率、插帧这些容易让画面发糊或延迟波动的附加特效。 | [27] |
+| 1 | **Radeon Anti-Lag** | 按个人习惯 | 标准的驱动降延迟功能，不影响反作弊。仅与 Radeon Chill 互斥，开启前会先关闭并备份 Chill，不再改动 Radeon Boost。 | [27] |
+| 2 | **关闭常见副作用选项** | 开 | 一键关掉 Radeon Boost（动态降分辨率）、RSR（Radeon Super Resolution 超分辨率）和 AFMF（AMD Fluid Motion Frames 插帧）这些容易让画面发糊或延迟波动的附加特效。若三项原本就全关且没有可恢复的备份，会禁用「关」并提示去 AMD Software 开启。 | [27] |
 | 3 | **FreeSync** | 开（显示器支持时） | 开启后会自动联动下面「等待垂直刷新」和「帧率目标控制」的推荐值。 | [27] [28] |
 | 4 | **等待垂直刷新** | 无 FreeSync：除非应用指定，否则关闭<br>有 FreeSync：始终开启 | 普通显示器开垂直同步会增加延迟，只有在开启 FreeSync 时才建议配合限帧打开。 | [27] [28] |
 | 5 | **帧率目标控制（FRTC）** | 无 FreeSync：关<br>有 FreeSync：主屏最高刷新率减 3 | 配合 FreeSync 和等待垂直刷新一起使用。 | [27] [28] |
@@ -138,7 +138,7 @@ Intel 从 Core Ultra 200 系列（如桌面端 Core Ultra 200S）开始取消了
 | 9 | **形态抗锯齿（MLAA）** | 关 | 会降低整体画面清晰度，不利于辨认远处目标。 | [27] |
 | 10 | **曲面细分模式** | AMD 优化 | 交给驱动自动平衡画质和性能就好。 | [27] |
 
-AMD 驱动里有几项功能互相排斥，开了一项会自动关掉另一项 [27]。所以修改前会整组存下原始状态，还原时只恢复当前单项对应的字段，并按安全顺序写回。
+AMD 驱动里有几项功能互相排斥（Anti-Lag 与 Chill、等待垂直刷新与 Enhanced Sync），开了一项会影响另一项 [27]。修改前会连同互斥项一并保存原始状态；应用和还原时按驱动要求的顺序写入（先启用功能再写数值，FRTC 还会先检查驱动允许的帧率范围）并立刻读回核对，未生效或读回失败时会保留备份。还原时只恢复当前单项对应的字段并按安全顺序写回；驱动升级后新增了原本不支持的功能时，只补录新功能的原始值，不覆盖旧备份。
 
 ### 3.3 接了几块屏幕时怎么算
 
@@ -151,7 +151,7 @@ AMD 驱动里有几项功能互相排斥，开了一项会自动关掉另一项 
 
 ## 4. 参考资料
 
-以下按主题列出本文引用的官方文档、驱动规范与硬件评测。其中部分站点（如 `[28]` Blur Busters）启用了反爬虫策略，需在浏览器中直接打开。
+以下按主题列出本文及软件检测、还原点功能参考的官方文档、驱动规范与硬件评测。其中部分站点（如 `[28]` Blur Busters）启用了反爬虫策略，需在浏览器中直接打开。
 
 ### 4.1 电源管理与处理器调度（Microsoft 官方文档）
 
@@ -182,7 +182,7 @@ AMD 驱动里有几项功能互相排斥，开了一项会自动关掉另一项 
 19. <a id="ref-19"></a>Microsoft DirectX Team. *Demystifying Fullscreen Optimizations*. Microsoft DirectX DevBlog. [原文链接](https://devblogs.microsoft.com/directx/demystifying-full-screen-optimizations/)
 20. <a id="ref-20"></a>Microsoft. *Delivery Optimization reference*. Microsoft Learn. [原文链接](https://learn.microsoft.com/en-us/windows/deployment/update/waas-delivery-optimization-reference)
 21. <a id="ref-21"></a>Microsoft. *Service host grouping in Windows 10*. Microsoft Learn. [原文链接](https://learn.microsoft.com/en-us/windows/application-management/svchost-service-refactoring)
-22. <a id="ref-22"></a>Microsoft. *Windows System Diagnostics & Settings Reference Set*. Microsoft Learn. [Introduction to the page file](https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/introduction-to-the-page-file) · [GetPerformanceInfo](https://learn.microsoft.com/en-us/windows/win32/api/psapi/nf-psapi-getperformanceinfo) · [CM_Get_First_Log_Conf](https://learn.microsoft.com/en-us/windows/win32/api/cfgmgr32/nf-cfgmgr32-cm_get_first_log_conf) · [BypassIO](https://learn.microsoft.com/en-us/windows-hardware/drivers/ifs/bypassio) · [fsutil behavior](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/fsutil-behavior) · [Variable refresh rate displays](https://learn.microsoft.com/en-us/windows/win32/direct3ddxgi/variable-refresh-rate-displays) · [GetAdaptersAddresses](https://learn.microsoft.com/en-us/windows/win32/api/iphlpapi/nf-iphlpapi-getadaptersaddresses) · [Launch Windows Settings](https://learn.microsoft.com/en-us/windows/apps/develop/launch/launch-settings-app) · [Enable memory integrity](https://learn.microsoft.com/en-us/windows/security/hardware-security/enable-virtualization-based-protection-of-code-integrity)
+22. <a id="ref-22"></a>Microsoft. *Windows System Diagnostics & Settings Reference Set*. Microsoft Learn. [Introduction to the page file](https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/introduction-to-the-page-file) · [GetPerformanceInfo](https://learn.microsoft.com/en-us/windows/win32/api/psapi/nf-psapi-getperformanceinfo) · [CM_Get_First_Log_Conf](https://learn.microsoft.com/en-us/windows/win32/api/cfgmgr32/nf-cfgmgr32-cm_get_first_log_conf) · [fsutil behavior](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/fsutil-behavior) · [Variable refresh rate displays](https://learn.microsoft.com/en-us/windows/win32/direct3ddxgi/variable-refresh-rate-displays) · [Launch Windows Settings](https://learn.microsoft.com/en-us/windows/apps/develop/launch/launch-settings-app) · [Enable memory integrity](https://learn.microsoft.com/en-us/windows/security/hardware-security/enable-virtualization-based-protection-of-code-integrity)
 23. <a id="ref-23"></a>Microsoft DirectX Team. *Hardware Accelerated GPU Scheduling*. Microsoft DirectX DevBlog. [原文链接](https://devblogs.microsoft.com/directx/hardware-accelerated-gpu-scheduling/)
 24. <a id="ref-24"></a>Microsoft. *SystemParametersInfoW function*. Microsoft Learn. [原文链接](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-systemparametersinfow)
 

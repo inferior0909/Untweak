@@ -159,7 +159,7 @@ namespace Untweak.Tweaks.Windows
                 if (installed.Count > 0)
                     powerItem.Options.RemoveAll(o => o.Value != powerItem.CurrentValue &&
                         (o.Value == "high" && !installed.Exists(s => s.Id == HighPerfSchemeGuid) ||
-                         o.Value == "ultimate" && FindUltimatePerformanceSchemeGuid() == null));
+                         o.Value == "ultimate" && FindUltimatePerformanceSchemeGuid(installed) == null));
             }
 
             return list;
@@ -474,7 +474,9 @@ namespace Untweak.Tweaks.Windows
                                 return Fail(id, wmiErr ?? regEx.Message);
                         }
 
-                        if (TryReadDeliveryOptMode(out int verifyMode) && IsDeliveryOptP2pEnabled(verifyMode) != on)
+                        if (!TryReadDeliveryOptMode(out int verifyMode))
+                            return Fail(id, zh ? "传递优化写入后无法读取当前模式。" : "Could not read the current Delivery Optimization mode after saving.");
+                        if (IsDeliveryOptP2pEnabled(verifyMode) != on)
                             return Fail(id, zh ? $"传递优化写入后校验未生效（当前模式={verifyMode}）。" : $"Delivery Optimization verification failed (mode={verifyMode}).");
 
                         return Ok(id, zh ? (on ? "已允许更新后台互传。" : "已设为仅从微软官方下载更新。") : (on ? "Delivery Optimization P2P enabled." : "Delivery Optimization set to HTTP only."));
@@ -602,8 +604,6 @@ namespace Untweak.Tweaks.Windows
                         if (saved?.DeliveryOptMode == mode && HasOriginal(id, saved)) rec = saved;
                     }
                     if (mode is 0 or 1 or 3) TrySetDeliveryOptModeViaWmi(mode, out _);
-                    if (rec.RegistryEntries.Count == 0 && (!TryReadDeliveryOptMode(out int actual) || actual != mode))
-                        ok = false;
                 }
 
                 foreach (var reg in rec.RegistryEntries)
@@ -617,6 +617,10 @@ namespace Untweak.Tweaks.Windows
                     else
                         RegistryHelper.Restore(reg);
                 }
+
+                if (rec.DeliveryOptMode.HasValue &&
+                    (!TryReadDeliveryOptMode(out int actual) || actual != rec.DeliveryOptMode.Value))
+                    ok = false;
 
                 if (id == IdMouseAccel && rec.Mouse != null)
                 {
@@ -781,9 +785,9 @@ namespace Untweak.Tweaks.Windows
             !string.IsNullOrEmpty(name) &&
             (name.IndexOf("Ultimate Performance", StringComparison.OrdinalIgnoreCase) >= 0 || name.Contains("卓越性能"));
 
-        private static Guid? FindUltimatePerformanceSchemeGuid()
+        private static Guid? FindUltimatePerformanceSchemeGuid(List<(Guid Id, string Name)>? schemes = null)
         {
-            var schemes = EnumeratePowerSchemes();
+            schemes ??= EnumeratePowerSchemes();
             var exact = schemes.Find(s => s.Id == UltimatePerfSchemeGuid);
             if (exact.Id != Guid.Empty) return exact.Id;
             var byName = schemes.Find(s => IsUltimateName(s.Name));
@@ -923,8 +927,16 @@ namespace Untweak.Tweaks.Windows
                 WindowStyle = ProcessWindowStyle.Hidden
             });
             if (p == null) return -1;
-            stdout = p.StandardOutput.ReadToEnd();
-            p.WaitForExit();
+            var output = p.StandardOutput.ReadToEndAsync();
+            stdout = string.Empty;
+            if (!p.WaitForExit(15000))
+            {
+                try { p.Kill(); }
+                catch (Exception ex) { stdout = "Kill failed: " + ex.Message; }
+                return -1;
+            }
+            if (!output.Wait(1000)) return -1;
+            stdout = output.Result;
             return p.ExitCode;
         }
 

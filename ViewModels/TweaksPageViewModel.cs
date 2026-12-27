@@ -54,12 +54,32 @@ namespace Untweak.ViewModels
 
         public string Title => Loc.Get(_isGpu ? "NavGpu" : "NavWindows");
         public bool HasItems => Tweaks.Count > 0;
-        public bool IsEmptyGpu => _isGpu && !HasItems;
-        public bool IsIntelGpu => IsEmptyGpu && Main.HasCheckResults && Main.Profile.GpuVendor == GpuVendor.Intel;
-        public string EmptyGpuTitle => IsIntelGpu ? Main.Profile.GpuShortName
-            : Main.HasCheckResults ? Loc.Get("GpuNoDiscreteTitle") : Main.NoResultsTitle;
-        public string? EmptyGpuText => !Main.HasCheckResults ? null : Loc.Get(!IsIntelGpu ? "GpuNoDiscreteDesc"
-            : Main.Profile.GpuIsIntegrated ? "GpuIntelIntegratedDesc" : "GpuIntelDiscreteDesc");
+        public bool IsEmptyPage => !HasItems && (_isGpu || !Main.HasCheckResults); // With results, only the GPU page can be empty
+        public bool IsIntelGpu => IsEmptyPage && Main.HasCheckResults && Main.Profile.GpuVendor == GpuVendor.Intel;
+        private bool IsUnreadableAmd => IsEmptyPage && Main.HasCheckResults && Main.Profile.GpuVendor == GpuVendor.Amd;
+
+        public string EmptyTitle
+        {
+            get
+            {
+                if (!Main.HasCheckResults) return Main.NoResultsTitle;
+                if (IsIntelGpu) return Main.Profile.GpuShortName;
+                if (IsUnreadableAmd) return Loc.Format("GpuAmdFailedTitle", Main.Profile.GpuShortName);
+                return Loc.Get("GpuNoDiscreteTitle");
+            }
+        }
+
+        public string? EmptyText
+        {
+            get
+            {
+                if (!Main.HasCheckResults) return null;
+                if (IsIntelGpu) return Loc.Get("GpuIntelDesc");
+                if (!IsUnreadableAmd) return Loc.Get("GpuNoDiscreteDesc");
+                string problem = Main.Profile.AdlxProblem;
+                return problem == AmdAdlx.DllMissing ? Loc.Get("GpuAmdNoDriverDesc") : Loc.Format("GpuAmdFailedDesc", problem);
+            }
+        }
 
         public bool ShowHeaderLink => !_isGpu || (HasItems && Main.Profile.GpuVendor == GpuVendor.Nvidia);
         public string HeaderLinkText => Loc.Get(!_isGpu ? "BtnOpenDnd"
@@ -99,7 +119,7 @@ namespace Untweak.ViewModels
 
         internal void SelectTweak(string id) => SelectedItem = Items.FirstOrDefault(i => i.Id == id);
 
-        internal void SetStatus(Func<string> status)
+        internal void SetStatus(Func<string>? status)
         {
             _status = status;
             OnPropertyChanged(nameof(StatusText));

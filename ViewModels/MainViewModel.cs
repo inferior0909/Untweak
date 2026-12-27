@@ -180,7 +180,10 @@ namespace Untweak.ViewModels
             foreach (var t in winTweaks.Concat(gpuTweaks))
             {
                 t.HasBackup = backup.Records.ContainsKey(t.Id);
-                if (!t.IsLocked && edits.TryGetValue(t.Id, out var v)) t.SelectedValue = v;
+                t.CanTurnOff = GpuTweaks.CanTurnOffCleanup(t, backup);
+                if (t.IsLocked || !edits.TryGetValue(t.Id, out var v)) continue;
+                if (!t.CanTurnOff && string.Equals(v, "false", StringComparison.OrdinalIgnoreCase)) continue;
+                t.SelectedValue = v;
             }
             RestoreCount = backup.InitialRecords.Count;
             CheckPage.Load();
@@ -191,9 +194,10 @@ namespace Untweak.ViewModels
         }
 
         /// <summary>
-        /// Runs one request with the pages locked and keeps its log for viewing. Returns null if another one is running or the
-        /// user refused the UAC prompt. With a <paramref name="doneKey"/> (applies and restores) it also notes a pending
-        /// reboot and outdated test results, re-reads the system and shows the outcome on <paramref name="page"/>.
+        /// Runs one request with the pages locked and keeps its log for viewing, unless <see cref="RecordLogs"/> holds on to
+        /// earlier failures. Returns null if another one is running or the user refused the UAC prompt. With a
+        /// <paramref name="doneKey"/> (applies and restores) it also notes a pending reboot and outdated test results,
+        /// re-reads the system and shows the outcome on <paramref name="page"/>.
         /// </summary>
         internal async Task<WorkerResponse?> RunWorkerAsync(WorkerRequest req, string? doneKey = null, TweaksPageViewModel? page = null)
         {
@@ -216,8 +220,7 @@ namespace Untweak.ViewModels
                     return null;
                 }
 
-                _lastLogs.Clear();
-                _lastLogs.AddRange(resp.Logs);
+                RecordLogs(resp, doneKey);
                 if (doneKey == null) return resp;
 
                 bool outdated = VerifyPage.OnApplied(resp.Logs);
@@ -232,7 +235,9 @@ namespace Untweak.ViewModels
                     Dialogs.ShowError(Loc.Get("RereadFailedTitle"), Loc.Format("RereadFailedBody", ex.Message));
                 }
 
-                page?.SetStatus(() => OutcomeText(doneKey, resp.Logs));
+                // Also clears what an earlier request left on the other page
+                foreach (var each in new[] { WindowsPage, GpuPage })
+                    each.SetStatus(each == page ? () => OutcomeText(doneKey, resp.Logs) : null);
                 if (page == null && resp.Logs.Any(l => !l.Success)) ShowLog(); // The Verify page has no status text
                 return resp;
             }
@@ -245,6 +250,17 @@ namespace Untweak.ViewModels
             {
                 IsBusy = false;
             }
+        }
+
+        internal void RecordLogs(WorkerResponse resp, string? doneKey)
+        {
+            // A home page action that worked must not hide failures the user may not have looked at yet, except those it made up for.
+            // Compared by title, because one action can be logged under two ids.
+            string Subject(TweakOperationLog log) => TitleKeyOf(log.TweakId) ?? log.TweakId;
+            if (doneKey == null && resp.Success && resp.Logs.All(l => l.Success) &&
+                _lastLogs.Any(old => !old.Success && resp.Logs.All(l => Subject(l) != Subject(old)))) return;
+            _lastLogs.Clear();
+            _lastLogs.AddRange(resp.Logs);
         }
 
         /// <summary>Without a <paramref name="page"/> there is no status text to put it in.</summary>

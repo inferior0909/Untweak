@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using Untweak.Backup;
 using Untweak.Localization;
@@ -166,6 +167,21 @@ namespace Untweak
             (p.FreeSyncSupportedCount, p.FreeSyncEnabledCount) = AmdAdlx.FreeSyncCounts(displays);
             SystemChecker.BuildCheckCards(p, true);
             var items = GpuTweaks.BuildAmdDescriptors(p, displays, groups);
+            var supported = GpuTweaks.BuildAmdDescriptors(p, displays, new List<AmdAdlxGroupBackup>
+                { new AmdAdlxGroupBackup { VsyncSupported = true, EnhancedSyncSupported = true } });
+            var request = new WorkerRequest { Action = "apply", TweakValues =
+                { [GpuTweaks.IdAmdVsync] = "1", [GpuTweaks.IdAmdEnhancedSync] = "TRUE" } };
+            var blocked = ElevationWorker.PrepareAmdSync(request, supported, request.TweakValues.ToList(), true);
+            bool locked = ElevationWorker.PrepareAmdSync(request, items, request.TweakValues.ToList(), true) == null;
+            request.TweakValues[GpuTweaks.IdAmdVsync] = "invalid";
+            bool invalid = ElevationWorker.PrepareAmdSync(request, supported, request.TweakValues.ToList(), true) == null;
+            request.TweakValues[GpuTweaks.IdAmdVsync] = "1";
+            request.TweakValues[GpuTweaks.IdAmdEnhancedSync] = "False";
+            var changes = request.TweakValues.ToList();
+            check("Amd.SyncConflict", blocked?.Logs.Count == 2 && blocked.Logs.All(l => !l.Success) &&
+                blocked.Logs.Select(l => l.TweakId).Distinct().Count() == 2 && locked && invalid &&
+                ElevationWorker.PrepareAmdSync(request, supported, changes, true) == null &&
+                changes[0].Key == GpuTweaks.IdAmdEnhancedSync, "conflict, locked, invalid and disable first");
             TweakDescriptor Item(string id) => items.First(t => t.Id == id);
             var sync = Item(GpuTweaks.IdAmdFreeSync);
             var scaling = Item(GpuTweaks.IdAmdScaling);
@@ -184,14 +200,92 @@ namespace Untweak
             items = GpuTweaks.BuildAmdDescriptors(p, displays, groups);
             check("Amd.Uniform", uniform && Item(GpuTweaks.IdAmdFreeSync).CurrentValue == "false", "all on, all off and identical scaling");
             displays.Clear();
+            check("Amd.UnsupportedCodes", AmdAdlx.IsUnsupported(6) && AmdAdlx.IsUnsupported(12) &&
+                !AmdAdlx.IsUnsupported(3), "unknown interface and unsupported feature are distinct from failure");
             items = GpuTweaks.BuildAmdDescriptors(p, displays, groups);
             check("Amd.Locked", Item(GpuTweaks.IdAmdFreeSync).LockReasonKey == "LockReasonNoFreeSyncDisplay" &&
                 Item(GpuTweaks.IdAmdScaling).LockReasonKey == "LockReasonAmdUnsupported" &&
                 items.Where(t => t.Id != GpuTweaks.IdAmdFrtc && t.Id != GpuTweaks.IdAmdVsync).All(t =>
                     t.IsLocked && t.CurrentValue == "" && t.SelectedValue == "" && !t.IsDirty && !t.DiffersFromRecommended &&
                     !ElevationWorker.Accepts(t, "true")), "unsupported items cannot be applied");
+            items = GpuTweaks.BuildAmdDescriptors(p, displays, groups, displaysFailed: true);
+            check("Amd.PartialReadFailed", Item(GpuTweaks.IdAmdFreeSync).LockReasonKey == "LockReasonAmdReadFailed" &&
+                !Item(GpuTweaks.IdAmdFrtc).IsLocked && Item(GpuTweaks.IdAmdCleanup).LockReasonKey == "LockReasonAmdUnsupported",
+                "display read failed, graphics settings available");
+
+            var cleanup = Item(GpuTweaks.IdAmdCleanup);
+            cleanup.CurrentValue = "True";
+            var backup = new BackupSnapshot();
+            bool noBackup = !GpuTweaks.CanTurnOffCleanup(cleanup, backup);
+            var saved = new TweakBackupRecord { AmdGroups = groups };
+            backup.Records[cleanup.Id] = saved;
+            bool allOff = !GpuTweaks.CanTurnOffCleanup(cleanup, backup);
+            groups[0].RsrEnabled = true;
+            bool unsupported = !GpuTweaks.CanTurnOffCleanup(cleanup, backup);
+            groups[0].RsrSupported = true;
+            bool canRestore = GpuTweaks.CanTurnOffCleanup(cleanup, backup);
+            cleanup.CurrentValue = "false";
+            backup.Records.Clear();
+            check("Amd.CleanupCanTurnOff", noBackup && allOff && unsupported && canRestore && GpuTweaks.CanTurnOffCleanup(cleanup, backup),
+                "cleanup needs a previously enabled feature");
+
+            var read = new TweakBackupRecord();
+            read.AmdGroups.Add(new AmdAdlxGroupBackup { FrtcSupported = true, FrtcFps = 77 });
+            groups[0].FrtcFps = 60;
+            bool SameFrtc() => GpuTweaks.AmdValues(GpuTweaks.IdAmdFrtc, saved).SequenceEqual(GpuTweaks.AmdValues(GpuTweaks.IdAmdFrtc, read));
+            bool sameWhileOff = SameFrtc();
+            bool offMatches = GpuTweaks.AmdRestoreMatches(GpuTweaks.IdAmdFrtc, saved, read) &&
+                GpuTweaks.AmdMatchesTarget(GpuTweaks.IdAmdFrtc, "0", read);
+            groups[0].FrtcEnabled = read.AmdGroups[0].FrtcEnabled = true;
+            check("Amd.FrtcValues", sameWhileOff && !SameFrtc(), "compare 60 and 77 FPS only while enabled");
+            check("Amd.ReadBackMatch", offMatches && !GpuTweaks.AmdRestoreMatches(GpuTweaks.IdAmdFrtc, saved, read) &&
+                !GpuTweaks.AmdMatchesTarget(GpuTweaks.IdAmdFrtc, "60", read), "ignore stored FPS only while disabled");
+            read.AmdGroups[0].FrtcFps = 60;
+            groups.Add(new AmdAdlxGroupBackup { GpuUniqueId = 1, FrtcSupported = true });
+            check("Amd.MissingGpu", !GpuTweaks.AmdRestoreMatches(GpuTweaks.IdAmdFrtc, saved, read), "second GPU missing");
+
+            var gpu = read.AmdGroups[0];
+            groups[0].AntiLagSupported = gpu.AntiLagSupported = true;
+            groups[0].BoostSupported = gpu.BoostSupported = groups[0].BoostEnabled = true;
+            var checkBoost = GpuTweaks.LegacyBoostTargets(GpuTweaks.IdAmdAntiLag, saved).Select(g => g.GpuUniqueId).ToList();
+            bool boostOff = GpuTweaks.AmdRestoreMatches(GpuTweaks.IdAmdAntiLag, saved, read) &&
+                !GpuTweaks.AmdRestoreMatches(GpuTweaks.IdAmdAntiLag, saved, read, checkBoost);
+            saved.AntiLagLeavesBoost = true;
+            bool leavesBoost = GpuTweaks.LegacyBoostTargets(GpuTweaks.IdAmdAntiLag, saved).Count == 0 &&
+                GpuTweaks.AmdRestoreMatches(GpuTweaks.IdAmdAntiLag, saved, read, checkBoost);
+            saved.AntiLagLeavesBoost = false;
+            var upgrade = new TweakBackupRecord { TweakId = GpuTweaks.IdAmdCleanup };
+            var card = new AmdAdlxGroupBackup { GpuUniqueId = 1, BoostSupported = true, BoostEnabled = true, BoostResolution = 75, RsrSupported = true };
+            upgrade.AmdGroups.Add(card);
+            bool otherCard = !GpuTweaks.CleanupConflictsWithBoost(upgrade, checkBoost);
+            card.GpuUniqueId = groups[0].GpuUniqueId;
+            bool sameCard = GpuTweaks.CleanupConflictsWithBoost(upgrade, checkBoost);
+            card.BoostSupported = false;
+            bool noBoost = !GpuTweaks.CleanupConflictsWithBoost(upgrade, checkBoost);
+            card.BoostSupported = true;
+            gpu.BoostEnabled = true;
+            check("Amd.LegacyBoost", boostOff && leavesBoost && otherCard && sameCard && noBoost &&
+                GpuTweaks.AmdRestoreMatches(GpuTweaks.IdAmdAntiLag, saved, read, checkBoost),
+                "only legacy Anti-Lag conflicts with Cleanup covering Boost on the same GPU");
+            backup.Records[GpuTweaks.IdAmdAntiLag] = saved;
+            backup.Records[GpuTweaks.IdAmdCleanup] = upgrade;
+            check("Amd.RestoreOrder", BackupStore.RestoreAllIds(backup, p, new List<TweakOperationLog>())
+                .SequenceEqual(new[] { GpuTweaks.IdAmdCleanup, GpuTweaks.IdAmdAntiLag }), "restore Cleanup before Anti-Lag");
+            var original = new TweakBackupRecord { TweakId = GpuTweaks.IdAmdCleanup,
+                AmdGroups = { new AmdAdlxGroupBackup { RsrSupported = true, RsrEnabled = true } } };
+            check("Amd.AddMissingFeatures", GpuTweaks.AddMissingDevices(original, upgrade) &&
+                original.AmdGroups.Count == 1 && original.AmdGroups[0] is { RsrSupported: true, RsrEnabled: true,
+                    BoostSupported: true, BoostEnabled: true, BoostResolution: 75 } && !GpuTweaks.AddMissingDevices(original, upgrade),
+                "save newly supported Boost once and keep the original RSR value");
+            groups[0].ChillSupported = true;
+            check("Amd.LostChillSupport", !GpuTweaks.AmdRestoreMatches(GpuTweaks.IdAmdAntiLag, saved, read), "Chill support lost");
             groups.Clear();
             check("Amd.NoData", GpuTweaks.BuildAmdDescriptors(p, displays, groups).Count == 0, "empty driver response");
+        }
+
+        private sealed class SelfCheckReader(Task<string?> read) : TextReader
+        {
+            public override Task<string?> ReadLineAsync() => read;
         }
 
         private static int RunSelfCheck(string? outPath)
@@ -215,21 +309,34 @@ namespace Untweak
 
             var zhDict = new ResourceDictionary { Source = new Uri("pack://application:,,,/Localization/Strings.zh-CN.xaml") };
             var enDict = new ResourceDictionary { Source = new Uri("pack://application:,,,/Localization/Strings.en-US.xaml") };
-            var zhKeys = zhDict.Keys.Cast<object>().Select(k => k.ToString()!).OrderBy(k => k).ToList();
-            var enKeys = enDict.Keys.Cast<object>().Select(k => k.ToString()!).OrderBy(k => k).ToList();
-            var missingInEn = zhKeys.Except(enKeys).ToList();
-            var missingInZh = enKeys.Except(zhKeys).ToList();
-            Check("Localization.KeyParity", missingInEn.Count == 0 && missingInZh.Count == 0,
-                $"zh={zhKeys.Count} en={enKeys.Count} missEn=[{string.Join(",", missingInEn)}] missZh=[{string.Join(",", missingInZh)}]");
-
+            void CheckKeys(string name, ResourceDictionary left, ResourceDictionary right, string first, string second, bool compareOrder)
+            {
+                List<string> Keys(ResourceDictionary dict) =>
+                    dict.Keys.Cast<object>().Select(k => k.ToString()!).OrderBy(k => k).ToList();
+                var x = Keys(left);
+                var y = Keys(right);
+                var missY = x.Except(y).ToList();
+                var missX = y.Except(x).ToList();
+                Check(name, compareOrder ? x.SequenceEqual(y) : missX.Count == 0 && missY.Count == 0,
+                    $"{first.ToLowerInvariant()}={x.Count} {second.ToLowerInvariant()}={y.Count} " +
+                    $"miss{second}=[{string.Join(",", missY)}] miss{first}=[{string.Join(",", missX)}]");
+            }
+            CheckKeys("Localization.KeyParity", zhDict, enDict, "Zh", "En", false);
             var lightDict = new ResourceDictionary { Source = new Uri("pack://application:,,,/Themes/Light.xaml") };
             var darkDict = new ResourceDictionary { Source = new Uri("pack://application:,,,/Themes/Dark.xaml") };
-            var lKeys = lightDict.Keys.Cast<object>().Select(k => k.ToString()!).OrderBy(k => k).ToList();
-            var dKeys = darkDict.Keys.Cast<object>().Select(k => k.ToString()!).OrderBy(k => k).ToList();
-            var missDark = lKeys.Except(dKeys).ToList();
-            var missLight = dKeys.Except(lKeys).ToList();
-            Check("Theme.KeyParity", lKeys.SequenceEqual(dKeys),
-                $"light={lKeys.Count} dark={dKeys.Count} missDark=[{string.Join(",", missDark)}] missLight=[{string.Join(",", missLight)}]");
+            CheckKeys("Theme.KeyParity", lightDict, darkDict, "Light", "Dark", true);
+
+            bool VerifyCap(Func<string> read) => GpuTweaks.VerifyNvidiaSave(GpuTweaks.IdNvMaxFps, "0", false, read).Success;
+            Check("Nvidia.VerifySave", !VerifyCap(() => throw new InvalidOperationException("read failed")) &&
+                VerifyCap(() => "0") && !VerifyCap(() => "60"), "read error, default and mismatch");
+
+            Check("PresentMon.SessionOwnership", PresentMonService.BuildSessionName(12) == "Untweak_12" &&
+                !PresentMonService.ShouldCleanupOldSession(12, 12, _ => false) &&
+                !PresentMonService.ShouldCleanupOldSession(11, 12, _ => true) &&
+                !PresentMonService.ShouldCleanupOldSession(11, 12, _ => throw new InvalidOperationException()) &&
+                PresentMonService.ShouldCleanupOldSession(11, 12, _ => false) &&
+                PresentMonService.IsValidSessionName("Untweak") && PresentMonService.IsValidSessionName("Untweak_11") &&
+                !PresentMonService.IsValidSessionName("Untweak_11 --other"), "PID and session name");
 
             using (var resStream = Assembly.GetExecutingAssembly().GetManifestResourceStream(PresentMonService.EmbeddedResourceName))
             {
@@ -502,6 +609,9 @@ namespace Untweak
                 ActivePowerPlanGuid = WindowsTweaks.BalancedSchemeGuid
             };
             SystemChecker.BuildCheckCards(simWin10, zh: true);
+            Check("RefreshRate.Unknown", simWin10.Checks.Exists(c => c.Id == "refresh_rate" &&
+                c.Severity == CheckSeverity.Neutral && c.ValueText == "未能检测" &&
+                c.ActionLabelKey == null && c.HelpKey == null), "0/0 Hz");
             var simPow = simWin10.Checks.FirstOrDefault(c => c.Id == "power_plan");
             var simTweaks = WindowsTweaks.BuildDescriptors(simWin10);
             var simWinOpt = simTweaks.FirstOrDefault(t => t.Id == WindowsTweaks.IdWindowedGameOpt);
@@ -703,6 +813,15 @@ namespace Untweak
             Check("VerifyStore.AfterOutdated", legacyResults && ReloadResults() is
                 { AfterOutdated: true, Before.FrameCount: 6000, After.FrameCount: 6600 },
                 "retain both measurements and remember later changes across restarts");
+            var bootUtc = DateTime.UtcNow;
+            var pending = new VerifyStoreState { PendingRebootBootId = 42, PendingRebootBootUtc = bootUtc.ToString("o") };
+            bool sameBoot = VerifyStore.IsSameBoot(pending, 42, bootUtc.AddHours(2));
+            bool restarted = !VerifyStore.IsSameBoot(pending, 43, bootUtc);
+            pending.PendingRebootBootId = null;
+            Check("VerifyStore.BootIdIgnoresClockShift", sameBoot && restarted &&
+                VerifyStore.IsSameBoot(pending, 42, bootUtc.AddSeconds(10)) &&
+                !VerifyStore.IsSameBoot(pending, 42, bootUtc.AddHours(2)),
+                "prefer boot ID over clock changes and use boot time for older files");
             bool SameMetrics(string name, string suffix = "")
             {
                 var csv = sbBefore.ToString().Replace("game.exe", name).Replace(",5.0", ",5.0" + suffix);
@@ -735,6 +854,20 @@ namespace Untweak
                 PresentMonService.Compare(noLow, valid).OverallVerdict == VerifyVerdict.InsufficientData &&
                 PresentMonService.Compare(valid, valid).OverallVerdict == VerifyVerdict.NoChange,
                 "missing core readings differ from stable results; optional samples can be absent");
+
+            static (string? Line, bool TimedOut, string? Error) ReadOutcome(TextReader reader) =>
+                VerifySessionController.ReadLineWithTimeoutAsync(reader, 0).GetAwaiter().GetResult();
+
+            using var input = new StringReader("STARTED");
+            var line = ReadOutcome(input);
+            var eof = ReadOutcome(input);
+            var timeout = ReadOutcome(new SelfCheckReader(new TaskCompletionSource<string?>().Task));
+            var failure = ReadOutcome(new SelfCheckReader(Task.FromException<string?>(new IOException("read failed"))));
+            Check("PresentMon.ReadLineOutcome",
+                line == ("STARTED", false, null) && eof == (null, false, null) &&
+                timeout == (null, true, null) && failure.Line == null && !failure.TimedOut &&
+                failure.Error?.Contains("read failed") == true,
+                $"line={line} eof={eof} timeout={timeout} failure={failure}");
 
             using (var asked = new ManualResetEventSlim())
             using (var answer = new ManualResetEventSlim())
@@ -800,17 +933,21 @@ namespace Untweak
             foreach (var d in profile.Displays)
                 lines.Add($"[INFO] Display {d.DeviceName} primary={d.IsPrimary} {d.Name} {d.Width}x{d.Height}@{d.CurrentHz}/{d.MaxHz}Hz adapter={d.AdapterId} VRR={d.VrrSupported?.ToString() ?? "unknown"}");
             lines.Add($"[INFO] RAM={profile.TotalRamGb}GB ({profile.RamModulesCount}x) @{profile.RamSpeedMhz}MT/s");
-            lines.Add($"[INFO] GPU={profile.GpuVendor} '{profile.GpuShortName}' NVAPI={profile.NvapiAvailable} ADLX={profile.AdlxAvailable} GSYNC_SUP={profile.GsyncSupported} GSYNC={profile.GsyncEnabled} ReBAR={profile.RebarEnabled} integrated='{profile.IntegratedGpuName}'");
+            lines.Add($"[INFO] GPU={profile.GpuVendor} '{profile.GpuShortName}' NVAPI={profile.NvapiAvailable} ADLX={profile.AdlxAvailable} ADLX_PROBLEM='{profile.AdlxProblem}' GSYNC_SUP={profile.GsyncSupported} GSYNC={profile.GsyncEnabled} ReBAR={profile.RebarEnabled} integrated='{profile.IntegratedGpuName}'");
             lines.Add($"[INFO] GpuItems({gpuList.Count}): " + string.Join(", ", gpuList.Select(g => $"{g.Id}={g.CurrentValue}")));
             // Every card and display on its own, so that an owner of an AMD card can send back proof of what was written
-            using (var adlx = profile.AdlxAvailable ? AmdAdlx.Open() : null)
-                foreach (var t in gpuList.Where(t => adlx != null && !t.IsLocked))
+            if (profile.AdlxAvailable)
+            {
+                using var adlx = AmdAdlx.Open();
+                if (adlx == null) Check("Amd.SelfCheckOpen", false, AmdAdlx.OpenProblem);
+                else foreach (var t in gpuList.Where(t => GpuTweaks.IsAmdId(t.Id) && !t.IsLocked))
                 {
                     string values;
                     try { values = string.Join(" ", GpuTweaks.AmdValues(t.Id, GpuTweaks.Capture(t.Id, null, adlx))); }
-                    catch (Exception ex) { values = ex.Message; }
+                    catch (Exception ex) { Check($"Amd.Read.{t.Id}", false, ex.Message); continue; }
                     lines.Add($"[INFO] {t.Id}: {values}");
                 }
+            }
             lines.Add($"[INFO] WinItems({winList.Count}): " + string.Join(", ", winList.Select(w => $"{w.Id}={w.CurrentValue}")));
 
             string report = string.Join(Environment.NewLine, lines) + Environment.NewLine + (allOk ? "SELF_CHECK_OK" : "SELF_CHECK_FAILED");

@@ -270,7 +270,7 @@ namespace Untweak.ViewModels
                     break;
 
                 case "disk":
-                    d.AddRow("HomeDetailFreeSpace", $"{Profile.SystemDriveFreeGb:F0} GB");
+                    d.AddRow("HomeDetailFreeSpace", Main.HasCheckResults ? $"{Profile.SystemDriveFreeGb:F0} GB" : "—");
                     d.AddRow("HomeDetailTrim", GetCheckValue("trim"));
                     break;
 
@@ -436,6 +436,7 @@ namespace Untweak.ViewModels
 
         private (string First, string Second) GetPartValue(string part)
         {
+            if (!Main.HasCheckResults) return ("—", ""); // An empty profile would read as a full disk and no network
             switch (part)
             {
                 case "monitor":

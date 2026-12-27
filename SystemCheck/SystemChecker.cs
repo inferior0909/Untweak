@@ -84,20 +84,20 @@ namespace Untweak.SystemCheck
 
         private static void DetectFreshInstall(SystemProfile p)
         {
-            int dailySignals = 0;
+            p.IsFreshInstall = false;
 
             try
             {
                 using var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
                 using var setup = hklm.OpenSubKey(@"SYSTEM\Setup", false);
                 bool hasSourceOs = setup != null && setup.GetSubKeyNames().Any(n => n.StartsWith("Source OS", StringComparison.OrdinalIgnoreCase));
-                if (hasSourceOs) dailySignals++;
+                if (hasSourceOs) return;
 
                 int? installEpoch = RegistryHelper.ReadDword(RegistryHive.LocalMachine, WindowsTweaks.WindowsVersionKey, "InstallDate");
                 if (installEpoch.HasValue && installEpoch.Value > 0)
                 {
                     var dt = DateTimeOffset.FromUnixTimeSeconds(installEpoch.Value).LocalDateTime;
-                    if ((DateTime.Now - dt).TotalDays > 7) dailySignals++;
+                    if ((DateTime.Now - dt).TotalDays > 7) return;
                 }
             }
             catch { }
@@ -109,9 +109,9 @@ namespace Untweak.SystemCheck
                 {
                     var path = Environment.GetFolderPath(folder);
                     if (Directory.Exists(path))
-                        fileCount += Directory.EnumerateFiles(path).Take(25).Count();
+                        fileCount += Directory.EnumerateFiles(path).Take(10 - fileCount).Count();
+                    if (fileCount >= 10) return;
                 }
-                if (fileCount >= 10) dailySignals++;
             }
             catch { }
 
@@ -127,12 +127,12 @@ namespace Untweak.SystemCheck
                     using var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
                     using var u = hklm.OpenSubKey(keyPath, false);
                     if (u != null) appCount += u.SubKeyCount;
+                    if (appCount >= 35) return;
                 }
-                if (appCount >= 35) dailySignals++;
             }
             catch { }
 
-            p.IsFreshInstall = dailySignals == 0;
+            p.IsFreshInstall = true;
         }
 
         private static Dictionary<string, string> DisplayNames()
@@ -370,6 +370,7 @@ namespace Untweak.SystemCheck
                     p.AdlxAvailable = true;
                     (p.FreeSyncSupportedCount, p.FreeSyncEnabledCount) = AmdAdlx.FreeSyncCounts(adlx.CaptureAllDisplayBackups());
                 }
+                p.AdlxProblem = adlx?.LastProblem ?? AmdAdlx.OpenProblem;
             }
         }
 
@@ -519,14 +520,16 @@ namespace Untweak.SystemCheck
                 HelpKey = p.IsFreshInstall ? null : "HomeRestoreGuide"
             });
 
-            bool hzOk = p.PrimaryCurrentHz >= p.PrimaryMaxHz - 1; // Windows lists 59.94 Hz as both 59 and 60
+            bool hzKnown = p.PrimaryCurrentHz > 0 && p.PrimaryMaxHz > 0;
+            bool hzOk = hzKnown && p.PrimaryCurrentHz >= p.PrimaryMaxHz - 1; // Windows lists 59.94 Hz as both 59 and 60
             p.Checks.Add(new CheckItem
             {
                 Id = "refresh_rate",
                 TitleKey = "ChkRefreshRate",
-                Severity = hzOk ? CheckSeverity.Ok : CheckSeverity.Warn,
-                ActionLabelKey = hzOk ? null : "BtnOpenSettings",
-                HelpKey = hzOk ? null : "ChkRefreshRateGuide"
+                Severity = !hzKnown ? CheckSeverity.Neutral : hzOk ? CheckSeverity.Ok : CheckSeverity.Warn,
+                ValueText = hzKnown ? string.Empty : zh ? "未能检测" : "Unavailable",
+                ActionLabelKey = hzKnown && !hzOk ? "BtnOpenSettings" : null,
+                HelpKey = hzKnown && !hzOk ? "ChkRefreshRateGuide" : null
             });
 
             bool secondary = p.GsyncOnlyOnSecondary;

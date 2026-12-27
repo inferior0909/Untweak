@@ -17,7 +17,7 @@
                             <Setter Property="Padding" Value="18,16" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding DataContext.Main.IsCompactLayout, ElementName=Root}" Value="True">
-                                    <Setter Property="Padding" Value="12,14" />
+                                    <Setter Property="Padding" Value="10,14,4,14" /> <!-- "Resizable BAR" must fit on one line -->
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -169,21 +169,13 @@
             </DockPanel>
 
             <!-- To-dos, three per page -->
-            <ItemsControl Grid.Row="1" ItemsSource="{Binding PendingPage}" ItemTemplate="{StaticResource PendingTile}" Focusable="False">
+            <ItemsControl Grid.Row="1" ItemsSource="{Binding PendingPage}" ItemTemplate="{StaticResource PendingTile}" Focusable="False"
+                          Visibility="{Binding HasItems, RelativeSource={RelativeSource Self}, Converter={StaticResource Show}}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <UniformGrid Columns="3" Margin="-4,0,-4,20" />
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
-                <ItemsControl.Style>
-                    <Style TargetType="ItemsControl">
-                        <Style.Triggers>
-                            <Trigger Property="HasItems" Value="False">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                            </Trigger>
-                        </Style.Triggers>
-                    </Style>
-                </ItemsControl.Style>
             </ItemsControl>
 
             <!-- Hardware -->
@@ -284,18 +276,8 @@
 
                         <TextBlock Text="{Binding SingleValue}" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource ink}" TextWrapping="Wrap" Margin="0,14,0,0"
                                    Visibility="{Binding SingleValue, Converter={StaticResource Show}}" />
-                        <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource DetailRow}" Focusable="False">
-                            <ItemsControl.Style>
-                                <Style TargetType="ItemsControl">
-                                    <Setter Property="Margin" Value="0,14,0,-12" />
-                                    <Style.Triggers>
-                                        <Trigger Property="HasItems" Value="False">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                        </Trigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </ItemsControl.Style>
-                        </ItemsControl>
+                        <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource DetailRow}" Margin="0,14,0,-12" Focusable="False"
+                                      Visibility="{Binding HasItems, RelativeSource={RelativeSource Self}, Converter={StaticResource Show}}" />
 
                         <!-- Room for four displays. Longer lists scroll, with the keyboard too, and the scroll bar goes beside the rows. -->
                         <ScrollViewer MaxHeight="242" AutomationProperties.Name="{Binding Title}" PreviewMouseWheel="Displays_PreviewMouseWheel"

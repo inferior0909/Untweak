@@ -172,9 +172,11 @@ namespace Untweak.Tweaks.Gpu
 
         public static NvidiaDrs? Open()
         {
+            IntPtr lib = IntPtr.Zero;
+            NvidiaDrs? drs = null;
             try
             {
-                IntPtr lib = NativeMethods.LoadLibrary("nvapi64.dll");
+                lib = NativeMethods.LoadLibrary("nvapi64.dll");
                 if (lib == IntPtr.Zero) return null;
 
                 IntPtr pQi = NativeMethods.GetProcAddress(lib, "nvapi_QueryInterface");
@@ -211,7 +213,7 @@ namespace Untweak.Tweaks.Gpu
                     return null;
                 }
 
-                var drs = new NvidiaDrs
+                drs = new NvidiaDrs
                 {
                     _lib = lib,
                     _unload = unload,
@@ -236,26 +238,40 @@ namespace Untweak.Tweaks.Gpu
             }
             catch
             {
+                if (drs != null) drs.Dispose();
+                else if (lib != IntPtr.Zero)
+                {
+                    try { NativeMethods.FreeLibrary(lib); } catch { }
+                }
                 return null;
             }
+        }
+
+        private static void CheckRead(uint settingId, int rc)
+        {
+            if (rc != NVAPI_OK && rc != NVAPI_SETTING_NOT_FOUND)
+                throw new InvalidOperationException($"Cannot read NVIDIA setting {settingId:X8} ({rc}).");
         }
 
         public NvDrsBackupEntry CaptureSetting(uint settingId)
         {
             var setting = NVDRS_SETTING_V1.Create(settingId);
             int rc = _getSetting(_session, _baseProfile, settingId, ref setting);
-            if (rc != NVAPI_OK && rc != NVAPI_SETTING_NOT_FOUND)
-                throw new InvalidOperationException($"Cannot read NVIDIA setting {settingId:X8} ({rc}).");
+            CheckRead(settingId, rc);
             return new NvDrsBackupEntry { SettingId = settingId, Found = rc == NVAPI_OK,
                 WasPredefined = setting.isCurrentPredefined != 0, U32Value = setting.CurrentDword };
         }
+
+        internal bool StrictReads { get; set; }
 
         public bool TryReadDword(uint settingId, out uint value, out bool isPredefined)
         {
             value = 0;
             isPredefined = false;
             var s = NVDRS_SETTING_V1.Create(settingId);
-            if (_getSetting(_session, _baseProfile, settingId, ref s) != NVAPI_OK) return false;
+            int rc = _getSetting(_session, _baseProfile, settingId, ref s);
+            if (StrictReads) CheckRead(settingId, rc);
+            if (rc != NVAPI_OK) return false;
             value = s.CurrentDword;
             isPredefined = s.isCurrentPredefined != 0;
             return true;

@@ -25,9 +25,10 @@ namespace Untweak.ViewModels
         {
             public string? LastError { get; private set; }
             public string? LastUri { get; private set; }
+            public IReadOnlyList<TweakOperationLog> LastLogs { get; private set; } = Array.Empty<TweakOperationLog>();
             public bool Confirm(string title, string body, string confirmText) => false;
             public void ShowError(string title, string message) => LastError = message;
-            public void ShowLog(IReadOnlyList<TweakOperationLog> logs) { }
+            public void ShowLog(IReadOnlyList<TweakOperationLog> logs) => LastLogs = logs;
             public void OpenUri(string uri) => LastUri = uri;
         }
 
@@ -39,9 +40,11 @@ namespace Untweak.ViewModels
             CheckSeveralDisplays(check);
             CheckMixedValues(check);
             CheckGpuKinds(check);
+            CheckAmdCleanup(check);
             CheckVerifyPage(check);
             CheckOutdatedResults(check);
             CheckMessages(check);
+            CheckKeptFailures(check);
             CheckFeedback(check);
             CheckInsufficientData(check);
             CheckCancelWhileStarting(check);
@@ -233,14 +236,18 @@ namespace Untweak.ViewModels
             var notChecked = new MainViewModel(new SilentDialogs());
             var noGpu = NewMain(fine, new List<TweakDescriptor>());
             bool headers = notChecked.CheckPage.Header == Loc.Get("HomeCheckingTitle") && noGpu.CheckPage.Header == Loc.Get("HomeAllGoodTitle");
-            bool gpuHeaders = notChecked.GpuPage is { IsEmptyGpu: true, EmptyGpuText: null } && notChecked.GpuPage.EmptyGpuTitle == Loc.Get("HomeCheckingTitle") &&
-                noGpu.GpuPage.IsEmptyGpu && noGpu.GpuPage.EmptyGpuTitle == Loc.Get("GpuNoDiscreteTitle");
+            bool gpuHeaders = notChecked.GpuPage is { IsEmptyPage: true, EmptyText: null } && notChecked.GpuPage.EmptyTitle == Loc.Get("HomeCheckingTitle") &&
+                noGpu.GpuPage.IsEmptyPage && noGpu.GpuPage.EmptyTitle == Loc.Get("GpuNoDiscreteTitle");
             var untouched = FirstCheck(pickCpu: false);
             var picked = FirstCheck(pickCpu: true);
             bool firstTodo = untouched.Detail.Position == "1" && untouched.Parts.All(p => !p.IsSelected);
             bool pickKept = picked.Detail.Position == null && picked.Parts[1].IsSelected;
-            check("CheckPage.FirstCheck", headers && gpuHeaders && firstTodo && pickKept,
-                $"headers={headers} gpuHeaders={gpuHeaders} firstTodo={firstTodo} pickKept={pickKept}");
+
+            var parts = notChecked.CheckPage.Parts;
+            parts[4].SelectCommand.Execute(null); // The system drive
+            string unread = $"{parts[4].Value},{parts[5].Value},{notChecked.CheckPage.Detail.Rows[0].Value}";
+            check("CheckPage.FirstCheck", headers && gpuHeaders && firstTodo && pickKept && unread == "—,—,—",
+                $"headers={headers} gpuHeaders={gpuHeaders} firstTodo={firstTodo} pickKept={pickKept} diskNetFreeSpace={unread}");
         }
 
         private static void CheckSeveralDisplays(Action<string, bool, string> check)
@@ -306,21 +313,57 @@ namespace Untweak.ViewModels
 
         private static void CheckGpuKinds(Action<string, bool, string> check)
         {
-            MainViewModel Pc(GpuVendor vendor, bool integrated)
+            MainViewModel Pc(GpuVendor vendor, bool integrated, string adlxProblem = "")
             {
-                var profile = new SystemProfile { GpuVendor = vendor, GpuShortName = "model", GpuIsIntegrated = integrated, IntegratedGpuName = "integrated" };
+                var profile = new SystemProfile { GpuVendor = vendor, AdlxProblem = adlxProblem, GpuShortName = "model", GpuIsIntegrated = integrated, IntegratedGpuName = "integrated" };
                 profile.Checks.Add(new CheckItem { Id = "gpu", TitleKey = "ChkGpu" });
                 var main = NewMain(profile, new List<TweakDescriptor>());
                 main.CheckPage.Parts[0].SelectCommand.Execute(null);
                 return main;
             }
             string Home(MainViewModel main) => $"{main.CheckPage.Parts[0].Title},{main.CheckPage.Detail.Title},{main.CheckPage.Detail.Rows.Count}";
-            MainViewModel igpu = Pc(GpuVendor.Intel, true), arc = Pc(GpuVendor.Intel, false), amd = Pc(GpuVendor.Amd, false);
+            MainViewModel igpu = Pc(GpuVendor.Intel, true), arc = Pc(GpuVendor.Intel, false), amd = Pc(GpuVendor.Amd, false, "GetGPUs=3"),
+                amdNoDriver = Pc(GpuVendor.Amd, false, AmdAdlx.DllMissing);
             bool titles = Home(igpu) == "HomePartIgpu,HomePartIgpu,2" && Home(arc) == "HomePartGpu,HomePartGpu,3";
-            bool pages = igpu.GpuPage is { IsIntelGpu: true, EmptyGpuTitle: "model", EmptyGpuText: "GpuIntelIntegratedDesc" } &&
-                arc.GpuPage is { IsIntelGpu: true, EmptyGpuText: "GpuIntelDiscreteDesc" } &&
-                amd.GpuPage is { IsIntelGpu: false, EmptyGpuText: "GpuNoDiscreteDesc" };
-            check("Pages.GpuKinds", titles && pages, $"integrated={Home(igpu)} discrete={Home(arc)} pages={pages}");
+            bool pages = igpu.GpuPage is { IsIntelGpu: true, EmptyTitle: "model", EmptyText: "GpuIntelDesc" } &&
+                arc.GpuPage is { IsIntelGpu: true, EmptyText: "GpuIntelDesc" } &&
+                amd.GpuPage is { IsIntelGpu: false, EmptyText: "GpuAmdFailedDesc" } &&
+                amdNoDriver.GpuPage is { EmptyTitle: "GpuAmdFailedTitle", EmptyText: "GpuAmdNoDriverDesc" };
+            bool details = ShowDetail("GpuAmdFailedTitle", "GpuAmdFailedDesc");
+            check("Pages.GpuKinds", titles && pages && details, $"integrated={Home(igpu)} discrete={Home(arc)} pages={pages} detailShown={details}");
+        }
+
+        private static void CheckAmdCleanup(Action<string, bool, string> check)
+        {
+            List<TweakDescriptor> Cleanup() => new List<TweakDescriptor> { Tweak(GpuTweaks.IdAmdCleanup, TweakControlKind.Toggle, "true", "true") };
+            var main = NewMain(new SystemProfile(), Cleanup());
+            var page = main.GpuPage;
+            var item = page.Items[0];
+            TweakOptionViewModel on = item.Options[0], off = item.Options[1];
+
+            page.Tweaks[0].CanTurnOff = false;
+            item.SelectOption("false");
+            bool blocked = !off.IsEnabled && on.IsEnabled && !item.IsDirty && on.IsSelected && item.MixedNote == Loc.Get("AmdCleanupAlreadyOffNote");
+
+            page.Tweaks[0].CanTurnOff = true;
+            bool allowed = off.IsEnabled && item.MixedNote == null;
+            item.SelectOption("false");
+            allowed &= item.IsDirty && off.IsSelected;
+
+            // Read again: the edit only stays while the backup has something to turn back on
+            void Reread(BackupSnapshot backup)
+            {
+                main.Load(main.Profile, new List<TweakDescriptor>(), Cleanup(), backup, Array.Empty<TweakOperationLog>());
+                item = page.Items[0];
+            }
+            var restorable = new BackupSnapshot();
+            restorable.Records[GpuTweaks.IdAmdCleanup] = new TweakBackupRecord { AmdGroups = { new AmdAdlxGroupBackup { RsrSupported = true, RsrEnabled = true } } };
+            Reread(restorable);
+            bool kept = item.CanTurnOff && item.Options[1].IsEnabled && item.IsDirty && item.Options[1].IsSelected && item.MixedNote == null;
+            Reread(new BackupSnapshot());
+            bool dropped = !item.CanTurnOff && !item.Options[1].IsEnabled && !item.IsDirty && item.Options[0].IsSelected &&
+                item.MixedNote == Loc.Get("AmdCleanupAlreadyOffNote");
+            check("GpuPage.AmdCleanupOff", blocked && allowed && kept && dropped, $"blocked={blocked} allowed={allowed} kept={kept} dropped={dropped}");
         }
 
         private static void CheckVerifyPage(Action<string, bool, string> check)
@@ -402,7 +445,36 @@ namespace Untweak.ViewModels
             bool Reminds(string doneKey, bool svcHostOk) => main.OutcomeText(doneKey, new List<TweakOperationLog>
                 { Log(power.Id, !svcHostOk), Log(svcHost.Id, svcHostOk) }).EndsWith(Loc.Get("StatusNeedsReboot"), StringComparison.Ordinal);
             bool reboot = Reminds("StatusDoneOk", true) && Reminds("StatusRestoredOk", true) && !Reminds("StatusRestoredOk", false);
-            check("Pages.Messages", other && reboot, $"otherValue={other} rebootOnlyIfDone={reboot}");
+
+            var plain = Tweak("plain", TweakControlKind.Toggle, "", ""); // Neither a recommended nor a default value
+            bool helpHeader = DisplayText.FormatTweakHelp(plain).HeaderLine == Loc.Get("HelpFmtPrefOnly");
+            plain.IsLocked = true;
+            helpHeader &= DisplayText.FormatTweakHelp(plain).HeaderLine == Loc.Get("TagLocked");
+            check("Pages.Messages", other && reboot && helpHeader, $"otherValue={other} rebootOnlyIfDone={reboot} helpHeader={helpHeader}");
+        }
+
+        private static void CheckKeptFailures(Action<string, bool, string> check)
+        {
+            // What the log shows when a request with a failed item is followed by another request
+            string After(string? doneKey, bool success, bool logSuccess, string failedId = GpuTweaks.IdNvVsync)
+            {
+                var dialogs = new SilentDialogs();
+                var main = new MainViewModel(dialogs);
+                main.RecordLogs(new WorkerResponse { Logs = { new TweakOperationLog { TweakId = failedId, Message = "old" } } }, "StatusDoneOk");
+                main.RecordLogs(new WorkerResponse
+                {
+                    Success = success,
+                    Logs = { new TweakOperationLog { TweakId = "restore_point", Success = logSuccess, Message = "new" } }
+                }, doneKey);
+                main.ShowLog();
+                return string.Join(",", dialogs.LastLogs.Select(l => l.Message));
+            }
+            string homeOk = After(null, true, true), homeFailed = After(null, false, false), homeFailedItem = After(null, true, false),
+                applied = After("StatusDoneOk", true, true), redone = After(null, true, true, "restore_point"),
+                redoneOtherId = After(null, true, true, "create_restore_point");
+            check("Pages.KeptFailures", homeOk == "old" && homeFailed == "new" && homeFailedItem == "new" && applied == "new" &&
+                redone == "new" && redoneOtherId == "new",
+                $"homeOk={homeOk} homeFailed={homeFailed} homeFailedItem={homeFailedItem} applied={applied} redone={redone} redoneOtherId={redoneOtherId}");
         }
 
         private static void CheckFeedback(Action<string, bool, string> check)
@@ -445,6 +517,10 @@ namespace Untweak.ViewModels
         // The self-check runs without a language, so Loc.Get returns the key
         private static string? Text(string language, string key) =>
             new ResourceDictionary { Source = new Uri($"pack://application:,,,/Localization/Strings.{language}.xaml") }[key] as string;
+
+        /// <summary>Whether these texts have a place for their detail, such as the reason, in both languages.</summary>
+        private static bool ShowDetail(params string[] keys) =>
+            new[] { "zh-CN", "en-US" }.All(language => keys.All(key => Text(language, key)?.Contains("{0}") == true));
 
         private static void CheckInsufficientData(Action<string, bool, string> check)
         {
@@ -527,16 +603,26 @@ namespace Untweak.ViewModels
             }
 
             bool first = Handled(main.RefreshStateAsync(), "CheckFailedBody") && main.CheckPage.Header == Loc.Get("CheckFailedTitle") &&
-                main.GpuPage.EmptyGpuTitle == Loc.Get("CheckFailedTitle");
+                new[] { main.WindowsPage, main.GpuPage }.All(p => p.IsEmptyPage && p.EmptyTitle == Loc.Get("CheckFailedTitle"));
             bool retried = Handled(main.RefreshStateAsync(), "CheckFailedBody") && reads == 2;
             // Nothing to apply, so no UAC prompt and no change; only the reading afterwards fails
             var page = main.WindowsPage;
-            bool applied = Handled(main.RunWorkerAsync(new WorkerRequest { Action = "apply" }, "StatusDoneOk", page), "RereadFailedBody") &&
-                reads == 3 && page.StatusText == Loc.Format("StatusDoneOk", 0);
-            bool reasons = new[] { "zh-CN", "en-US" }.All(language => new[] { "CheckFailedBody", "RereadFailedBody", "WorkerErrorBody" }
-                .All(key => Text(language, key)?.Contains("{0}") == true));
-            check("Pages.ReadFailure", first && retried && applied && reasons,
-                $"firstCheck={first} retry={retried} afterApply={applied} reasonShown={reasons}");
+            Task Apply(TweaksPageViewModel? on) => main.RunWorkerAsync(new WorkerRequest { Action = "apply" }, "StatusDoneOk", on);
+            main.GpuPage.SetStatus(() => "old");
+            bool applied = Handled(Apply(page), "RereadFailedBody") && reads == 3 && page.StatusText == Loc.Format("StatusDoneOk", 0);
+            bool reasons = ShowDetail("CheckFailedBody", "RereadFailedBody", "WorkerErrorBody");
+            bool otherCleared = main.GpuPage.StatusText == "";
+            main.GpuPage.SetStatus(() => "old");
+            bool bothCleared = Handled(Apply(null), "RereadFailedBody") && page.StatusText == "" && main.GpuPage.StatusText == "";
+
+            var profile = new SystemProfile(); // A later check works
+            profile.Checks.Add(new CheckItem { Id = "cpu", TitleKey = "ChkCpu" });
+            main.Load(profile, new List<TweakDescriptor> { Tweak(WindowsTweaks.IdMouseSpeed, TweakControlKind.Slider, "10", "10") },
+                new List<TweakDescriptor>(), new BackupSnapshot(), Array.Empty<TweakOperationLog>());
+            bool recovered = page.HasItems && !page.IsEmptyPage;
+            check("Pages.ReadFailure", first && retried && applied && reasons && recovered,
+                $"firstCheck={first} retry={retried} afterApply={applied} reasonShown={reasons} recovered={recovered}");
+            check("Pages.OldStatusCleared", otherCleared && bothCleared, $"otherPage={otherCleared} fromVerifyPage={bothCleared}");
         }
     }
 }

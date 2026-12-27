@@ -13,30 +13,26 @@
 
         <!-- Left list -->
         <DataTemplate x:Key="ListRow">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Text="{Binding Title}" FontSize="15" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="10,0,0,0">
-                    <TextBlock Text="{Binding DisplayValue}" FontSize="15" VerticalAlignment="Center">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Foreground" Value="{DynamicResource mute}" />
-                                <Setter Property="FontWeight" Value="Normal" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsHighlighted}" Value="True">
-                                        <Setter Property="Foreground" Value="{DynamicResource warn}" />
-                                        <Setter Property="FontWeight" Value="SemiBold" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                    <Ellipse Width="10" Height="10" Margin="10,0,0,0" Fill="{DynamicResource hot}" Visibility="{Binding IsDirty, Converter={StaticResource Show}}" />
-                </StackPanel>
-            </Grid>
+            <DockPanel>
+                <Ellipse DockPanel.Dock="Right" Width="10" Height="10" Margin="10,0,0,0" Fill="{DynamicResource hot}" Visibility="{Binding IsDirty, Converter={StaticResource Show}}" />
+                <!-- The title goes first and a long value gets the rest. The margin keeps 40 free for a short value, which takes it back with its own: 10 of space, 30 of text. -->
+                <TextBlock Text="{Binding Title}" FontSize="15" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,40,0" />
+                <TextBlock Text="{Binding DisplayValue}" FontSize="15" TextTrimming="CharacterEllipsis" ToolTip="{Binding DisplayValue}"
+                           HorizontalAlignment="Right" VerticalAlignment="Center" Margin="-30,0,0,0">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource mute}" />
+                            <Setter Property="FontWeight" Value="Normal" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsHighlighted}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource warn}" />
+                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </DockPanel>
         </DataTemplate>
 
         <Style x:Key="ListRowContainer" TargetType="ListBoxItem">
@@ -73,7 +69,7 @@
 
         <!-- Right card: one tile per value -->
         <DataTemplate x:Key="OptionTile">
-            <Button Command="{Binding SelectCommand}" AutomationProperties.Name="{Binding SpokenName}" MinHeight="60" Padding="20,8" Margin="3">
+            <Button Command="{Binding SelectCommand}" IsEnabled="{Binding IsEnabled}" AutomationProperties.Name="{Binding SpokenName}" MinHeight="60" Padding="20,8" Margin="3">
                 <Button.Style>
                     <Style TargetType="Button" BasedOn="{StaticResource OptionTileButton}">
                         <Style.Triggers>
@@ -131,10 +127,6 @@
         </DataTemplate>
 
         <DataTemplate x:Key="OptionList">
-            <ItemsControl ItemsSource="{Binding Options}" ItemTemplate="{StaticResource OptionTile}" FontSize="17" Margin="-3" Focusable="False" />
-        </DataTemplate>
-
-        <DataTemplate x:Key="FpsCapOptions">
             <StackPanel>
                 <ItemsControl ItemsSource="{Binding Options}" ItemTemplate="{StaticResource OptionTile}" FontSize="17" Margin="-3" Focusable="False" />
                 <Border Background="{DynamicResource well}" CornerRadius="12" Padding="20,0" Margin="0,6,0,0"
@@ -204,36 +196,18 @@
         </Grid.RowDefinitions>
 
         <!-- No supported graphics card, or not checked yet -->
-        <Border Background="{DynamicResource sheet}" CornerRadius="18" Padding="40" Visibility="{Binding IsEmptyGpu, Converter={StaticResource Show}}">
-            <Border.Style>
-                <Style TargetType="Border">
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding IsIntelGpu}" Value="True">
-                            <Setter Property="Margin" Value="4,44,0,0" />
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </Border.Style>
+        <Border Background="{DynamicResource sheet}" CornerRadius="18" Padding="40" Margin="4,44,0,0" Visibility="{Binding IsEmptyPage, Converter={StaticResource Show}}">
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="520">
-                <TextBlock Text="{Binding EmptyGpuTitle}" FontSize="25" FontWeight="Bold" Foreground="{DynamicResource ink}"
+                <TextBlock Text="{Binding EmptyTitle}" FontSize="25" FontWeight="Bold" Foreground="{DynamicResource ink}"
                            TextAlignment="Center" TextWrapping="Wrap" />
-                <TextBlock Text="{Binding EmptyGpuText}" FontSize="16" LineHeight="24" Foreground="{DynamicResource mute}"
-                           TextAlignment="Center" TextWrapping="Wrap" Margin="0,12,0,0" Visibility="{Binding EmptyGpuText, Converter={StaticResource Show}}" />
+                <TextBlock Text="{Binding EmptyText}" FontSize="16" LineHeight="24" Foreground="{DynamicResource mute}"
+                           TextAlignment="Center" TextWrapping="Wrap" Margin="0,12,0,0" Visibility="{Binding EmptyText, Converter={StaticResource Show}}" />
                 <Button Style="{StaticResource PrimaryButton}" Content="{DynamicResource BtnOpenIntelApp}" Command="{Binding OpenIntelAppCommand}" Padding="24,0" Margin="0,26,0,0"
                         HorizontalAlignment="Center" Visibility="{Binding IsIntelGpu, Converter={StaticResource Show}}" />
             </StackPanel>
         </Border>
 
-        <Grid>
-            <Grid.Style>
-                <Style TargetType="Grid">
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding IsEmptyGpu}" Value="True">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </Grid.Style>
+        <Grid Visibility="{Binding IsEmptyPage, Converter={StaticResource Hide}}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="384*" MinWidth="340" />
                 <ColumnDefinition Width="556*" />
@@ -366,9 +340,6 @@
                                         <DataTrigger Binding="{Binding ControlKind}" Value="Slider">
                                             <Setter Property="ContentTemplate" Value="{StaticResource SpeedSlider}" />
                                         </DataTrigger>
-                                        <DataTrigger Binding="{Binding ControlKind}" Value="FpsCap">
-                                            <Setter Property="ContentTemplate" Value="{StaticResource FpsCapOptions}" />
-                                        </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
                             </ContentControl.Style>
@@ -379,7 +350,7 @@
         </Grid>
 
         <!-- Bottom bar -->
-        <Grid Grid.Row="1" Height="48" Margin="4,12,0,0" IsEnabled="{Binding Main.IsIdle}">
+        <Grid Grid.Row="1" MinHeight="48" Height="Auto" Margin="4,12,0,0" IsEnabled="{Binding Main.IsIdle}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
@@ -391,9 +362,21 @@
             <Button Style="{StaticResource SecondaryOnBgButton}" Content="{DynamicResource BtnLog}" Command="{Binding ViewLogCommand}" />
             <Button Grid.Column="1" Style="{StaticResource SecondaryOnBgButton}" Content="{DynamicResource BtnRestoreAll}" Command="{Binding RestoreAllCommand}"
                     IsEnabled="{Binding CanRestoreAll}" Margin="8,0,0,0" />
-            <TextBlock Grid.Column="2" Text="{Binding StatusText}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource ink}"
+            <TextBlock Grid.Column="2" Text="{Binding StatusText}" FontWeight="SemiBold" Foreground="{DynamicResource ink}"
                        HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0" TextTrimming="CharacterEllipsis"
-                       ToolTip="{Binding StatusText}" />
+                       ToolTip="{Binding StatusText}">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="FontSize" Value="16" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Main.IsCompactLayout}" Value="True">
+                                <Setter Property="FontSize" Value="14" />
+                                <Setter Property="TextWrapping" Value="Wrap" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
             <Button Grid.Column="3" Style="{StaticResource SecondaryOnBgButton}" Padding="24,0" Content="{DynamicResource BtnDiscard}" Command="{Binding DiscardCommand}"
                     Visibility="{Binding HasEdits, Converter={StaticResource Show}}" />
             <Button Grid.Column="4" Style="{StaticResource ApplyButton}" Content="{Binding ApplyText}" Command="{Binding ApplyCommand}" Margin="8,0,0,0"

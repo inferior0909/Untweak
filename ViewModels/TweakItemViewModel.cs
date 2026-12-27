@@ -56,8 +56,18 @@ namespace Untweak.ViewModels
         public string Title => Loc.Get(_tweak.TitleKey);
         public HelpContent Help => DisplayText.FormatTweakHelp(_tweak);
         public string DisplayValue => DisplayText.FormatTweakListValue(_tweak);
-        public string? MixedNote => _tweak.CurrentValue != "mixed" ? null
-            : _tweak.MixedDetail.Length > 0 ? Loc.Format("MixedOnNoteFmt", _tweak.MixedDetail.Split('/')) : Loc.Get("MixedNote");
+
+        /// <summary>The line above the options: the displays differ, or why "Off" cannot be picked.</summary>
+        public string? MixedNote
+        {
+            get
+            {
+                if (Id == GpuTweaks.IdAmdCleanup && !CanTurnOff && !IsLocked) return Loc.Get("AmdCleanupAlreadyOffNote");
+                if (_tweak.CurrentValue != "mixed") return null;
+                return _tweak.MixedDetail.Length > 0 ? Loc.Format("MixedOnNoteFmt", _tweak.MixedDetail.Split('/')) : Loc.Get("MixedNote");
+            }
+        }
+
         public string CurrentText => LabelOf(_tweak.CurrentValue);
 
         public bool IsDirty => _tweak.IsDirty;
@@ -66,6 +76,7 @@ namespace Untweak.ViewModels
         public bool IsEditable => !_tweak.IsLocked;
         public bool RequiresReboot => _tweak.RequiresReboot;
         public bool HasBackup => _tweak.HasBackup;
+        public bool CanTurnOff => _tweak.CanTurnOff;
 
         public TweakControlKind ControlKind => _tweak.ControlKind;
         public bool HasTwoOptions => ControlKind != TweakControlKind.FpsCap && Options.Count == 2;
@@ -103,8 +114,11 @@ namespace Untweak.ViewModels
 
         internal bool IsOptionRecommended(string? value) => value != null && Same(value, _tweak.RecommendedValue);
 
+        internal bool IsOptionEnabled(string? value) => value != "false" || _tweak.CanTurnOff;
+
         internal void SelectOption(string? value)
         {
+            if (!IsOptionEnabled(value)) return;
             CloseCustomFps();
             _customFpsOpen = value == null;
             SelectedValue = value ?? (IsCustomFps(SelectedValue) ? SelectedValue : _tweak.CurrentValue);
@@ -161,6 +175,7 @@ namespace Untweak.ViewModels
 
         public string Label => Value == null ? Loc.Get("OptCustom") : _item.LabelOf(Value);
         public string? Displays => _item.DisplaysOf(Value);
+        public bool IsEnabled => _item.IsOptionEnabled(Value);
         public bool IsSelected => _item.IsOptionSelected(Value);
         public bool IsCurrent => _item.IsOptionCurrent(Value);
         public bool IsRecommended => _item.IsOptionRecommended(Value);

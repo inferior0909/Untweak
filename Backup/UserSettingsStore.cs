@@ -53,17 +53,14 @@ namespace Untweak.Backup
             return appsUseLight == 0;
         }
 
-        public static void SaveLanguage(string lang)
-        {
-            var s = Load();
-            s.Language = lang;
-            Save(s);
-        }
+        public static void SaveLanguage(string lang) => Update(s => s.Language = lang);
 
-        public static void SaveDarkTheme(bool dark)
+        public static void SaveDarkTheme(bool dark) => Update(s => s.DarkTheme = dark);
+
+        private static void Update(Action<UserSettings> change)
         {
             var s = Load();
-            s.DarkTheme = dark;
+            change(s);
             Save(s);
         }
     }

@@ -85,10 +85,10 @@ Untweak sticks to native Windows APIs and per-user settings wherever possible in
 </details>
 
 ### 3. GPU Settings (Direct Official Driver APIs)
-Detects your graphics card and integrated graphics, reading and writing settings through the vendor's official public API for NVIDIA and AMD (including AMD integrated graphics) so you don't have to dig through multiple menus. For Intel (both integrated graphics and Arc graphics cards), Untweak only shows the model and can't change settings; instead, it gives you a button to open Intel's own graphics software, or Intel's website if it isn't installed. If no supported driver is detected, Untweak shows a notice and disables the write controls.
+Detects your graphics card and integrated graphics, reading and writing settings through the vendor's official public API for NVIDIA and AMD (including AMD integrated graphics) so you don't have to dig through multiple menus. For Intel (both integrated graphics and Arc graphics cards), Untweak only shows the model and can't change settings; instead, it gives you a button to open Intel's own graphics software, or Intel's website if it isn't installed. If no supported graphics driver is detected, the page shows a notice instead of editable settings.
 
 - **NVIDIA (`nvapi64.dll` · up to 14 items)**: Includes an **Open / Get NVIDIA App** shortcut and brief guide at the top. Changing G-SYNC automatically updates the recommended values for Vertical Sync and Max Frame Rate. Settings that NVIDIA does not expose for third-party changes (Scaling Mode, Scaling Device, and Low Latency Mode on some newer drivers) are locked with instructions on where to change them.
-- **AMD (`amdadlx64.dll` · up to 10 items · Experimental)**: Covers Anti-Lag, disabling side-effect features, FreeSync (linked with Wait for Vertical Refresh and FRTC), Enhanced Sync, Scaling Mode, Anisotropic Filtering, Morphological Anti-Aliasing, and Tessellation Mode. Supported settings on AMD integrated graphics work the same way; anything your graphics card or driver doesn't support is marked "Locked" with a reason, and FreeSync is locked too if no connected display supports it.
+- **AMD (`amdadlx64.dll` · up to 10 items · Experimental)**: Supported settings on AMD integrated graphics work the same way. Changing FreeSync automatically updates the recommended values for Wait for Vertical Refresh and Frame Rate Target Control (FRTC). If Radeon Boost, RSR (Radeon Super Resolution), and AFMF (AMD Fluid Motion Frames) were already all off with no restorable backup, **Disable Side-Effect Features** disables the **Off** option and directs you to AMD Software. If the AMD driver interface is missing or fails to respond, the page prompts you to install or update AMD Software (with an error detail when available); settings that are unsupported, could not be read this time, or lack a FreeSync display are marked "Locked" with a reason.
   > **Note**: The developer does not currently have a physical AMD discrete GPU for testing, so AMD support is marked **experimental**. Feedback and Issue reports from AMD users are welcome.
 - **Multiple displays**: Works with any number of displays. A frame cap applies to the whole graphics card and takes a single value, so Untweak recommends your main display's highest refresh rate minus 3 and lists the values for your other displays too. On AMD, FreeSync and Scaling Mode are set per display: Untweak shows when they differ, changes all displays at once, and restores each one to its own original value. If only a secondary display supports G-SYNC, the home page suggests making it your main display.
 
@@ -130,7 +130,7 @@ PresentMon must exit successfully. At least 100 valid frame intervals from one s
 
 If Untweak cannot back up a registry value in full, it skips that setting and reports the reason. New backups record both the Windows Search startup type and whether the service was running. When an older backup lacks the running state, restoring it starts the service unless it was disabled.
 
-If an older backup lacks the battery power mode, Untweak adds it on the first successful read and keeps the original plugged-in settings. If required mouse, accessibility shortcut or graphics values are missing, Untweak preserves the file and stops changes and restores that depend on it.
+If an older backup lacks the battery power mode, Untweak adds it on the first successful read and keeps the original plugged-in settings. If required original values for a setting are missing, Untweak preserves the file and stops changes and restores that depend on it.
 
 1. **System Restore Point**: Create a restore point directly from the home page using Windows' built-in feature.
 2. **Restore All** uses the Windows and graphics settings saved at first launch in `%LocalAppData%\Untweak\backup_snapshot.json`. Upgrades preserve values in existing backups. New or temporarily unavailable settings are added when they can first be read. Restoring keeps this initial snapshot.
@@ -198,7 +198,7 @@ Options are locked with an explanation when changing them wouldn't work or would
 1. Your Windows build doesn't support it (e.g., Optimizations for Windowed Games below Win11 22H2, Hardware-Accelerated GPU Scheduling below Win10 2004), or a stripped-down system lacks the component (e.g., no Windows Search service).
 2. Hardware protection applies (e.g., keeping Game Mode On for AMD dual-CCD X3D CPUs).
 3. Microsoft or hardware vendors don't expose a public API (e.g., disabling `Win+G` alone, Scaling Mode & Scaling Device, or Low Latency Mode on some newer NVIDIA drivers).
-4. Your AMD graphics hardware, driver, or display doesn't support it (e.g., an AMD graphics card, integrated graphics, or driver doesn't support a given setting, or FreeSync is locked because no connected display supports it).
+4. Your AMD graphics hardware, driver, or display doesn't support a setting, Untweak couldn't read it this time (update AMD Software, restart, and try again), or no connected display supports FreeSync (locking FreeSync).
 
 </details>
 

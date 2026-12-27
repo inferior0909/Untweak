@@ -64,14 +64,14 @@
     <sys:String x:Key="StatusUacCanceled">已取消管理员授权，未做修改。</sys:String>
     <sys:String x:Key="StatusDoneOk">已应用 {0} 项</sys:String>
     <sys:String x:Key="StatusNeedsReboot">，重启后生效</sys:String>
-    <sys:String x:Key="StatusDonePartial">已应用 {0} 项，{1} 项失败</sys:String>
+    <sys:String x:Key="StatusDonePartial">已应用 {0} 项，{1} 项失败（点「操作记录」查看原因）</sys:String>
     <sys:String x:Key="StatusRestoredOk">已还原 {0} 项</sys:String>
-    <sys:String x:Key="StatusRestorePartial">已还原 {0} 项，{1} 项失败</sys:String>
+    <sys:String x:Key="StatusRestorePartial">已还原 {0} 项，{1} 项失败（点「操作记录」查看原因）</sys:String>
     <sys:String x:Key="ConfirmRestoreTitle">确认全部还原</sys:String>
     <sys:String x:Key="ConfirmRestoreBody">将恢复首次打开时记录的所有设置，撤销在其他软件中做的更改，并放弃未应用的修改。如果有项目还原失败，没还原的设置会保留未应用的修改。是否继续？</sys:String>
     <sys:String x:Key="InitialBackupFailed">部分初始设置未能备份</sys:String>
     <sys:String x:Key="ConfirmCloseUnsavedTitle">有未应用的更改</sys:String>
-    <sys:String x:Key="ConfirmCloseUnsavedBody">你还有 {0} 项修改尚未点击「应用更改」，直接关闭不会生效。确定要退出吗？</sys:String>
+    <sys:String x:Key="ConfirmCloseUnsavedBody">你还有 {0} 项修改没有应用，直接关闭不会生效。确定要退出吗？</sys:String>
     <sys:String x:Key="CloseWhileBusyBody">请等处理完成后再关闭。</sys:String>
     <sys:String x:Key="ErrorDialogTitle">操作失败</sys:String>
     <sys:String x:Key="CheckFailedTitle">检测失败</sys:String>
@@ -142,8 +142,13 @@
     <sys:String x:Key="ChkDisplayPort">显示器接口</sys:String>
     <sys:String x:Key="ChkDisplayPortGuide" xml:space="preserve">主显示器的线插在主板上，画面要先绕经核显，可能掉帧，也可能用不了可变刷新率。&#10;1. 关掉电脑&#10;2. 把线从主板接口拔下，插到独立显卡的接口上&#10;3. 开机后点「重新检测」</sys:String>
     <sys:String x:Key="HomeVrrGuideNvMain" xml:space="preserve">只有副屏支持 G-SYNC，NVIDIA 要求把它设为主屏才能用。&#10;1. 点「打开设置」，选中支持 G-SYNC 的那块屏幕&#10;2. 在「多显示器」里勾选「设为主显示器」</sys:String>
+
+    <!-- AMD Lock Reasons (GPU page) -->
     <sys:String x:Key="LockReasonAmdUnsupported">这块显卡或当前驱动不支持这项设置。</sys:String>
+    <sys:String x:Key="LockReasonAmdReadFailed">这次没能读到这项设置。请更新 AMD Software，重启电脑后再试。</sys:String>
     <sys:String x:Key="LockReasonNoFreeSyncDisplay">没有检测到支持 FreeSync 的显示器。先在显示器菜单里打开 FreeSync 或 Adaptive-Sync，再点「重新检测」。</sys:String>
+
+    <!-- More Home Pending Guides & Values -->
     <sys:String x:Key="HomeVrrGuideNv" xml:space="preserve">显示器不支持就不用管。&#10;1. 在显示器菜单里打开 FreeSync 或 Adaptive-Sync&#10;2. 点「查看设置」，在「高级图形设置」里打开「可变刷新率」&#10;3. 在「显卡设置」里打开 G-SYNC</sys:String>
     <sys:String x:Key="HomeVrrGuideAmd" xml:space="preserve">显示器不支持就不用管。&#10;1. 在显示器菜单里打开 FreeSync 或 Adaptive-Sync&#10;2. 点「查看设置」，在「高级图形设置」里打开「可变刷新率」&#10;3. 在「显卡设置」里打开 FreeSync</sys:String>
     <sys:String x:Key="HomeVrrGuideOther" xml:space="preserve">显示器不支持就不用管。&#10;1. 在显示器菜单里打开 FreeSync 或 Adaptive-Sync&#10;2. 点「查看设置」，在「高级图形设置」里打开「可变刷新率」</sys:String>
@@ -169,6 +174,8 @@
     <sys:String x:Key="DisplayMain">主屏</sys:String>
     <sys:String x:Key="DisplaySecondaryFmt">副屏 {0}</sys:String>
     <sys:String x:Key="DisplaySeparator" xml:space="preserve">、</sys:String>
+
+    <!-- More Home Labels & Values -->
     <sys:String x:Key="HomeDetailModel">型号</sys:String>
     <sys:String x:Key="HomeRamOneModule">1 根内存</sys:String>
     <sys:String x:Key="HomePrevItem">上一项</sys:String>
@@ -197,7 +204,7 @@
     <sys:String x:Key="ChkRebarGuide">重启电脑按 Del 或 F2 进入主板 BIOS，在高级或 PCIe 设置里同时开启「Above 4G Decoding」与「Re-Size BAR Support」，保存重启即可。</sys:String>
     <sys:String x:Key="ChkRamGuide">检测到 1 根内存条。仅凭数量无法确认通道模式，请先查看主板或电脑说明书，确认是否支持加装内存组成双通道。</sys:String>
     <sys:String x:Key="ChkPowerPlanHybridWin10Guide">检测到 Intel 大小核处理器正在运行 Windows 10。Windows 11 内置完整的硬件线程调度器，升级后核心分配与游戏帧率稳定性会更好。</sys:String>
-    <sys:String x:Key="ChkMouseGuide">点「去调整」前往「Windows 优化」页，关闭「提高指针精确度（鼠标加速）」，再点右下角「应用更改」。</sys:String>
+    <sys:String x:Key="ChkMouseGuide">点「去调整」前往「Windows 优化」页，关闭「提高指针精确度（鼠标加速）」，再点右下角的应用按钮。</sys:String>
     <sys:String x:Key="ChkTrimGuide">关闭 TRIM 会让固态硬盘越用越慢。点「开启 TRIM」即可自动重新启用，无需重启。</sys:String>
     <sys:String x:Key="ChkSystemDriveGuide">系统盘剩余空间偏低容易拖慢缓存和游戏加载，建议清理临时文件或将大型游戏移至其他盘，至少保留 20 GB 空闲空间。</sys:String>
     <sys:String x:Key="ChkPagefileGuide">关闭虚拟内存容易导致大型游戏闪退。按 Win+R 输入 sysdm.cpl 打开系统属性，依次点「高级 → 性能设置 → 高级 → 更改」，勾选「自动管理所有驱动器的分页文件大小」并重启。</sys:String>
@@ -315,8 +322,10 @@
     <sys:String x:Key="GroupGpuQuality">画质与呈现</sys:String>
     <sys:String x:Key="GpuNoDiscreteTitle">未检测到受支持的独立显卡驱动</sys:String>
     <sys:String x:Key="GpuNoDiscreteDesc">仅支持通过官方驱动接口调整 NVIDIA 或 AMD 独立显卡全局设置。</sys:String>
-    <sys:String x:Key="GpuIntelIntegratedDesc" xml:space="preserve">本软件暂时改不了 Intel 核显的设置。&#10;要调整的话，请用 Intel 自己的显卡软件。</sys:String>
-    <sys:String x:Key="GpuIntelDiscreteDesc" xml:space="preserve">本软件暂时改不了 Intel 显卡的设置。&#10;要调整的话，请用 Intel 自己的显卡软件。</sys:String>
+    <sys:String x:Key="GpuAmdFailedTitle">读不到 {0} 的设置</sys:String>
+    <sys:String x:Key="GpuAmdNoDriverDesc" xml:space="preserve">电脑里没有 AMD 驱动自带的设置接口（amdadlx64.dll）。&#10;请到 AMD 官网安装完整的 AMD Software，重启电脑后再试。</sys:String>
+    <sys:String x:Key="GpuAmdFailedDesc" xml:space="preserve">AMD 驱动没有正常回应。请更新 AMD Software，重启电脑后再试。&#10;还是不行的话，反馈时请附上：{0}</sys:String>
+    <sys:String x:Key="GpuIntelDesc" xml:space="preserve">本软件暂时改不了 Intel 显卡的设置。&#10;要调整的话，请用 Intel 自己的显卡软件。</sys:String>
 
     <!-- NVIDIA Options & Tweaks -->
     <sys:String x:Key="OptNvPowerNormal">正常</sys:String>
@@ -395,18 +404,19 @@
 
     <sys:String x:Key="TwAmdCleanupTitle">关闭常见副作用选项</sys:String>
     <sys:String x:Key="TwAmdCleanupHelp">一键关闭容易让画面发糊或延迟波动的附加特效，比如动态降分辨率、插帧。</sys:String>
+    <sys:String x:Key="AmdCleanupAlreadyOffNote">这些功能原本就全关着，没有可以恢复的。想开启请到 AMD Software。</sys:String>
 
     <sys:String x:Key="TwAmdFreeSyncTitle">FreeSync</sys:String>
     <sys:String x:Key="TwAmdFreeSyncHelp">让显示器刷新率与显卡帧率保持同步，需要显示器支持。开启后下面两项的推荐值会随之调整。</sys:String>
 
     <sys:String x:Key="TwAmdVsyncTitle">等待垂直刷新</sys:String>
-    <sys:String x:Key="TwAmdVsyncHelp">普通显示器开启垂直同步会增加操作延迟。只有开启 FreeSync 时，才建议设为「始终开启」并配合限帧使用。</sys:String>
+    <sys:String x:Key="TwAmdVsyncHelp">普通显示器开启垂直同步会增加操作延迟。只有开启 FreeSync 时，才建议设为「始终开启」并配合限帧使用。与 Radeon Enhanced Sync 互斥，开启后会自动关闭对方。</sys:String>
 
     <sys:String x:Key="TwAmdFrtcTitle">帧率目标控制（FRTC）</sys:String>
     <sys:String x:Key="TwAmdFrtcHelp">默认不限制帧数。只有开启 FreeSync 时，才建议设为显示器刷新率减 3 帧。</sys:String>
 
     <sys:String x:Key="TwAmdEnhancedSyncTitle">Radeon Enhanced Sync</sys:String>
-    <sys:String x:Key="TwAmdEnhancedSyncHelp">帧率接近或低于屏幕刷新率时容易产生卡顿，一般建议关闭。</sys:String>
+    <sys:String x:Key="TwAmdEnhancedSyncHelp">帧率接近或低于屏幕刷新率时容易产生卡顿，一般建议关闭。与「等待垂直刷新」互斥，开启后会自动关闭对方。</sys:String>
 
     <sys:String x:Key="TwAmdScalingTitle">缩放模式</sys:String>
     <sys:String x:Key="TwAmdScalingHelp">「全屏」就是拉伸，「保持纵横比」就是两边留黑边，「居中」按原始尺寸显示。</sys:String>

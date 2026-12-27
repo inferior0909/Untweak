@@ -139,6 +139,7 @@ namespace Untweak.Models
         public bool FreeSyncSupported => FreeSyncSupportedCount > 0;
         public bool NvapiAvailable { get; set; }
         public bool AdlxAvailable { get; set; }
+        public string AdlxProblem { get; set; } = string.Empty;
 
         public List<CheckItem> Checks { get; set; } = new List<CheckItem>();
     }
@@ -164,6 +165,7 @@ namespace Untweak.Models
         public string? DefaultDisplayKey { get; set; }
 
         public bool RequiresReboot { get; set; }
+        public bool CanTurnOff { get; set; } = true;
         public bool IsLocked { get; set; }
         public string? LockReasonKey { get; set; }
         public bool HasBackup { get; set; }
@@ -317,6 +319,7 @@ namespace Untweak.Models
         [DataMember] public PowerBackupEntry? Power { get; set; }
         [DataMember] public List<ServiceBackupEntry> Services { get; set; } = new List<ServiceBackupEntry>();
         [DataMember] public List<NvDrsBackupEntry> NvSettings { get; set; } = new List<NvDrsBackupEntry>();
+        [DataMember(EmitDefaultValue = false)] public bool AntiLagLeavesBoost { get; set; }
         [DataMember] public List<AmdAdlxGroupBackup> AmdGroups { get; set; } = new List<AmdAdlxGroupBackup>();
         [DataMember] public List<AmdDisplayBackup>? AmdDisplays { get; set; }
     }
@@ -383,6 +386,7 @@ namespace Untweak.Models
         [DataMember] public VerifyRunMetrics? After { get; set; }
         [DataMember(EmitDefaultValue = false)] public bool AfterOutdated { get; set; }
         [DataMember] public string? PendingRebootBootUtc { get; set; }
+        [DataMember(EmitDefaultValue = false)] public int? PendingRebootBootId { get; set; }
 
         public bool HasResults => Before != null && After != null;
     }

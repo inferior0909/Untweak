@@ -182,7 +182,8 @@ namespace Untweak.Backup
                     : Comparable(current) == Comparable(original);
                 if (!same) ids.Add(current.TweakId);
             }
-            return ids;
+            // Legacy Anti-Lag may need to re-enable Boost after Cleanup is restored.
+            return ids.OrderByDescending(id => id == GpuTweaks.IdAmdCleanup).ToList();
         }
 
         private static string Comparable(TweakBackupRecord record)

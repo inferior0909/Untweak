@@ -33,7 +33,17 @@ namespace Untweak.Verify
         public const string ExpectedSha256 = "809c339627136cb618b1c702a330045614d90bed42a9a4c74f0d817d8142845a";
         public const int CaptureDurationSeconds = 60;
         public const int MinimumFramesRequired = 100;
-        private const string SessionName = "Untweak";
+        internal static string BuildSessionName(int pid) => $"Untweak_{pid}";
+
+        internal static bool IsValidSessionName(string? name) => name != null &&
+            System.Text.RegularExpressions.Regex.IsMatch(name, @"\AUntweak(?:_[0-9]+)?\z");
+
+        internal static bool ShouldCleanupOldSession(int oldPid, int currentPid, Func<int, bool> isAlive)
+        {
+            if (oldPid <= 0 || oldPid == currentPid) return false;
+            try { return !isAlive(oldPid); }
+            catch { return false; }
+        }
 
         private sealed class SwapChainGroup
         {
@@ -313,10 +323,15 @@ namespace Untweak.Verify
 
                 string csvPath = Path.Combine(tmpDir, $"verify_{Guid.NewGuid():N}.csv");
                 EnsureNotReparsePointIfExists(csvPath);
+                using var worker = Process.GetCurrentProcess();
+                int workerPid = worker.Id;
+                string sessionName = BuildSessionName(workerPid);
+                string sessionPath = Path.Combine(baseDir, "last_verify_session.txt");
 
                 try
                 {
-                    string args = $"--process_id {pid} --timed {CaptureDurationSeconds} --terminate_after_timed --output_file \"{csvPath}\" --no_console_stats --session_name {SessionName} --stop_existing_session";
+                    UpdateSessionFile(sessionPath, exePath, workerPid, sessionName, starting: true);
+                    string args = $"--process_id {pid} --timed {CaptureDurationSeconds} --terminate_after_timed --output_file \"{csvPath}\" --no_console_stats --session_name {sessionName} --stop_existing_session";
                     using var proc = Process.Start(new ProcessStartInfo
                     {
                         FileName = exePath,
@@ -342,7 +357,7 @@ namespace Untweak.Verify
                     Task finished = Task.WhenAny(pipeTask, procExitTask, timeout).GetAwaiter().GetResult();
                     if (finished != procExitTask)
                     {
-                        StopPresentMonProcess(proc, exePath);
+                        StopPresentMonProcess(proc, exePath, sessionName);
                         if (finished == timeout)
                         {
                             SafeWriteLine(writer, "ERROR:PresentMon capture timed out.");
@@ -388,6 +403,8 @@ namespace Untweak.Verify
                 finally
                 {
                     JsonFile.TryDelete(csvPath);
+                    try { UpdateSessionFile(sessionPath, exePath, workerPid, sessionName, starting: false); }
+                    catch { }
                 }
             }
             catch
@@ -396,7 +413,50 @@ namespace Untweak.Verify
             }
         }
 
-        private static void StopPresentMonProcess(Process proc, string exePath)
+        private static void UpdateSessionFile(string path, string exePath, int pid, string sessionName, bool starting)
+        {
+            // Keep the ownership check and replacement/deletion together across workers.
+            using var gate = new Mutex(false, @"Global\Untweak_VerifySessionFile");
+            try
+            {
+                if (!gate.WaitOne(10000)) throw new TimeoutException("Verify session file is busy.");
+            }
+            catch (AbandonedMutexException) { }
+            try
+            {
+                EnsureNotReparsePointIfExists(path);
+                string[]? previous = null;
+                try { previous = JsonFile.Read<string[]>(path); }
+                catch (System.Runtime.Serialization.SerializationException) { }
+                if (previous?.Length == 2 && int.TryParse(previous[0], NumberStyles.None, CultureInfo.InvariantCulture, out int oldPid))
+                {
+                    if (!starting && oldPid == pid)
+                        JsonFile.TryDelete(path);
+                    if (starting && IsValidSessionName(previous[1]) &&
+                        (previous[1] == "Untweak" || previous[1] == BuildSessionName(oldPid)) &&
+                        ShouldCleanupOldSession(oldPid, pid, IsAlive))
+                        TerminateSession(exePath, previous[1]);
+                }
+                if (starting)
+                {
+                    EnsureNotReparsePointIfExists(path);
+                    JsonFile.SaveAtomic(path, new[] { pid.ToString(CultureInfo.InvariantCulture), sessionName });
+                }
+            }
+            finally { gate.ReleaseMutex(); }
+        }
+
+        private static bool IsAlive(int pid)
+        {
+            try
+            {
+                using var process = Process.GetProcessById(pid);
+                return !process.HasExited;
+            }
+            catch (ArgumentException) { return false; }
+        }
+
+        private static void StopPresentMonProcess(Process proc, string exePath, string sessionName)
         {
             try
             {
@@ -407,13 +467,17 @@ namespace Untweak.Verify
                 }
             }
             catch { }
+            TerminateSession(exePath, sessionName);
+        }
 
+        private static void TerminateSession(string exePath, string sessionName)
+        {
             try
             {
                 using var cleanup = Process.Start(new ProcessStartInfo
                 {
                     FileName = exePath,
-                    Arguments = $"--terminate_existing_session --session_name {SessionName}",
+                    Arguments = $"--terminate_existing_session --session_name {sessionName}",
                     UseShellExecute = false,
                     CreateNoWindow = true,
                     WindowStyle = ProcessWindowStyle.Hidden
@@ -490,6 +554,7 @@ namespace Untweak.Verify
 
     public sealed class VerifySessionController : IDisposable
     {
+        private static readonly object InProcessGate = new object();
         private readonly object _sync = new object();
         private NamedPipeServerStream? _pipe;
         private StreamReader? _reader;
@@ -567,7 +632,8 @@ namespace Untweak.Verify
                     {
                         // Closing the app must not cut this off before PresentMon is stopped and its file deleted.
                         Thread.CurrentThread.IsBackground = false;
-                        return PresentMonService.RunElevatedVerifySession(pipeName);
+                        // Elevated in-process workers share a PID and therefore a session name.
+                        lock (InProcessGate) return PresentMonService.RunElevatedVerifySession(pipeName);
                     }, TaskCreationOptions.LongRunning);
                 }
                 else
@@ -635,19 +701,28 @@ namespace Untweak.Verify
                 _writer = writer;
             }
 
-            string? readyLine = await ReadLineWithTimeoutAsync(reader, 20000).ConfigureAwait(false);
-            if (string.Equals(readyLine, "READY", StringComparison.Ordinal))
-                return StartWaitResult.Ready;
+            return await ExpectAsync(reader, "READY", 20).ConfigureAwait(false)
+                ? StartWaitResult.Ready : StartWaitResult.Failed;
+        }
 
-            if (readyLine != null && readyLine.StartsWith("ERROR:", StringComparison.Ordinal))
-                LastError = readyLine.Substring(6);
-            else if (readyLine == null)
-                LastError = "Verify worker disconnected before READY.";
+        private async Task<bool> ExpectAsync(TextReader reader, string expected, int seconds)
+        {
+            var result = await ReadLineWithTimeoutAsync(reader, seconds * 1000).ConfigureAwait(false);
+            if (result.Line == expected) return true;
+
+            if (result.TimedOut)
+                LastError = $"Verify worker timed out waiting for {expected} ({seconds}s).";
+            else if (result.Error != null)
+                LastError = $"Failed reading from verify worker: {result.Error}";
+            else if (result.Line == null)
+                LastError = $"Verify worker disconnected before {expected}.";
+            else if (result.Line.StartsWith("ERROR:", StringComparison.Ordinal))
+                LastError = result.Line.Substring(6);
             else
-                LastError = $"Unexpected worker message: {readyLine}";
+                LastError = $"Unexpected worker {(expected == "READY" ? "message" : "response")}: {result.Line}";
 
             CancelAndCleanup();
-            return StartWaitResult.Failed;
+            return false;
         }
 
         /// <summary>Waits for whichever comes first: the worker connects (or canceling ends the wait), the worker ends, or 20 seconds pass.</summary>
@@ -705,22 +780,9 @@ namespace Untweak.Verify
                 return false;
             }
 
-            string? ack = ReadLineWithTimeoutAsync(reader, 10000).GetAwaiter().GetResult();
-            if (string.Equals(ack, "STARTED", StringComparison.Ordinal))
-            {
-                _ = Task.Run(() => ListenForResultAsync(reader, ct));
-                return true;
-            }
-
-            if (ack != null && ack.StartsWith("ERROR:", StringComparison.Ordinal))
-                LastError = ack.Substring(6);
-            else if (ack == null)
-                LastError = "Verify worker disconnected before STARTED.";
-            else
-                LastError = $"Unexpected worker response: {ack}";
-
-            CancelAndCleanup();
-            return false;
+            if (!ExpectAsync(reader, "STARTED", 10).GetAwaiter().GetResult()) return false;
+            _ = Task.Run(() => ListenForResultAsync(reader, ct));
+            return true;
         }
 
         private async Task ListenForResultAsync(StreamReader reader, CancellationToken ct)
@@ -844,19 +906,22 @@ namespace Untweak.Verify
             try { cts?.Dispose(); } catch { }
         }
 
-        private static async Task<string?> ReadLineWithTimeoutAsync(StreamReader reader, int timeoutMs)
+        internal static async Task<(string? Line, bool TimedOut, string? Error)> ReadLineWithTimeoutAsync(TextReader reader, int timeoutMs)
         {
             try
             {
                 Task<string?> readTask = reader.ReadLineAsync();
                 Task done = await Task.WhenAny(readTask, Task.Delay(timeoutMs)).ConfigureAwait(false);
                 if (done != readTask)
-                    return null;
-                return await readTask.ConfigureAwait(false);
+                {
+                    _ = readTask.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+                    return (null, true, null);
+                }
+                return (await readTask.ConfigureAwait(false), false, null);
             }
-            catch
+            catch (Exception ex)
             {
-                return null;
+                return (null, false, ex.Message);
             }
         }
 

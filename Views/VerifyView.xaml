@@ -31,7 +31,7 @@
             </Style.Triggers>
         </Style>
         <Style x:Key="ResultBar" TargetType="ProgressBar" BasedOn="{StaticResource Bar}">
-            <Setter Property="Tag"><Setter.Value><CornerRadius>0,4,4,0</CornerRadius></Setter.Value></Setter>
+            <Setter Property="Border.CornerRadius" Value="0,4,4,0" />
         </Style>
         <!-- Space around the content of a card -->
         <Style x:Key="CardContent" TargetType="Grid">
@@ -58,17 +58,8 @@
                             </Style>
                         </Border.Style>
                         <Grid>
-                            <TextBlock Text="{Binding Number}" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsDone}" Value="True">
-                                                <Setter Property="Visibility" Value="Collapsed" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
+                            <TextBlock Text="{Binding Number}" FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Visibility="{Binding IsDone, Converter={StaticResource Hide}}" />
                             <Path Style="{StaticResource LineIcon}" StrokeThickness="2.4" Data="M3 8.5 L6.5 12 L13 4.5" Width="16" Height="16"
                                   HorizontalAlignment="Center" Visibility="{Binding IsDone, Converter={StaticResource Show}}" />
                         </Grid>
@@ -143,16 +134,7 @@
                     <StackPanel Grid.Row="2" Orientation="Horizontal">
                         <Button Style="{StaticResource BigSecondary}" MinWidth="180" Content="{DynamicResource BtnCancelTest}" Command="{Binding CancelCommand}"
                                 Visibility="{Binding IsTestActive, Converter={StaticResource Show}}" />
-                        <StackPanel Orientation="Horizontal" IsEnabled="{Binding CanStart}">
-                            <StackPanel.Style>
-                                <Style TargetType="StackPanel">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsTestActive}" Value="True">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </StackPanel.Style>
+                        <StackPanel Orientation="Horizontal" IsEnabled="{Binding CanStart}" Visibility="{Binding IsTestActive, Converter={StaticResource Hide}}">
                             <Button Content="{DynamicResource BtnStartTest}" Command="{Binding StartCommand}">
                                 <Button.Style>
                                     <Style TargetType="Button" BasedOn="{StaticResource BigPrimary}">
@@ -197,16 +179,7 @@
                             <ProgressBar Style="{StaticResource CountdownBar}" Value="{Binding ProgressRatio, Mode=OneWay}" Margin="0,34,0,0"
                                          Background="{DynamicResource ProgressTrackOnInv}" Foreground="{DynamicResource onInv}" />
                         </StackPanel>
-                        <StackPanel>
-                            <StackPanel.Style>
-                                <Style TargetType="StackPanel">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsRunning}" Value="True">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </StackPanel.Style>
+                        <StackPanel Visibility="{Binding IsRunning, Converter={StaticResource Hide}}">
                             <Border Width="176" Height="160" CornerRadius="26" HorizontalAlignment="Center">
                                 <Border.Style>
                                     <Style TargetType="Border">
@@ -250,12 +223,16 @@
 
         <!-- Unapplied edits -->
         <DataTemplate x:Key="DirtyRow">
-            <Border Background="{DynamicResource well}" CornerRadius="12" MinHeight="60" Padding="20,0" Margin="0,0,0,6">
-                <Grid TextBlock.FontSize="17" TextBlock.Foreground="{DynamicResource ink}">
+            <Border x:Name="Row" Background="{DynamicResource well}" CornerRadius="12" MinHeight="60" Padding="20,0" Margin="0,0,0,6">
+                <Grid VerticalAlignment="Center" TextBlock.FontSize="17" TextBlock.Foreground="{DynamicResource ink}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
                     <Grid HorizontalAlignment="Left" VerticalAlignment="Center">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -264,13 +241,22 @@
                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                         <Label Grid.Column="1" Style="{StaticResource Pill}" Content="{DynamicResource TagReboot}" Margin="12,0,0,0" Visibility="{Binding RequiresReboot, Converter={StaticResource Show}}" />
                     </Grid>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0" TextBlock.Foreground="{DynamicResource mute}">
+                    <StackPanel x:Name="Change" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0" TextBlock.Foreground="{DynamicResource mute}">
                         <TextBlock Text="{Binding CurrentText}" />
                         <Path Style="{StaticResource LineIcon}" Data="M1 6 H16 M11.5 1.5 L16 6 L11.5 10.5" Width="18" Height="12" Margin="12,0" />
                         <TextBlock Text="{Binding DisplayValue}" FontWeight="Bold" Foreground="{DynamicResource ink}" />
                     </StackPanel>
                 </Grid>
             </Border>
+            <DataTemplate.Triggers>
+                <!-- Too narrow for one line: the values go below the title -->
+                <DataTrigger Binding="{Binding DataContext.Main.IsCompactLayout, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                    <Setter TargetName="Row" Property="Padding" Value="20,10" />
+                    <Setter TargetName="Change" Property="Grid.Row" Value="1" />
+                    <Setter TargetName="Change" Property="Grid.Column" Value="0" />
+                    <Setter TargetName="Change" Property="Margin" Value="0,4,0,0" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
 
         <DataTemplate x:Key="ApplyCard">
@@ -284,16 +270,7 @@
                 <TextBlock Style="{StaticResource CardTitle}" Text="{Binding ApplyTitle}" />
 
                 <!-- Nothing to apply -->
-                <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,24,0,0">
-                    <StackPanel.Style>
-                        <Style TargetType="StackPanel">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding HasDirtyItems}" Value="True">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </StackPanel.Style>
+                <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,24,0,0" Visibility="{Binding HasDirtyItems, Converter={StaticResource Hide}}">
                     <Button Style="{StaticResource BigPrimary}" Content="{DynamicResource NavWindows}" Command="{Binding OpenWindowsPageCommand}" />
                     <Button Style="{StaticResource BigPrimary}" Content="{DynamicResource NavGpu}" Command="{Binding OpenGpuPageCommand}" Margin="8,0,0,0" />
                     <Button Style="{StaticResource BigSecondary}" Content="{Binding SeeResultsText}" Command="{Binding SeeResultsCommand}" Margin="8,0,0,0"

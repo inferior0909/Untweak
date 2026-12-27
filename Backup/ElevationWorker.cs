@@ -162,7 +162,19 @@ namespace Untweak.Backup
                 case "apply":
                     SystemProfile? profile = null;
                     List<TweakDescriptor>? windows = null, gpu = null;
-                    foreach (var kv in req.TweakValues)
+                    var changes = req.TweakValues.ToList();
+                    if (req.TweakValues.ContainsKey(GpuTweaks.IdAmdVsync) && req.TweakValues.ContainsKey(GpuTweaks.IdAmdEnhancedSync))
+                    {
+                        try
+                        {
+                            profile = SystemChecker.RunAll(zh);
+                            gpu = GpuTweaks.BuildDescriptors(profile);
+                            var conflict = PrepareAmdSync(req, gpu, changes, zh);
+                            if (conflict != null) return conflict;
+                        }
+                        catch (Exception ex) { return Failed(req, ex.Message); }
+                    }
+                    foreach (var kv in changes)
                         Run(kv.Key, () =>
                         {
                             profile ??= SystemChecker.RunAll(zh);
@@ -186,6 +198,28 @@ namespace Untweak.Backup
                     return Failed(req, zh ? "无法识别此操作。" : "Unknown action.");
             }
             return ToResponse(logs);
+        }
+
+        internal static WorkerResponse? PrepareAmdSync(WorkerRequest req, List<TweakDescriptor> items,
+            List<KeyValuePair<string, string>> changes, bool zh)
+        {
+            int vsync = changes.FindIndex(kv => kv.Key == GpuTweaks.IdAmdVsync);
+            int enhanced = changes.FindIndex(kv => kv.Key == GpuTweaks.IdAmdEnhancedSync);
+            if (vsync < 0 || enhanced < 0) return null;
+
+            string value = changes[enhanced].Value?.ToLowerInvariant() ?? "";
+            changes[enhanced] = new KeyValuePair<string, string>(GpuTweaks.IdAmdEnhancedSync, value);
+            if (!Accepts(items.Find(t => t.Id == GpuTweaks.IdAmdVsync), changes[vsync].Value) ||
+                !Accepts(items.Find(t => t.Id == GpuTweaks.IdAmdEnhancedSync), value)) return null;
+
+            if (value == "true")
+                return Failed(req, zh
+                    ? "AMD 驱动中的垂直同步与增强同步互斥，不能同时应用。本次操作已取消，请只改其中一项或先关闭增强同步。"
+                    : "AMD VSync and Enhanced Sync are mutually exclusive. No changes applied. Change only one or turn off Enhanced Sync first.");
+
+            // Back up Enhanced Sync before VSync can turn it off.
+            if (enhanced > vsync) (changes[vsync], changes[enhanced]) = (changes[enhanced], changes[vsync]);
+            return null;
         }
 
         internal static bool Accepts(TweakDescriptor? item, string value) =>

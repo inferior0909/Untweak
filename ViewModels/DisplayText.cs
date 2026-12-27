@@ -95,23 +95,16 @@ namespace Untweak.ViewModels
                 ? Loc.Get(t.DefaultDisplayKey!)
                 : (!string.IsNullOrEmpty(t.DefaultValue) ? FormatTweakOptionLabel(t, t.DefaultValue) : string.Empty);
 
-            bool sameRecAndDef = !string.IsNullOrEmpty(recLabel) && !string.IsNullOrEmpty(defLabel)
-                && string.Equals(t.RecommendedValue, t.DefaultValue, StringComparison.OrdinalIgnoreCase);
-
-            if (!string.IsNullOrEmpty(recLabel))
+            bool hasRec = recLabel.Length > 0;
+            bool sameValue = string.Equals(t.RecommendedValue, t.DefaultValue, StringComparison.OrdinalIgnoreCase);
+            bool showDef = defLabel.Length > 0 && !(hasRec && sameValue);
+            hc.HeaderLine = (hasRec, showDef) switch
             {
-                if (string.IsNullOrEmpty(defLabel) || sameRecAndDef)
-                    hc.HeaderLine = Loc.Format("HelpFmtRecOnly", recLabel);
-                else
-                    hc.HeaderLine = Loc.Format("HelpFmtRecAndDef", recLabel, defPrefix, defLabel);
-            }
-            else
-            {
-                if (string.IsNullOrEmpty(defLabel))
-                    hc.HeaderLine = Loc.Get("HelpFmtPrefOnly");
-                else
-                    hc.HeaderLine = Loc.Format("HelpFmtPrefAndDef", defPrefix, defLabel);
-            }
+                (true, true) => Loc.Format("HelpFmtRecAndDef", recLabel, defPrefix, defLabel),
+                (true, false) => Loc.Format("HelpFmtRecOnly", recLabel),
+                (false, true) => Loc.Format("HelpFmtPrefAndDef", defPrefix, defLabel),
+                (false, false) => Loc.Get(t.IsLocked ? "TagLocked" : "HelpFmtPrefOnly")
+            };
 
             hc.BodyLines = SplitParagraphs(Loc.Get(t.HelpKey));
             if (t.IsLocked && !string.IsNullOrEmpty(t.LockReasonKey))

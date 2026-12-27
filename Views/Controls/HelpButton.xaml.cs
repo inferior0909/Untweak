@@ -95,8 +95,8 @@ namespace Untweak.Views.Controls
             {
                 _window.PreviewMouseDown -= Window_PreviewMouseDown;
                 _window.PreviewKeyDown -= Window_PreviewKeyDown;
-                _window.PreviewMouseWheel -= Window_PreviewMouseWheel;
-                _window.SizeChanged -= Window_SizeChanged;
+                _window.PreviewMouseWheel -= Window_Changed;
+                _window.SizeChanged -= Window_Changed;
                 _window.LocationChanged -= Window_Changed;
                 _window.Deactivated -= Window_Changed;
             }
@@ -104,8 +104,8 @@ namespace Untweak.Views.Controls
             if (window == null) return;
             window.PreviewMouseDown += Window_PreviewMouseDown;
             window.PreviewKeyDown += Window_PreviewKeyDown;
-            window.PreviewMouseWheel += Window_PreviewMouseWheel;
-            window.SizeChanged += Window_SizeChanged;
+            window.PreviewMouseWheel += Window_Changed;
+            window.SizeChanged += Window_Changed;
             window.LocationChanged += Window_Changed;
             window.Deactivated += Window_Changed;
         }
@@ -122,8 +122,6 @@ namespace Untweak.Views.Controls
             e.Handled = true;
         }
 
-        private void Window_PreviewMouseWheel(object sender, MouseWheelEventArgs e) => Close();
-        private void Window_SizeChanged(object sender, SizeChangedEventArgs e) => Close();
         private void Window_Changed(object? sender, EventArgs e) => Close();
 
         private void Trigger_Click(object sender, RoutedEventArgs e)

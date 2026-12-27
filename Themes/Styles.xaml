@@ -4,6 +4,7 @@
                     xmlns:conv="clr-namespace:Untweak.Views.Converters">
 
     <conv:ShowConverter x:Key="Show" />
+    <conv:HideConverter x:Key="Hide" />
     <conv:MatchConverter x:Key="Match" />
 
     <FontFamily x:Key="AppFont">Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI</FontFamily>
@@ -33,7 +34,7 @@
                     <Border x:Name="Bd"
                             CornerRadius="3"
                             Margin="2"
-                            Background="{DynamicResource desk}"
+                            Background="{DynamicResource scrollThumb}"
                             Opacity="0.85" />
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -76,7 +77,6 @@
     <Style x:Key="FlatButtonBase" TargetType="Button">
         <Setter Property="Border.CornerRadius" Value="12" />
         <Setter Property="FocusVisualStyle" Value="{StaticResource UntweakFocusVisual}" />
-        <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -85,7 +85,6 @@
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Bd"
                             Background="{TemplateBinding Background}"
-                            BorderThickness="0"
                             CornerRadius="{TemplateBinding Border.CornerRadius}"
                             Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
@@ -167,10 +166,10 @@
         <Setter Property="FocusVisualStyle" Value="{StaticResource UntweakFocusVisual}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource mute}" />
-        <Setter Property="BorderThickness" Value="0" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="FontWeight" Value="Normal" />
         <Setter Property="Height" Value="44" />
+        <Setter Property="Margin" Value="0,0,0,2" />
         <Setter Property="Padding" Value="12,0" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -180,7 +179,6 @@
                 <ControlTemplate TargetType="RadioButton">
                     <Border x:Name="Bd"
                             Background="{TemplateBinding Background}"
-                            BorderThickness="0"
                             CornerRadius="10"
                             Padding="{TemplateBinding Padding}">
                         <Grid>
@@ -229,6 +227,11 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsCompactLayout}" Value="True">
+                <Setter Property="Padding" Value="8,0" />
+            </DataTrigger>
+        </Style.Triggers>
     </Style>
 
     <!-- List Row Button (transparent; each list sets its own color for the selected row) -->
@@ -236,7 +239,6 @@
         <Setter Property="FocusVisualStyle" Value="{StaticResource UntweakFocusVisual}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource ink}" />
-        <Setter Property="BorderThickness" Value="0" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Cursor" Value="Hand" />
@@ -245,7 +247,6 @@
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Bd"
                             Background="{TemplateBinding Background}"
-                            BorderThickness="0"
                             CornerRadius="10"
                             Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
@@ -280,14 +281,13 @@
         <Setter Property="FocusVisualStyle" Value="{StaticResource UntweakFocusVisual}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource ink}" />
-        <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Width" Value="46" />
         <Setter Property="Height" Value="44" />
         <Setter Property="Cursor" Value="Arrow" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderThickness="0">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
@@ -310,7 +310,6 @@
         <Setter Property="Height" Value="32" />
         <Setter Property="Background" Value="{DynamicResource well}" />
         <Setter Property="Foreground" Value="{DynamicResource mute}" />
-        <Setter Property="BorderThickness" Value="0" />
         <Setter Property="FontSize" Value="17" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Cursor" Value="Help" />
@@ -320,7 +319,6 @@
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Bd"
                             Background="{TemplateBinding Background}"
-                            BorderThickness="0"
                             CornerRadius="16">
                         <TextBlock x:Name="Txt"
                                    Text="?"
@@ -463,7 +461,6 @@
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{DynamicResource ink}" />
         <Setter Property="CaretBrush" Value="{DynamicResource ink}" />
-        <Setter Property="BorderThickness" Value="0" />
         <Setter Property="FontSize" Value="17" />
         <Setter Property="Height" Value="60" />
         <Setter Property="Padding" Value="0" />
@@ -472,8 +469,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
                     <Border x:Name="Bd"
-                            Background="{TemplateBinding Background}"
-                            BorderThickness="0">
+                            Background="{TemplateBinding Background}">
                         <ScrollViewer x:Name="PART_ContentHost"
                                       Margin="{TemplateBinding Padding}"
                                       VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
@@ -521,14 +517,13 @@
         <Setter Property="Maximum" Value="1" />
         <Setter Property="Height" Value="8" />
         <Setter Property="Background" Value="Transparent" />
-        <!-- Tag is the corner radius -->
-        <Setter Property="Tag"><Setter.Value><CornerRadius>4</CornerRadius></Setter.Value></Setter>
+        <Setter Property="Border.CornerRadius" Value="4" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ProgressBar">
                     <Grid>
-                        <Border x:Name="PART_Track" Background="{TemplateBinding Background}" CornerRadius="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue=0}" />
-                        <Border x:Name="PART_Indicator" Background="{TemplateBinding Foreground}" CornerRadius="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue=0}" HorizontalAlignment="Left" />
+                        <Border x:Name="PART_Track" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding Border.CornerRadius}" />
+                        <Border x:Name="PART_Indicator" Background="{TemplateBinding Foreground}" CornerRadius="{TemplateBinding Border.CornerRadius}" HorizontalAlignment="Left" />
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>

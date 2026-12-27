@@ -34,17 +34,6 @@
         </Style>
     </Window.Style>
 
-    <Window.Resources>
-        <Style x:Key="NavButton" TargetType="RadioButton" BasedOn="{StaticResource SidebarNavButton}">
-            <Setter Property="Margin" Value="0,0,0,2" />
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding IsCompactLayout}" Value="True">
-                    <Setter Property="Padding" Value="8,0" />
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
-    </Window.Resources>
-
     <Border x:Name="WindowOuterBorder" Background="{DynamicResource bg}">
         <Grid x:Name="WindowContent">
             <Grid.ColumnDefinitions>
@@ -81,13 +70,13 @@
                            LineStackingStrategy="BlockLineHeight" />
 
                 <StackPanel Grid.Row="1" shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                    <RadioButton Style="{StaticResource NavButton}" GroupName="MainNav" Content="{DynamicResource NavCheck}" Tag="{Binding CheckBadge}"
+                    <RadioButton Style="{StaticResource SidebarNavButton}" GroupName="MainNav" Content="{DynamicResource NavCheck}" Tag="{Binding CheckBadge}"
                                  IsChecked="{Binding ActiveTab, Converter={StaticResource Match}, ConverterParameter=Check}" />
-                    <RadioButton Style="{StaticResource NavButton}" GroupName="MainNav" Content="{DynamicResource NavWindows}" Tag="{Binding WindowsBadge}"
+                    <RadioButton Style="{StaticResource SidebarNavButton}" GroupName="MainNav" Content="{DynamicResource NavWindows}" Tag="{Binding WindowsBadge}"
                                  IsChecked="{Binding ActiveTab, Converter={StaticResource Match}, ConverterParameter=Windows}" />
-                    <RadioButton Style="{StaticResource NavButton}" GroupName="MainNav" Content="{DynamicResource NavGpu}" Tag="{Binding GpuBadge}"
+                    <RadioButton Style="{StaticResource SidebarNavButton}" GroupName="MainNav" Content="{DynamicResource NavGpu}" Tag="{Binding GpuBadge}"
                                  IsChecked="{Binding ActiveTab, Converter={StaticResource Match}, ConverterParameter=Gpu}" />
-                    <RadioButton Style="{StaticResource NavButton}" GroupName="MainNav" Content="{DynamicResource NavVerify}" Tag="{x:Null}"
+                    <RadioButton Style="{StaticResource SidebarNavButton}" GroupName="MainNav" Content="{DynamicResource NavVerify}" Tag="{x:Null}"
                                  IsChecked="{Binding ActiveTab, Converter={StaticResource Match}, ConverterParameter=Verify}" />
                 </StackPanel>
 
