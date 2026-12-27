@@ -201,11 +201,12 @@ namespace Untweak.SystemCheck
         internal static bool IsHybridCore(string cpuName) =>
             Regex.IsMatch(cpuName, @"Core\(TM\)\s+(Ultra|[3579] \d{3}[HU])|i3-1[23]\d\d[UP]|(?!i5-12(4[09]0|500|600)(?![HK]))i[579]-1[234]\d{2,3}", RegexOptions.IgnoreCase);
 
-        private static string ShortenCpuName(string raw) =>
-            raw.Replace("Intel(R) Core(TM) ", "")
-               .Replace("AMD Ryzen ", "Ryzen ")
-               .Replace(" Processor", "")
-               .Trim();
+        // For display only; what needs protecting is decided from the full name.
+        // AMD: just the model, "AMD Ryzen 9 9950X3D 16-Core Processor" -> "Ryzen 9 9950X3D"
+        internal static string ShortenCpuName(string raw) =>
+            raw.StartsWith("AMD ", StringComparison.OrdinalIgnoreCase)
+                ? Regex.Replace(raw.Substring(4), @"\(TM\)|( \w+[- ]Cores?)?( Processor)?( (with|w/) .*| Radeon .*)?$", "", RegexOptions.IgnoreCase).Trim()
+                : raw.Replace("Intel(R) Core(TM) ", "").Replace(" Processor", "").Trim();
 
         private static string ShortenGpuName(string raw) =>
             raw.Replace("NVIDIA GeForce ", "")

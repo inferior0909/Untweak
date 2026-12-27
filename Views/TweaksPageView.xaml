@@ -2,8 +2,191 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-             Background="Transparent"
-             FontFamily="{DynamicResource AppFont}">
+             xmlns:controls="clr-namespace:Untweak.Views.Controls"
+             x:Name="Root">
+    <UserControl.Resources>
+        <CollectionViewSource x:Key="GroupedItems" Source="{Binding Items}">
+            <CollectionViewSource.GroupDescriptions>
+                <PropertyGroupDescription PropertyName="GroupKey" />
+            </CollectionViewSource.GroupDescriptions>
+        </CollectionViewSource>
+
+        <!-- Left list -->
+        <DataTemplate x:Key="ListRow">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Title}" FontSize="15" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="10,0,0,0">
+                    <TextBlock Text="{Binding DisplayValue}" FontSize="15" VerticalAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource mute}" />
+                                <Setter Property="FontWeight" Value="Normal" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsHighlighted}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource warn}" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <Ellipse Width="10" Height="10" Margin="10,0,0,0" Fill="{DynamicResource hot}" Visibility="{Binding IsDirty, Converter={StaticResource Show}}" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <Style x:Key="ListRowContainer" TargetType="ListBoxItem">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+            <Setter Property="AutomationProperties.HelpText" Value="{Binding DisplayValue}" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource UntweakFocusVisual}" />
+            <Setter Property="Foreground" Value="{DynamicResource ink}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="10" Padding="12,0">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource sheet}" />
+                                <Setter Property="FontWeight" Value="Bold" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource hover}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
+                                <Setter Property="Cursor" Value="Arrow" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Right card: one tile per value -->
+        <DataTemplate x:Key="OptionTile">
+            <Button Command="{Binding SelectCommand}" AutomationProperties.Name="{Binding Label}" MinHeight="60" Padding="20,8" Margin="3">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource OptionTileButton}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                <Setter Property="FontWeight" Value="Bold" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Label}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1" Text="{DynamicResource LabelNow}" FontSize="15" FontWeight="Normal" Margin="12,0,0,0" VerticalAlignment="Center"
+                               Visibility="{Binding IsCurrent, Converter={StaticResource Show}}" />
+                    <Label Grid.Column="2" Content="{DynamicResource LabelRecommended}" Margin="12,0,0,0"
+                           Visibility="{Binding IsRecommended, Converter={StaticResource Show}}">
+                        <Label.Style>
+                            <Style TargetType="Label" BasedOn="{StaticResource Pill}">
+                                <Setter Property="Background" Value="{DynamicResource hot}" />
+                                <Setter Property="Foreground" Value="{DynamicResource onHot}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                        <Setter Property="Background" Value="{DynamicResource RecOnInvBg}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource RecOnInvFg}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Label.Style>
+                    </Label>
+                </Grid>
+            </Button>
+        </DataTemplate>
+
+        <DataTemplate x:Key="TwoOptions">
+            <ItemsControl ItemsSource="{Binding Options}" ItemTemplate="{StaticResource OptionTile}" FontSize="22" Margin="-3" Focusable="False">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Rows="1" MinHeight="86" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+        </DataTemplate>
+
+        <DataTemplate x:Key="OptionList">
+            <ItemsControl ItemsSource="{Binding Options}" ItemTemplate="{StaticResource OptionTile}" FontSize="17" Margin="-3" Focusable="False" />
+        </DataTemplate>
+
+        <DataTemplate x:Key="FpsCapOptions">
+            <StackPanel>
+                <ItemsControl ItemsSource="{Binding Options}" ItemTemplate="{StaticResource OptionTile}" FontSize="17" Margin="-3" Focusable="False" />
+                <Border Background="{DynamicResource well}" CornerRadius="12" Padding="20,0" Margin="0,6,0,0"
+                        Visibility="{Binding ShowCustomFps, Converter={StaticResource Show}}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox Style="{StaticResource CustomFpsTextBox}"
+                                 Text="{Binding CustomFpsText, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="{DynamicResource OptCustom}"
+                                 MaxLength="4"
+                                 PreviewTextInput="FpsBox_PreviewTextInput"
+                                 DataObject.Pasting="FpsBox_Pasting" />
+                        <TextBlock Grid.Column="1" Text="{Binding CustomFpsUnit}" FontSize="17" Margin="12,0,0,0" VerticalAlignment="Center">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource mute}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasCustomFpsError}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource bad}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="SpeedSlider">
+            <Grid TextBlock.FontSize="17" TextBlock.Foreground="{DynamicResource ink}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{DynamicResource SliderSlow}" Margin="0,2,16,0" />
+                <StackPanel Grid.Column="1">
+                    <Slider Style="{StaticResource MouseSpeedSlider}" Maximum="10" TickFrequency="1" IsSnapToTickEnabled="True"
+                            Value="{Binding NotchIndex}" AutomationProperties.Name="{Binding Title}" />
+                    <!-- 10 equal cells put the 11 lines under the thumb centers: 8 is half a thumb, and each line is 2 wide -->
+                    <UniformGrid Rows="1" Height="8" Margin="7,5,7,0">
+                        <UniformGrid.Resources>
+                            <Style TargetType="Border">
+                                <Setter Property="BorderBrush" Value="{DynamicResource mute}" />
+                                <Setter Property="BorderThickness" Value="2,0,0,0" />
+                            </Style>
+                        </UniformGrid.Resources>
+                        <Border /><Border /><Border /><Border /><Border />
+                        <Border /><Border /><Border /><Border /><Border BorderThickness="2,0" />
+                    </UniformGrid>
+                    <Label Style="{StaticResource Pill}" Content="{DynamicResource LabelRecommended}" FontSize="16" HorizontalAlignment="Center" Margin="8,8,8,0"
+                           Background="{DynamicResource hot}" Foreground="{DynamicResource onHot}" />
+                </StackPanel>
+                <TextBlock Grid.Column="2" Text="{DynamicResource SliderFast}" Margin="16,2,0,0" />
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
 
     <Grid Margin="0,0,12,12">
         <Grid.RowDefinitions>
@@ -11,206 +194,193 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Empty GPU State -->
-        <Border x:Name="EmptyGpuCard"
-                Grid.Row="0"
-                Background="{DynamicResource sheet}"
-                CornerRadius="18"
-                Padding="40"
-                Visibility="Collapsed">
+        <!-- No supported graphics card -->
+        <Border Background="{DynamicResource sheet}" CornerRadius="18" Padding="40" Visibility="{Binding IsEmptyGpu, Converter={StaticResource Show}}">
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="520">
-                <TextBlock x:Name="EmptyGpuTitleText"
-                           FontSize="25"
-                           FontWeight="Bold"
-                           Foreground="{DynamicResource ink}"
-                           TextAlignment="Center"
-                           TextWrapping="Wrap" />
-                <TextBlock x:Name="EmptyGpuDescText"
-                           FontSize="16"
-                           Foreground="{DynamicResource mute}"
-                           Margin="0,12,0,0"
-                           LineHeight="24"
-                           TextAlignment="Center"
-                           TextWrapping="Wrap" />
+                <TextBlock Text="{DynamicResource GpuNoDiscreteTitle}" FontSize="25" FontWeight="Bold" Foreground="{DynamicResource ink}"
+                           TextAlignment="Center" TextWrapping="Wrap" />
+                <TextBlock Text="{DynamicResource GpuNoDiscreteDesc}" FontSize="16" LineHeight="24" Foreground="{DynamicResource mute}"
+                           TextAlignment="Center" TextWrapping="Wrap" Margin="0,12,0,0" />
             </StackPanel>
         </Border>
 
-        <!-- Main Two-Column Split -->
-        <Grid x:Name="MainSplitGrid" Grid.Row="0">
+        <Grid>
+            <Grid.Style>
+                <Style TargetType="Grid">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsEmptyGpu}" Value="True">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="384" />
-                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="384*" MinWidth="340" />
+                <ColumnDefinition Width="556*" />
             </Grid.ColumnDefinitions>
 
-            <!-- Left List Panel -->
-            <Grid Grid.Column="0">
+            <!-- Left list -->
+            <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <Grid x:Name="ListHeaderGrid" Grid.Row="0" Margin="16,18,8,14" Height="44">
+                <Grid x:Name="ListHeader" Margin="16,18,8,14" Height="44">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-
-                    <TextBlock x:Name="PageTitleText"
-                               Grid.Column="0"
-                               FontSize="28"
-                               FontWeight="Bold"
-                               Foreground="{DynamicResource ink}"
-                               VerticalAlignment="Center"
-                               TextWrapping="NoWrap"
-                               TextTrimming="CharacterEllipsis" />
-
-                    <StackPanel x:Name="DndHeaderPanel"
-                                Grid.Column="1"
-                                Orientation="Horizontal"
-                                VerticalAlignment="Center"
-                                Margin="8,0,0,0"
-                                shell:WindowChrome.IsHitTestVisibleInChrome="True"
-                                Visibility="Collapsed">
-                        <Button x:Name="BtnOpenDnd"
-                                Style="{StaticResource CompactSecondaryOnBgButton}"
-                                Click="BtnOpenDnd_Click" />
-                        <ContentControl x:Name="DndHelpHost"
-                                        Margin="8,0,0,0"
-                                        VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Title}" FontWeight="Bold" Foreground="{DynamicResource ink}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="FontSize" Value="28" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Main.IsCompactLayout}" Value="True">
+                                        <Setter Property="FontSize" Value="22" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="8,0,0,0" shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                                IsEnabled="{Binding Main.IsIdle}" Visibility="{Binding ShowHeaderLink, Converter={StaticResource Show}}">
+                        <Button Style="{StaticResource CompactSecondaryOnBgButton}" Content="{Binding HeaderLinkText}" Command="{Binding OpenHeaderLinkCommand}" />
+                        <controls:HelpButton Help="{Binding HeaderHelp}" OnPage="True" MaxBubbleWidth="360" AlignTarget="{Binding ElementName=ListHeader}" Margin="8,0,0,0" />
                     </StackPanel>
                 </Grid>
 
-                <ScrollViewer x:Name="ListScrollViewer"
-                              Grid.Row="1"
-                              VerticalScrollBarVisibility="Auto"
-                              HorizontalScrollBarVisibility="Disabled"
-                              Padding="4,0,4,0">
-                    <StackPanel x:Name="ListGroupsHost" />
-                </ScrollViewer>
+                <ListBox Grid.Row="1"
+                         ItemsSource="{Binding Source={StaticResource GroupedItems}}"
+                         SelectedItem="{Binding SelectedItem}"
+                         IsSynchronizedWithCurrentItem="False"
+                         ItemTemplate="{StaticResource ListRow}"
+                         ItemContainerStyle="{StaticResource ListRowContainer}"
+                         IsEnabled="{Binding Main.IsIdle}"
+                         AutomationProperties.Name="{Binding Title}"
+                         SelectionChanged="List_SelectionChanged">
+                    <ListBox.Template>
+                        <ControlTemplate TargetType="ListBox">
+                            <ScrollViewer Padding="4,0" Focusable="False" CanContentScroll="False" HorizontalScrollBarVisibility="Disabled">
+                                <ItemsPresenter Margin="0,0,0,-10" />
+                            </ScrollViewer>
+                        </ControlTemplate>
+                    </ListBox.Template>
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.GroupStyle>
+                        <GroupStyle>
+                            <GroupStyle.ContainerStyle>
+                                <Style TargetType="GroupItem">
+                                    <Setter Property="Margin" Value="0,0,0,10" />
+                                    <Setter Property="AutomationProperties.Name" Value="{Binding Items[0].GroupTitle}" />
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="GroupItem">
+                                                <ItemsPresenter />
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </GroupStyle.ContainerStyle>
+                        </GroupStyle>
+                    </ListBox.GroupStyle>
+                </ListBox>
             </Grid>
 
-            <!-- Right Detail Panel -->
-            <Grid Grid.Column="1" Margin="12,0,0,0">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="44" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
-
-                <Border x:Name="DetailCard"
-                        Grid.Row="1"
-                        Background="{DynamicResource sheet}"
-                        CornerRadius="18"
-                        Padding="30,26,30,30"
-                        VerticalAlignment="Top">
-                    <Grid x:Name="DetailCardInner">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-
-                        <!-- Detail Header Row -->
-                        <Grid Grid.Row="0" MinHeight="44">
+            <!-- Right card -->
+            <ScrollViewer x:Name="DetailScroll" Grid.Column="1" Margin="12,44,0,0" VerticalScrollBarVisibility="Auto" Focusable="False">
+                <Border Background="{DynamicResource sheet}" CornerRadius="18" VerticalAlignment="Top" IsEnabled="{Binding Main.IsIdle}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Padding" Value="30,26,30,30" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Main.IsCompactLayout}" Value="True">
+                                    <Setter Property="Padding" Value="20,18,20,20" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding SelectedItem}" Value="{x:Null}">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <StackPanel x:Name="DetailPanel" DataContext="{Binding SelectedItem}">
+                        <Grid MinHeight="44">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-
-                            <Grid Grid.Column="0" HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <Grid HorizontalAlignment="Left" VerticalAlignment="Center">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="DetailTitleText"
-                                           Grid.Column="0"
-                                           FontSize="25"
-                                           FontWeight="Bold"
-                                           Foreground="{DynamicResource ink}"
-                                           VerticalAlignment="Center"
-                                           TextWrapping="Wrap" />
-                                <ContentControl x:Name="DetailHelpHost"
-                                                Grid.Column="1"
-                                                Margin="10,0,0,0"
-                                                VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Title}" FontSize="25" FontWeight="Bold" Foreground="{DynamicResource ink}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                <controls:HelpButton Grid.Column="1" Help="{Binding Help}" AlignTarget="{Binding ElementName=DetailPanel}" Margin="10,0,0,0" />
                             </Grid>
-
-                            <StackPanel x:Name="DetailHeaderRightPanel"
-                                        Grid.Column="1"
-                                        Orientation="Horizontal"
-                                        HorizontalAlignment="Right"
-                                        VerticalAlignment="Center"
-                                        Margin="12,0,0,0" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0">
+                                <Label Style="{StaticResource Pill}" Content="{DynamicResource TagReboot}" Margin="8,0,0,0" Visibility="{Binding RequiresReboot, Converter={StaticResource Show}}" />
+                                <Label Style="{StaticResource Pill}" Content="{DynamicResource TagLocked}" Margin="8,0,0,0" Visibility="{Binding IsLocked, Converter={StaticResource Show}}" />
+                                <Button Style="{StaticResource CompactSecondaryOnCardButton}" Content="{DynamicResource BtnRestoreOne}" Command="{Binding RestoreCommand}"
+                                        Margin="8,0,0,0" Visibility="{Binding HasBackup, Converter={StaticResource Show}}" />
+                            </StackPanel>
                         </Grid>
 
-                        <!-- Detail Options Body -->
-                        <ContentControl x:Name="DetailOptionsHost"
-                                        Grid.Row="1"
-                                        Margin="0,22,0,0"
-                                        HorizontalContentAlignment="Stretch" />
-                    </Grid>
+                        <ContentControl x:Name="DetailBody" Content="{Binding}" IsEnabled="{Binding IsEditable}" Margin="0,22,0,0" Focusable="False">
+                            <ContentControl.RenderTransform>
+                                <TranslateTransform />
+                            </ContentControl.RenderTransform>
+                            <ContentControl.Style>
+                                <Style TargetType="ContentControl">
+                                    <Setter Property="ContentTemplate" Value="{StaticResource OptionList}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasTwoOptions}" Value="True">
+                                            <Setter Property="ContentTemplate" Value="{StaticResource TwoOptions}" />
+                                        </DataTrigger>
+                                        <!-- Too narrow for two side by side -->
+                                        <DataTrigger Binding="{Binding DataContext.Main.IsCompactLayout, ElementName=Root}" Value="True">
+                                            <Setter Property="ContentTemplate" Value="{StaticResource OptionList}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding ControlKind}" Value="Slider">
+                                            <Setter Property="ContentTemplate" Value="{StaticResource SpeedSlider}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding ControlKind}" Value="FpsCap">
+                                            <Setter Property="ContentTemplate" Value="{StaticResource FpsCapOptions}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ContentControl.Style>
+                        </ContentControl>
+                    </StackPanel>
                 </Border>
-            </Grid>
+            </ScrollViewer>
         </Grid>
 
-        <!-- Bottom Action Bar -->
-        <Grid Grid.Row="1" Height="48" Margin="4,12,0,0">
+        <!-- Bottom bar -->
+        <Grid Grid.Row="1" Height="48" Margin="4,12,0,0" IsEnabled="{Binding Main.IsIdle}">
             <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-
-            <!-- Left Buttons -->
-            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button x:Name="BtnLog"
-                        Style="{StaticResource SecondaryOnBgButton}"
-                        Height="48"
-                        Padding="20,0"
-                        Click="BtnLog_Click" />
-                <Button x:Name="BtnRestoreAll"
-                        Style="{StaticResource SecondaryOnBgButton}"
-                        Height="48"
-                        Padding="20,0"
-                        Margin="8,0,0,0"
-                        Click="BtnRestoreAll_Click" />
-            </StackPanel>
-
-            <!-- Status Message -->
-            <TextBlock x:Name="StatusText"
-                       Grid.Column="1"
-                       FontSize="16"
-                       FontWeight="SemiBold"
-                       Foreground="{DynamicResource ink}"
-                       HorizontalAlignment="Right"
-                       VerticalAlignment="Center"
-                       Margin="12,0,12,0"
-                       TextWrapping="NoWrap"
-                       TextTrimming="CharacterEllipsis" />
-
-            <!-- Right Buttons -->
-            <StackPanel x:Name="RightActionPanel"
-                        Grid.Column="2"
-                        Orientation="Horizontal"
-                        VerticalAlignment="Center">
-                <Button x:Name="BtnDiscard"
-                        Style="{StaticResource SecondaryOnBgButton}"
-                        Height="48"
-                        Padding="24,0"
-                        Visibility="Collapsed"
-                        Click="BtnDiscard_Click" />
-                <Button x:Name="BtnApply"
-                        Style="{StaticResource ApplyButton}"
-                        Height="48"
-                        Padding="28,0"
-                        Margin="8,0,0,0"
-                        Visibility="Collapsed"
-                        Click="BtnApply_Click" />
-                <Button x:Name="BtnRecommended"
-                        Style="{StaticResource PrimaryButton}"
-                        Height="48"
-                        Padding="28,0"
-                        Visibility="Collapsed"
-                        Click="BtnRecommended_Click" />
-            </StackPanel>
+            <Button Style="{StaticResource SecondaryOnBgButton}" Content="{DynamicResource BtnLog}" Command="{Binding ViewLogCommand}" />
+            <Button Grid.Column="1" Style="{StaticResource SecondaryOnBgButton}" Content="{DynamicResource BtnRestoreAll}" Command="{Binding RestoreAllCommand}"
+                    IsEnabled="{Binding CanRestoreAll}" Margin="8,0,0,0" />
+            <TextBlock Grid.Column="2" Text="{Binding StatusText}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource ink}"
+                       HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0" TextTrimming="CharacterEllipsis"
+                       ToolTip="{Binding StatusText}" />
+            <Button Grid.Column="3" Style="{StaticResource SecondaryOnBgButton}" Padding="24,0" Content="{DynamicResource BtnDiscard}" Command="{Binding DiscardCommand}"
+                    Visibility="{Binding HasEdits, Converter={StaticResource Show}}" />
+            <Button Grid.Column="4" Style="{StaticResource ApplyButton}" Content="{Binding ApplyText}" Command="{Binding ApplyCommand}" Margin="8,0,0,0"
+                    Visibility="{Binding HasEdits, Converter={StaticResource Show}}" />
+            <Button Grid.Column="5" Style="{StaticResource PrimaryButton}" Padding="28,0" Content="{DynamicResource BtnRecommendedPreset}" Command="{Binding UseRecommendedCommand}"
+                    Visibility="{Binding CanUseRecommended, Converter={StaticResource Show}}" />
         </Grid>
     </Grid>
 </UserControl>

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using Untweak.Localization;
 using Untweak.Models;
 using static Untweak.Models.TweakOperationLog;
 using Untweak.SystemCheck;
@@ -14,6 +13,9 @@ namespace Untweak.Backup
 {
     public static class ElevationWorker
     {
+        // Same rule as Loc: any language other than English is Chinese
+        private static bool IsChinese(string language) => language != "en-US";
+
         private static bool NeedsAdmin(string id) => GpuTweaks.IsGpuTweakId(id) || WindowsTweaks.RequiresAdmin(id);
 
         public static WorkerResponse Execute(WorkerRequest req, out bool canceledUac)
@@ -25,7 +27,7 @@ namespace Untweak.Backup
                 try
                 {
                     var snapshot = BackupStore.LoadStrict(req.BackupFilePath);
-                    req.TweakIds = BackupStore.RestoreAllIds(snapshot, SystemChecker.RunAll(Loc.IsChinese(req.Language)), logs);
+                    req.TweakIds = BackupStore.RestoreAllIds(snapshot, SystemChecker.RunAll(IsChinese(req.Language)), logs);
                 }
                 catch (Exception ex) { return Failed(req, ex.Message); }
             }
@@ -118,7 +120,7 @@ namespace Untweak.Backup
 
         public static WorkerResponse ExecuteInProcess(WorkerRequest req)
         {
-            bool zh = Loc.IsChinese(req.Language);
+            bool zh = IsChinese(req.Language);
             string? backupPath = string.IsNullOrWhiteSpace(req.BackupFilePath) ? null : req.BackupFilePath;
             var logs = new List<TweakOperationLog>();
 

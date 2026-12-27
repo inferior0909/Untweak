@@ -4,7 +4,7 @@
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         xmlns:views="clr-namespace:Untweak.Views"
         Title="{DynamicResource AppTitle}"
-        Width="1120" Height="740"
+        Width="1120" Height="764"
         MinWidth="840" MinHeight="555"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource bg}"
@@ -14,126 +14,131 @@
         TextOptions.TextFormattingMode="Display"
         TextOptions.TextRenderingMode="ClearType">
 
-    <!-- WindowChrome hides the standard title bar. WindowStyle="None" on top of it would maximize the window behind the taskbar. -->
+    <!-- WindowChrome hides the standard title bar. WindowStyle="None" on top of it would maximize the window behind the taskbar.
+         A glass frame other than 0 is what makes Windows draw the shadow and the rounded corners. -->
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="44"
                             ResizeBorderThickness="6"
-                            GlassFrameThickness="0"
+                            GlassFrameThickness="0,0,0,1"
                             CornerRadius="0"
                             UseAeroCaptionButtons="False" />
     </shell:WindowChrome.WindowChrome>
 
+    <Window.Style>
+        <Style TargetType="Window">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                    <Setter Property="Cursor" Value="Wait" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Style>
+
+    <Window.Resources>
+        <Style x:Key="NavButton" TargetType="RadioButton" BasedOn="{StaticResource SidebarNavButton}">
+            <Setter Property="Margin" Value="0,0,0,2" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsCompactLayout}" Value="True">
+                    <Setter Property="Padding" Value="8,0" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
     <Border x:Name="WindowOuterBorder" Background="{DynamicResource bg}">
-        <Grid x:Name="ScaleHost" ClipToBounds="True">
-            <Grid x:Name="RootLayout" HorizontalAlignment="Left" VerticalAlignment="Top">
-                <Grid.LayoutTransform>
-                    <ScaleTransform x:Name="RootScale" ScaleX="1" ScaleY="1" />
-                </Grid.LayoutTransform>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <!-- The columns of the window and of every page keep their proportions as the window grows -->
+                <ColumnDefinition Width="168*" MinWidth="152" MaxWidth="280" />
+                <ColumnDefinition Width="952*" />
+            </Grid.ColumnDefinitions>
 
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="168" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
+            <!-- Left Sidebar (same bg, zero border, zero icon, text Untweak only) -->
+            <Grid Grid.Column="0">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Setter Property="Margin" Value="12,20,8,14" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsCompactLayout}" Value="True">
+                                <Setter Property="Margin" Value="6,20,4,14" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
-                <!-- Left Sidebar (168px, same bg, zero border, zero icon, text Untweak only) -->
-                <Grid Grid.Column="0" Margin="12,20,8,14">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
+                <TextBlock Grid.Row="0"
+                           Text="Untweak"
+                           FontSize="25"
+                           FontWeight="Bold"
+                           Foreground="{DynamicResource ink}"
+                           Margin="12,0,12,24"
+                           LineHeight="32.5"
+                           LineStackingStrategy="BlockLineHeight" />
 
-                    <TextBlock Grid.Row="0"
-                               Text="Untweak"
-                               FontSize="25"
-                               FontWeight="Bold"
-                               Foreground="{DynamicResource ink}"
-                               Margin="12,0,12,24"
-                               LineHeight="32.5"
-                               LineStackingStrategy="BlockLineHeight" />
+                <StackPanel Grid.Row="1" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                    <RadioButton Style="{StaticResource NavButton}" GroupName="MainNav" Content="{DynamicResource NavCheck}" Tag="{Binding CheckBadge}"
+                                 IsChecked="{Binding ActiveTab, Converter={StaticResource Match}, ConverterParameter=Check}" />
+                    <RadioButton Style="{StaticResource NavButton}" GroupName="MainNav" Content="{DynamicResource NavWindows}" Tag="{Binding WindowsBadge}"
+                                 IsChecked="{Binding ActiveTab, Converter={StaticResource Match}, ConverterParameter=Windows}" />
+                    <RadioButton Style="{StaticResource NavButton}" GroupName="MainNav" Content="{DynamicResource NavGpu}" Tag="{Binding GpuBadge}"
+                                 IsChecked="{Binding ActiveTab, Converter={StaticResource Match}, ConverterParameter=Gpu}" />
+                    <RadioButton Style="{StaticResource NavButton}" GroupName="MainNav" Content="{DynamicResource NavVerify}" Tag="{x:Null}"
+                                 IsChecked="{Binding ActiveTab, Converter={StaticResource Match}, ConverterParameter=Verify}" />
+                </StackPanel>
 
-                    <StackPanel Grid.Row="1" shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                        <RadioButton x:Name="NavCheck"
-                                     Style="{StaticResource SidebarNavButton}"
-                                     GroupName="MainNav"
-                                     IsChecked="True"
-                                     Checked="Nav_Checked"
-                                     Content="{DynamicResource NavCheck}"
-                                     Margin="0,0,0,2" />
-                        <RadioButton x:Name="NavWindows"
-                                     Style="{StaticResource SidebarNavButton}"
-                                     GroupName="MainNav"
-                                     Checked="Nav_Checked"
-                                     Content="{DynamicResource NavWindows}"
-                                     Margin="0,0,0,2" />
-                        <RadioButton x:Name="NavGpu"
-                                     Style="{StaticResource SidebarNavButton}"
-                                     GroupName="MainNav"
-                                     Checked="Nav_Checked"
-                                     Content="{DynamicResource NavGpu}"
-                                     Margin="0,0,0,2" />
-                        <RadioButton x:Name="NavVerify"
-                                     Style="{StaticResource SidebarNavButton}"
-                                     GroupName="MainNav"
-                                     Checked="Nav_Checked"
-                                     Content="{DynamicResource NavVerify}" />
-                    </StackPanel>
+                <StackPanel Grid.Row="3" Orientation="Horizontal" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Button Style="{StaticResource SidebarFooterButton}" Content="{Binding ThemeButtonText}" Command="{Binding ToggleThemeCommand}" />
+                    <Button Style="{StaticResource SidebarFooterButton}" Content="{DynamicResource BtnLangToggle}" Command="{Binding ToggleLanguageCommand}" />
+                </StackPanel>
+            </Grid>
 
-                    <StackPanel Grid.Row="3" Orientation="Horizontal" shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                        <Button x:Name="BtnTheme"
-                                Style="{StaticResource SidebarFooterButton}"
-                                Content="{DynamicResource BtnThemeDark}"
-                                Click="BtnTheme_Click" />
-                        <Button x:Name="BtnLang"
-                                Style="{StaticResource SidebarFooterButton}"
-                                Content="{DynamicResource BtnLangToggle}"
-                                Click="BtnLang_Click" />
-                    </StackPanel>
-                </Grid>
+            <!-- Right Content Area -->
+            <Grid Grid.Column="1">
+                <views:SystemCheckView DataContext="{Binding CheckPage}" Visibility="{Binding Main.ActiveTab, Converter={StaticResource Match}, ConverterParameter=Check}" />
+                <views:TweaksPageView DataContext="{Binding WindowsPage}" Visibility="{Binding Main.ActiveTab, Converter={StaticResource Match}, ConverterParameter=Windows}" />
+                <views:TweaksPageView DataContext="{Binding GpuPage}" Visibility="{Binding Main.ActiveTab, Converter={StaticResource Match}, ConverterParameter=Gpu}" />
+                <views:VerifyView DataContext="{Binding VerifyPage}" Visibility="{Binding Main.ActiveTab, Converter={StaticResource Match}, ConverterParameter=Verify}" />
 
-                <!-- Right Content Area -->
-                <Grid Grid.Column="1">
-                    <views:SystemCheckView x:Name="CheckView" Visibility="Visible" />
-                    <views:TweaksPageView x:Name="WindowsView" Mode="Windows" Visibility="Collapsed" />
-                    <views:TweaksPageView x:Name="GpuView" Mode="Gpu" Visibility="Collapsed" />
-                    <views:VerifyView x:Name="VerifyPageView" Visibility="Collapsed" />
-
-                    <!-- Custom Window Caption Buttons (top-right, 44px high, 46px wide each, 10x10 1px strokes) -->
-                    <StackPanel Orientation="Horizontal"
-                                HorizontalAlignment="Right"
-                                VerticalAlignment="Top"
-                                Height="44"
-                                Margin="0,0,2,0"
-                                Panel.ZIndex="100"
-                                shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                        <Button x:Name="BtnMinimize" Style="{StaticResource WindowCaptionButton}" Click="BtnMinimize_Click" AutomationProperties.Name="Minimize">
-                            <Canvas Width="10" Height="10">
-                                <Line X1="0" Y1="5" X2="10" Y2="5" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1" />
-                            </Canvas>
-                        </Button>
-                        <Button x:Name="BtnMaximize" Style="{StaticResource WindowCaptionButton}" Click="BtnMaximize_Click" AutomationProperties.Name="Maximize">
-                            <Path StrokeThickness="1" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}">
-                                <Path.Style>
-                                    <Style TargetType="Path">
-                                        <Setter Property="Data" Value="M0.5,0.5 H9.5 V9.5 H0.5 Z" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized">
-                                                <Setter Property="Data" Value="M0.5,2.5 H7.5 V9.5 H0.5 Z M2.5,2.5 V0.5 H9.5 V7.5 H7.5" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Path.Style>
-                            </Path>
-                        </Button>
-                        <Button x:Name="BtnClose" Style="{StaticResource WindowCaptionButton}" Click="BtnClose_Click" AutomationProperties.Name="Close">
-                            <Canvas Width="10" Height="10">
-                                <Line X1="0" Y1="0" X2="10" Y2="10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1" />
-                                <Line X1="10" Y1="0" X2="0" Y2="10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1" />
-                            </Canvas>
-                        </Button>
-                    </StackPanel>
-                </Grid>
+                <!-- Custom Window Caption Buttons (top-right, 44px high, 46px wide each, 10x10 1px strokes) -->
+                <StackPanel Orientation="Horizontal"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Top"
+                            Height="44"
+                            Margin="0,0,2,0"
+                            Panel.ZIndex="100"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Button Style="{StaticResource WindowCaptionButton}" Click="BtnMinimize_Click" AutomationProperties.Name="Minimize">
+                        <Canvas Width="10" Height="10">
+                            <Line X1="0" Y1="5" X2="10" Y2="5" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1" />
+                        </Canvas>
+                    </Button>
+                    <Button Style="{StaticResource WindowCaptionButton}" Click="BtnMaximize_Click" AutomationProperties.Name="Maximize">
+                        <Path StrokeThickness="1" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}">
+                            <Path.Style>
+                                <Style TargetType="Path">
+                                    <Setter Property="Data" Value="M0.5,0.5 H9.5 V9.5 H0.5 Z" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized">
+                                            <Setter Property="Data" Value="M0.5,2.5 H7.5 V9.5 H0.5 Z M2.5,2.5 V0.5 H9.5 V7.5 H7.5" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Path.Style>
+                        </Path>
+                    </Button>
+                    <Button Style="{StaticResource WindowCaptionButton}" Click="BtnClose_Click" AutomationProperties.Name="Close">
+                        <Canvas Width="10" Height="10">
+                            <Line X1="0" Y1="0" X2="10" Y2="10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1" />
+                            <Line X1="10" Y1="0" X2="0" Y2="10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1" />
+                        </Canvas>
+                    </Button>
+                </StackPanel>
             </Grid>
         </Grid>
     </Border>

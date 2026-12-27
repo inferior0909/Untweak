@@ -33,7 +33,13 @@ namespace Untweak.SystemCheck
         public const uint VK_F11 = 0x7A;
         public const uint MOD_NOREPEAT = 0x4000;
 
+        public const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+        public const int DWMWCP_ROUND = 2;
+
         public const uint DISPLAY_DEVICE_ACTIVE = 0x00000001;
+
+        [DllImport("dwmapi.dll")]
+        public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
         [DllImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]

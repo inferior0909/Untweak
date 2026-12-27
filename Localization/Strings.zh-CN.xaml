@@ -39,6 +39,7 @@
     <sys:String x:Key="BtnCancel">取消</sys:String>
     <sys:String x:Key="TagReboot">需重启</sys:String>
     <sys:String x:Key="TagLocked">已锁定</sys:String>
+    <sys:String x:Key="HelpButtonName">说明</sys:String>
     <sys:String x:Key="LabelNow">现在</sys:String>
     <sys:String x:Key="LabelRecommended">推荐</sys:String>
     <sys:String x:Key="LabelFpsUnit">帧</sys:String>
@@ -132,6 +133,11 @@
     <sys:String x:Key="HomeStateOff">未开启</sys:String>
     <sys:String x:Key="HomeStateDisabled">已禁用</sys:String>
     <sys:String x:Key="HomeStateClosed">已关闭</sys:String>
+    <sys:String x:Key="HomeNetOffline">未连接</sys:String>
+    <sys:String x:Key="HomeDetailModel">型号</sys:String>
+    <sys:String x:Key="HomeRamOneModule">1 根内存</sys:String>
+    <sys:String x:Key="HomePrevItem">上一项</sys:String>
+    <sys:String x:Key="HomeNextItem">下一项</sys:String>
 
     <!-- 16 Check Titles -->
     <sys:String x:Key="ChkFormFactor">设备形态</sys:String>
@@ -423,6 +429,9 @@
     <sys:String x:Key="VerifyDeltaUpMs">升高 {0}%</sys:String>
     <sys:String x:Key="VerifyDeltaDownMs">降低 {0}%</sys:String>
     <sys:String x:Key="VerifyDeltaSame">基本没变</sys:String>
+    <sys:String x:Key="VerifyHelpSame">基本没变</sys:String>
+    <sys:String x:Key="VerifyFailedTitle">测试未能完成</sys:String>
+    <sys:String x:Key="VerifyFailedBody">启动测试时出错，请重试。</sys:String>
     <sys:String x:Key="VerifyMsUnit">{0} 毫秒</sys:String>
     <sys:String x:Key="VerifyResultHelpLine1Fmt">平均帧数{0}，1% Low {1}，综合取两项的平均。</sys:String>
     <sys:String x:Key="VerifyResultHelpBody" xml:space="preserve">1% Low：最慢的 1% 画面平均有多少帧，越高越不卡。&#10;P99 帧时间：99% 的画面都在这个时间内完成，越低越流畅。&#10;显示延迟：一帧从开始处理到显示出来，平均要多久。&#10;显卡帧时间：显卡处理一帧，平均要多久。&#10;处理器帧时间：处理器处理一帧，平均要多久。</sys:String>

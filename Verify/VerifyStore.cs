@@ -1,12 +1,9 @@
 using System;
 using System.Globalization;
 using System.IO;
-using System.Windows;
 using Untweak.Backup;
-using Untweak.Localization;
 using Untweak.Models;
 using Untweak.SystemCheck;
-using Untweak.Views;
 
 namespace Untweak.Verify
 {
@@ -19,33 +16,30 @@ namespace Untweak.Verify
 
         public static VerifyStoreState Load() => _state ??= JsonFile.LoadOrNew<VerifyStoreState>(DefaultFilePath);
 
-        /// <summary>UI thread only. A failed write is reported; the state itself stays usable until the app closes.</summary>
-        public static void Save(VerifyStoreState state)
+        /// <summary>UI thread only. A failed write goes to <paramref name="onError"/>; the state itself stays usable until the app closes.</summary>
+        public static void Save(VerifyStoreState state, Action<Exception>? onError = null)
         {
             _state = state;
             try { JsonFile.SaveAtomic(DefaultFilePath, state); }
-            catch (Exception ex)
-            {
-                UiHelpers.ShowErrorDialog(Application.Current.MainWindow, Loc.Get("VerifySaveFailed"), Loc.Format("VerifySaveFailedBody", ex.Message));
-            }
+            catch (Exception ex) { onError?.Invoke(ex); }
         }
 
-        public static void ClearResults()
+        public static void ClearResults(Action<Exception>? onError = null)
         {
             var state = Load();
             state.Before = null;
             state.After = null;
-            Save(state);
+            Save(state, onError);
         }
 
         public static DateTime GetCurrentBootUtc() =>
             DateTime.UtcNow.AddMilliseconds(-(double)NativeMethods.GetTickCount64());
 
-        public static void MarkRebootPending()
+        public static void MarkRebootPending(Action<Exception>? onError = null)
         {
             var state = Load();
             state.PendingRebootBootUtc = GetCurrentBootUtc().ToString("o");
-            Save(state);
+            Save(state, onError);
         }
 
         public static bool IsRebootStillPending(VerifyStoreState state)

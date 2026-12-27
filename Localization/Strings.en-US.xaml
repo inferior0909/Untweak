@@ -39,6 +39,7 @@
     <sys:String x:Key="BtnCancel">Cancel</sys:String>
     <sys:String x:Key="TagReboot">Restart</sys:String>
     <sys:String x:Key="TagLocked">Locked</sys:String>
+    <sys:String x:Key="HelpButtonName">Help</sys:String>
     <sys:String x:Key="LabelNow">Now</sys:String>
     <sys:String x:Key="LabelRecommended">Rec.</sys:String>
     <sys:String x:Key="LabelFpsUnit">FPS</sys:String>
@@ -132,6 +133,11 @@
     <sys:String x:Key="HomeStateOff">Off</sys:String>
     <sys:String x:Key="HomeStateDisabled">Disabled</sys:String>
     <sys:String x:Key="HomeStateClosed">Off</sys:String>
+    <sys:String x:Key="HomeNetOffline">Offline</sys:String>
+    <sys:String x:Key="HomeDetailModel">Model</sys:String>
+    <sys:String x:Key="HomeRamOneModule">1 module</sys:String>
+    <sys:String x:Key="HomePrevItem">Previous</sys:String>
+    <sys:String x:Key="HomeNextItem">Next</sys:String>
 
     <!-- 16 Check Titles -->
     <sys:String x:Key="ChkFormFactor">Device Type</sys:String>
@@ -423,6 +429,9 @@
     <sys:String x:Key="VerifyDeltaUpMs">{0}% higher</sys:String>
     <sys:String x:Key="VerifyDeltaDownMs">{0}% lower</sys:String>
     <sys:String x:Key="VerifyDeltaSame">No change</sys:String>
+    <sys:String x:Key="VerifyHelpSame">no change</sys:String>
+    <sys:String x:Key="VerifyFailedTitle">Test Failed</sys:String>
+    <sys:String x:Key="VerifyFailedBody">An error occurred while running the test.</sys:String>
     <sys:String x:Key="VerifyMsUnit">{0} ms</sys:String>
     <sys:String x:Key="VerifyResultHelpLine1Fmt">Average FPS {0}, 1% Low {1}. Overall is the average of the two.</sys:String>
     <sys:String x:Key="VerifyResultHelpBody" xml:space="preserve">1% Low: average FPS of the slowest 1% of frames. Higher means less stutter.&#10;P99 frame time: 99% of frames finish within this time. Lower is smoother.&#10;Display latency: average time from the start of a frame until you see it.&#10;GPU frame time: average time the GPU spends on one frame.&#10;CPU frame time: average time the CPU spends on one frame.</sys:String>

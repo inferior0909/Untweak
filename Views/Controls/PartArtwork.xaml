@@ -1,0 +1,114 @@
+<!-- The six hardware drawings, one template per part. Each fills the lower right corner of its card.
+     The negative margins cut off the empty left side, where the text of the card goes. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Three shades from light to dark, and the card behind the drawing. A selected card swaps them all. -->
+    <Style x:Key="Shade1" TargetType="Shape">
+        <Setter Property="Fill" Value="{DynamicResource PartArt1}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsSelected}" Value="True"><Setter Property="Fill" Value="{DynamicResource PartArtInv1}" /></DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="Shade2" TargetType="Shape">
+        <Setter Property="Fill" Value="{DynamicResource PartArt2}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsSelected}" Value="True"><Setter Property="Fill" Value="{DynamicResource PartArtInv2}" /></DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="Shade3" TargetType="Shape">
+        <Setter Property="Fill" Value="{DynamicResource PartArt3}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsSelected}" Value="True"><Setter Property="Fill" Value="{DynamicResource PartArtInv3}" /></DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="CardShade" TargetType="Shape">
+        <Setter Property="Fill" Value="{DynamicResource sheet}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsSelected}" Value="True"><Setter Property="Fill" Value="{DynamicResource inv}" /></DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <Geometry x:Key="FanBlade">M-5 -8C-13 -16 -15 -27 -9 -34C0 -37 9 -36 15 -32C6 -28 3 -19 5 -8z</Geometry>
+
+    <ControlTemplate x:Key="Fan">
+        <Canvas>
+            <Canvas.RenderTransform><ScaleTransform ScaleX="1.02" ScaleY="1.02" /></Canvas.RenderTransform>
+            <Ellipse Canvas.Left="-40" Canvas.Top="-40" Width="80" Height="80" Style="{StaticResource Shade1}" />
+            <Path Data="{StaticResource FanBlade}" Style="{StaticResource Shade3}" />
+            <Path Data="{StaticResource FanBlade}" Style="{StaticResource Shade3}"><Path.RenderTransform><RotateTransform Angle="51.4" /></Path.RenderTransform></Path>
+            <Path Data="{StaticResource FanBlade}" Style="{StaticResource Shade3}"><Path.RenderTransform><RotateTransform Angle="102.9" /></Path.RenderTransform></Path>
+            <Path Data="{StaticResource FanBlade}" Style="{StaticResource Shade3}"><Path.RenderTransform><RotateTransform Angle="154.3" /></Path.RenderTransform></Path>
+            <Path Data="{StaticResource FanBlade}" Style="{StaticResource Shade3}"><Path.RenderTransform><RotateTransform Angle="205.7" /></Path.RenderTransform></Path>
+            <Path Data="{StaticResource FanBlade}" Style="{StaticResource Shade3}"><Path.RenderTransform><RotateTransform Angle="257.1" /></Path.RenderTransform></Path>
+            <Path Data="{StaticResource FanBlade}" Style="{StaticResource Shade3}"><Path.RenderTransform><RotateTransform Angle="308.6" /></Path.RenderTransform></Path>
+            <Ellipse Canvas.Left="-9" Canvas.Top="-9" Width="18" Height="18" Style="{StaticResource Shade3}" />
+        </Canvas>
+    </ControlTemplate>
+
+    <DataTemplate x:Key="GpuArt">
+        <Canvas Width="379" Height="168" Margin="-150,0,0,0">
+            <Rectangle Canvas.Left="150" Canvas.Top="34" Width="8" Height="124" RadiusX="2" RadiusY="2" Style="{StaticResource Shade3}" />
+            <Rectangle Canvas.Left="158" Canvas.Top="46" Width="260" Height="102" RadiusX="12" RadiusY="12" Style="{StaticResource Shade2}" />
+            <Rectangle Canvas.Left="196" Canvas.Top="148" Width="120" Height="10" RadiusX="2" RadiusY="2" Style="{StaticResource Shade3}" />
+            <Control Canvas.Left="214" Canvas.Top="97" Template="{StaticResource Fan}" Focusable="False" />
+            <Control Canvas.Left="318" Canvas.Top="97" Template="{StaticResource Fan}" Focusable="False" />
+        </Canvas>
+    </DataTemplate>
+
+    <DataTemplate x:Key="CpuArt">
+        <Canvas Width="185" Height="168" Margin="-92,0,0,0">
+            <!-- Pins along the top and the left -->
+            <Rectangle Canvas.Left="118" Canvas.Top="86" Width="8" Height="14" RadiusX="2" RadiusY="2" Style="{StaticResource Shade3}" />
+            <Rectangle Canvas.Left="136" Canvas.Top="86" Width="8" Height="14" RadiusX="2" RadiusY="2" Style="{StaticResource Shade3}" />
+            <Rectangle Canvas.Left="154" Canvas.Top="86" Width="8" Height="14" RadiusX="2" RadiusY="2" Style="{StaticResource Shade3}" />
+            <Rectangle Canvas.Left="172" Canvas.Top="86" Width="8" Height="14" RadiusX="2" RadiusY="2" Style="{StaticResource Shade3}" />
+            <Rectangle Canvas.Left="94" Canvas.Top="110" Width="14" Height="8" RadiusX="2" RadiusY="2" Style="{StaticResource Shade3}" />
+            <Rectangle Canvas.Left="94" Canvas.Top="128" Width="14" Height="8" RadiusX="2" RadiusY="2" Style="{StaticResource Shade3}" />
+            <Rectangle Canvas.Left="94" Canvas.Top="146" Width="14" Height="8" RadiusX="2" RadiusY="2" Style="{StaticResource Shade3}" />
+            <Rectangle Canvas.Left="94" Canvas.Top="164" Width="14" Height="8" RadiusX="2" RadiusY="2" Style="{StaticResource Shade3}" />
+            <Rectangle Canvas.Left="104" Canvas.Top="96" Width="110" Height="110" RadiusX="10" RadiusY="10" Style="{StaticResource Shade2}" />
+            <Rectangle Canvas.Left="122" Canvas.Top="114" Width="90" Height="90" RadiusX="6" RadiusY="6" Style="{StaticResource Shade1}" />
+        </Canvas>
+    </DataTemplate>
+
+    <DataTemplate x:Key="RamArt">
+        <Canvas Width="185" Height="168" Margin="-92,0,0,0">
+            <Rectangle Canvas.Left="108" Canvas.Top="50" Width="26" Height="140" RadiusX="4" RadiusY="4" Style="{StaticResource Shade2}" />
+            <Rectangle Canvas.Left="114" Canvas.Top="62" Width="14" Height="24" RadiusX="2" RadiusY="2" Style="{StaticResource Shade3}" />
+            <Rectangle Canvas.Left="114" Canvas.Top="94" Width="14" Height="24" RadiusX="2" RadiusY="2" Style="{StaticResource Shade3}" />
+            <Rectangle Canvas.Left="114" Canvas.Top="126" Width="14" Height="24" RadiusX="2" RadiusY="2" Style="{StaticResource Shade3}" />
+            <Rectangle Canvas.Left="144" Canvas.Top="50" Width="26" Height="140" RadiusX="4" RadiusY="4" Style="{StaticResource Shade2}" />
+            <Rectangle Canvas.Left="150" Canvas.Top="62" Width="14" Height="24" RadiusX="2" RadiusY="2" Style="{StaticResource Shade3}" />
+            <Rectangle Canvas.Left="150" Canvas.Top="94" Width="14" Height="24" RadiusX="2" RadiusY="2" Style="{StaticResource Shade3}" />
+            <Rectangle Canvas.Left="150" Canvas.Top="126" Width="14" Height="24" RadiusX="2" RadiusY="2" Style="{StaticResource Shade3}" />
+        </Canvas>
+    </DataTemplate>
+
+    <DataTemplate x:Key="MonitorArt">
+        <Canvas Width="379" Height="168" Margin="-150,0,0,0">
+            <Rectangle Canvas.Left="176" Canvas.Top="40" Width="260" Height="150" RadiusX="12" RadiusY="12" Style="{StaticResource Shade2}" />
+            <Rectangle Canvas.Left="186" Canvas.Top="50" Width="240" Height="140" RadiusX="5" RadiusY="5" Style="{StaticResource Shade1}" />
+            <Path Data="M250 170L330 50h34L284 170z M300 170L380 50h10L310 170z" Style="{StaticResource Shade2}" />
+        </Canvas>
+    </DataTemplate>
+
+    <DataTemplate x:Key="DiskArt">
+        <Canvas Width="379" Height="168" Margin="-150,0,0,0">
+            <Rectangle Canvas.Left="150" Canvas.Top="90" Width="260" Height="52" RadiusX="6" RadiusY="6" Style="{StaticResource Shade2}" />
+            <Rectangle Canvas.Left="168" Canvas.Top="102" Width="56" Height="28" RadiusX="3" RadiusY="3" Style="{StaticResource Shade3}" />
+            <Rectangle Canvas.Left="236" Canvas.Top="102" Width="56" Height="28" RadiusX="3" RadiusY="3" Style="{StaticResource Shade3}" />
+            <Rectangle Canvas.Left="304" Canvas.Top="102" Width="34" Height="28" RadiusX="3" RadiusY="3" Style="{StaticResource Shade1}" />
+            <Path Data="M150 108a8 8 0 0 1 0 16z" Style="{StaticResource CardShade}" />
+        </Canvas>
+    </DataTemplate>
+
+    <DataTemplate x:Key="NetArt">
+        <Canvas Width="185" Height="168" Margin="-92,0,0,0">
+            <Rectangle Canvas.Left="92" Canvas.Top="76" Width="116" Height="116" RadiusX="12" RadiusY="12" Style="{StaticResource Shade2}" />
+            <Path Data="M108 176v-52h14v-12h14v-12h40v80z" Style="{StaticResource Shade1}" />
+            <Path Data="M123.5 150h5v26h-5z M135.5 150h5v26h-5z M147.5 150h5v26h-5z M159.5 150h5v26h-5z" Style="{StaticResource Shade3}" />
+        </Canvas>
+    </DataTemplate>
+
+</ResourceDictionary>

@@ -1,5 +1,10 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+                    xmlns:conv="clr-namespace:Untweak.Views.Converters">
+
+    <conv:ShowConverter x:Key="Show" />
+    <conv:MatchConverter x:Key="Match" />
 
     <FontFamily x:Key="AppFont">Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI</FontFamily>
 
@@ -230,7 +235,7 @@
         </Setter>
     </Style>
 
-    <!-- List Row Button (transparent default; code sets sheet/well when selected) -->
+    <!-- List Row Button (transparent; each list sets its own color for the selected row) -->
     <Style x:Key="ListRowButton" TargetType="Button">
         <Setter Property="FocusVisualStyle" Value="{StaticResource UntweakFocusVisual}" />
         <Setter Property="Background" Value="Transparent" />
@@ -362,15 +367,21 @@
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
-    <!-- Option Tile Button (code sets inv/well & foreground) -->
+    <!-- Option Tile Button. What it shows needs an IsSelected property. -->
     <Style x:Key="OptionTileButton" TargetType="Button" BasedOn="{StaticResource FlatButtonBase}">
         <Setter Property="Background" Value="{DynamicResource well}" />
         <Setter Property="Foreground" Value="{DynamicResource ink}" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                <Setter Property="Background" Value="{DynamicResource inv}" />
+                <Setter Property="Foreground" Value="{DynamicResource onInv}" />
+            </DataTrigger>
+        </Style.Triggers>
     </Style>
 
-    <!-- Tile Card Button (code sets inv/sheet) -->
+    <!-- Tile Card Button -->
     <Style x:Key="TileCardButton" TargetType="Button" BasedOn="{StaticResource OptionTileButton}">
         <Setter Property="Background" Value="{DynamicResource sheet}" />
         <Setter Property="Border.CornerRadius" Value="16" />
@@ -479,6 +490,82 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <!-- Small tag: "Restart", "Locked", "Rec." -->
+    <Style x:Key="Pill" TargetType="Label">
+        <Setter Property="Background" Value="{DynamicResource TagRebootBg}" />
+        <Setter Property="Foreground" Value="{DynamicResource warn}" />
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Label">
+                    <Border Background="{TemplateBinding Background}" CornerRadius="8" Padding="10,2">
+                        <ContentPresenter />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Line icons drawn in the color of the surrounding text -->
+    <Style x:Key="LineIcon" TargetType="Path">
+        <Setter Property="Stroke" Value="{Binding (TextElement.Foreground), RelativeSource={RelativeSource Self}}" />
+        <Setter Property="StrokeThickness" Value="1.8" />
+        <Setter Property="StrokeStartLineCap" Value="Round" />
+        <Setter Property="StrokeEndLineCap" Value="Round" />
+        <Setter Property="StrokeLineJoin" Value="Round" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- Bar filled from the left. Its value goes from 0 to 1. -->
+    <Style x:Key="Bar" TargetType="ProgressBar">
+        <Setter Property="Maximum" Value="1" />
+        <Setter Property="Height" Value="8" />
+        <Setter Property="Background" Value="Transparent" />
+        <!-- Tag is the corner radius -->
+        <Setter Property="Tag"><Setter.Value><CornerRadius>4</CornerRadius></Setter.Value></Setter>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ProgressBar">
+                    <Grid>
+                        <Border x:Name="PART_Track" Background="{TemplateBinding Background}" CornerRadius="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue=0}" />
+                        <Border x:Name="PART_Indicator" Background="{TemplateBinding Foreground}" CornerRadius="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue=0}" HorizontalAlignment="Left" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Dialogs. A glass frame other than 0 is what makes Windows draw the shadow. -->
+    <Style x:Key="DialogWindow" TargetType="Window">
+        <Setter Property="Background" Value="{DynamicResource sheet}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource desk}" />
+        <Setter Property="FontFamily" Value="{StaticResource AppFont}" />
+        <Setter Property="ShowInTaskbar" Value="False" />
+        <Setter Property="UseLayoutRounding" Value="True" />
+        <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
+        <Setter Property="shell:WindowChrome.WindowChrome">
+            <Setter.Value>
+                <shell:WindowChrome CaptionHeight="56" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False" />
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="DialogTitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="22" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Foreground" Value="{DynamicResource ink}" />
+        <Setter Property="Margin" Value="0,0,0,12" />
+    </Style>
+
+    <Style x:Key="DialogBody" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="LineHeight" Value="22" />
+        <Setter Property="Foreground" Value="{DynamicResource mute}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
 
 </ResourceDictionary>

@@ -14,6 +14,7 @@ using Untweak.SystemCheck;
 using Untweak.Tweaks.Gpu;
 using Untweak.Tweaks.Windows;
 using Untweak.Verify;
+using Untweak.ViewModels;
 using Untweak.Views;
 
 namespace Untweak
@@ -355,7 +356,7 @@ namespace Untweak
                 adminPart.Count == 2 && userPart.Count == 1 && userPart.ContainsKey(WindowsTweaks.IdMouseAccel) && deadLogs.Count == 3 && deadLogs.All(l => !l.Success),
                 $"admin=[{string.Join(",", adminPart.Keys)}] user=[{string.Join(",", userPart.Keys)}] failed={deadLogs.Count}");
             // CPU families by name, laptop X3D and i5 without efficiency cores included
-            string[] x3dYes = { "AMD Ryzen 9 7950X3D 16-Core Processor", "AMD Ryzen 9 7945HX3D with Radeon Graphics", "AMD Ryzen 9 9955HX3D 16-Core Processor" };
+            string[] x3dYes = { "AMD Ryzen 9 9950X3D 16-Core Processor", "AMD Ryzen 9 7950X3D 16-Core Processor", "AMD Ryzen 9 7945HX3D with Radeon Graphics", "AMD Ryzen 9 9955HX3D 16-Core Processor" };
             string[] hybridYes = { "12th Gen Intel(R) Core(TM) i5-12600K", "12th Gen Intel(R) Core(TM) i5-12450H", "12th Gen Intel(R) Core(TM) i5-1240P", "13th Gen Intel(R) Core(TM) i5-13400F", "Intel(R) Core(TM) Ultra 7 265KF", "Intel(R) Core(TM) 7 240H", "12th Gen Intel(R) Core(TM) i3-1215U" };
             string[] hybridNo = { "12th Gen Intel(R) Core(TM) i5-12400F", "12th Gen Intel(R) Core(TM) i5-12490F", "Intel(R) Core(TM) i7-10700K", "12th Gen Intel(R) Core(TM) i3-12100F" };
             var badCpus = x3dYes.Where(n => !SystemChecker.IsDualCcdX3D(n))
@@ -363,6 +364,18 @@ namespace Untweak
                 .Concat(hybridYes.Where(n => !SystemChecker.IsHybridCore(n)))
                 .Concat(hybridNo.Where(SystemChecker.IsHybridCore)).ToList();
             Check("Cpu.NamePatterns", badCpus.Count == 0, $"bad=[{string.Join(",", badCpus)}]");
+            var cpuNames = new Dictionary<string, string>
+            {
+                ["AMD Ryzen 9 9950X3D 16-Core Processor"] = "Ryzen 9 9950X3D",
+                ["AMD Ryzen 9 7945HX3D with Radeon Graphics"] = "Ryzen 9 7945HX3D",
+                ["AMD Ryzen 7 7840HS w/ Radeon 780M Graphics"] = "Ryzen 7 7840HS",
+                ["AMD Ryzen Threadripper PRO 5995WX 64-Cores"] = "Ryzen Threadripper PRO 5995WX",
+                ["AMD FX(tm)-8350 Eight-Core Processor"] = "FX-8350",
+                ["Intel(R) Core(TM) Ultra 7 265KF"] = "Ultra 7 265KF",
+                ["Intel(R) Xeon(R) CPU E5-2680 v4 @ 2.40GHz"] = "Intel(R) Xeon(R) CPU E5-2680 v4 @ 2.40GHz"
+            };
+            var badNames = cpuNames.Where(n => SystemChecker.ShortenCpuName(n.Key) != n.Value).Select(n => SystemChecker.ShortenCpuName(n.Key)).ToList();
+            Check("Cpu.ShortNames", badNames.Count == 0, $"bad=[{string.Join(",", badNames)}]");
 
             const string NtfsOn = "NTFS DisableDeleteNotify = 0  (Enabled)\r\nReFS DisableDeleteNotify = ";
             Check("Rebar.OnlySupportedCards",
@@ -575,9 +588,12 @@ namespace Untweak
                 "HomeVrrGuideNv", "HomeVrrGuideAmd", "HomeVrrGuideOther", "HomeRestoreGuide", "TipNvidiaAppGuide", "TwWinGameBarShortcutHelp", "TwNvVsyncHelp",
                 "TwNvScalingHelp", "TwNvScalingDeviceHelp", "TwNvTexHelp", "TwNvVkHelp", "VerifyMeasureHelp", "VerifyResultHelpBody"
             };
-            int Paragraphs(ResourceDictionary dict, string key) => UiHelpers.SplitParagraphs(dict[key]?.ToString()).Count;
+            int Paragraphs(ResourceDictionary dict, string key) => DisplayText.SplitParagraphs(dict[key]?.ToString()).Count;
             var badBreaks = multiLine.Where(k => Paragraphs(zhDict, k) < 2 || Paragraphs(zhDict, k) != Paragraphs(enDict, k)).ToList();
             Check("HelpPopup.PreservedLineBreaks", badBreaks.Count == 0, $"bad=[{string.Join(",", badBreaks)}]");
+
+            // What the pages do with clicks and with newly read data
+            ViewModelChecks.Run(Check);
 
             lines.Add($"[INFO] OS={profile.OsCaption} Desktop={profile.IsDesktop} Fresh={profile.IsFreshInstall}");
             lines.Add($"[INFO] CPU={profile.CpuShortName} DualCcdX3D={profile.IsAmdDualCcdX3D} IntelHybrid={profile.IsIntelHybrid}");

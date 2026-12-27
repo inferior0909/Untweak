@@ -1,0 +1,78 @@
+<UserControl x:Class="Untweak.Views.Controls.HelpButton"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Name="Root"
+             Width="32"
+             Height="32"
+             VerticalAlignment="Center">
+    <Grid>
+        <Button x:Name="Trigger"
+                AutomationProperties.Name="{DynamicResource HelpButtonName}"
+                Click="Trigger_Click"
+                MouseEnter="Trigger_MouseEnter"
+                MouseLeave="Trigger_MouseLeave"
+                GotKeyboardFocus="Trigger_GotKeyboardFocus"
+                LostKeyboardFocus="Trigger_LostKeyboardFocus">
+            <Button.Style>
+                <Style TargetType="Button" BasedOn="{StaticResource HelpCircleButton}">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding OnPage, ElementName=Root}" Value="True">
+                            <Setter Property="Background" Value="{DynamicResource hover}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Button.Style>
+        </Button>
+
+        <Popup x:Name="Bubble" AllowsTransparency="True" Placement="Custom" PopupAnimation="Fade">
+            <!-- The margin leaves room for the shadow -->
+            <Grid x:Name="BubbleRoot" Margin="32,4,32,42">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="8" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Polygon x:Name="Arrow"
+                         Points="0,8 8,0 16,8"
+                         Fill="{DynamicResource bub}"
+                         HorizontalAlignment="Left" />
+                <Border x:Name="BubbleBody"
+                        Grid.Row="1"
+                        Background="{DynamicResource bub}"
+                        CornerRadius="12"
+                        Padding="18,14,18,15"
+                        HorizontalAlignment="Left">
+                    <Border.Effect>
+                        <DropShadowEffect Color="Black" BlurRadius="36" ShadowDepth="14" Direction="270" Opacity="0.3" />
+                    </Border.Effect>
+                    <StackPanel TextBlock.FontSize="16" TextBlock.LineHeight="25.6" TextBlock.LineStackingStrategy="BlockLineHeight">
+                        <TextBlock Text="{Binding Help.HeaderLine, ElementName=Root}"
+                                   Foreground="{DynamicResource BubTitleFg}"
+                                   TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="FontWeight" Value="Normal" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Help.IsHeaderBold, ElementName=Root}" Value="True">
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <ItemsControl ItemsSource="{Binding Help.BodyLines, ElementName=Root}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Mode=OneWay}"
+                                               FontWeight="Normal"
+                                               Foreground="{DynamicResource BubBodyFg}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,6,0,0" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Popup>
+    </Grid>
+</UserControl>
