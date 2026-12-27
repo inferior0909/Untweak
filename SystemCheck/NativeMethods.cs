@@ -99,8 +99,6 @@ namespace Untweak.SystemCheck
 
         public const int ENUM_CURRENT_SETTINGS = -1;
 
-        public const uint CM_GETIDLIST_FILTER_PRESENT = 0x00000100;
-        public const uint CM_GETIDLIST_FILTER_CLASS = 0x00000200;
         public const uint ALLOC_LOG_CONF = 0x00000002;
         public const uint ResType_MemLarge = 0x00000007;
 
@@ -274,12 +272,6 @@ namespace Untweak.SystemCheck
 
         [DllImport("kernel32.dll")]
         public static extern IntPtr LocalFree(IntPtr hMem);
-
-        [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
-        public static extern uint CM_Get_Device_ID_List_SizeW(out uint pulLen, string? pszFilter, uint ulFlags);
-
-        [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
-        public static extern uint CM_Get_Device_ID_ListW(string? pszFilter, char[] buffer, uint bufferLen, uint ulFlags);
 
         [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
         public static extern uint CM_Locate_DevNodeW(out uint pdnDevInst, string pDeviceID, uint ulFlags);

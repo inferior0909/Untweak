@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using Untweak.Localization;
 using Untweak.Models;
 using static Untweak.Models.TweakOperationLog;
 using Untweak.SystemCheck;
@@ -13,9 +14,6 @@ namespace Untweak.Backup
 {
     public static class ElevationWorker
     {
-        // Same rule as Loc: any language other than English is Chinese
-        private static bool IsChinese(string language) => language != "en-US";
-
         private static bool NeedsAdmin(string id) => GpuTweaks.IsGpuTweakId(id) || WindowsTweaks.RequiresAdmin(id);
 
         public static WorkerResponse Execute(WorkerRequest req, out bool canceledUac)
@@ -27,7 +25,7 @@ namespace Untweak.Backup
                 try
                 {
                     var snapshot = BackupStore.LoadStrict(req.BackupFilePath);
-                    req.TweakIds = BackupStore.RestoreAllIds(snapshot, SystemChecker.RunAll(IsChinese(req.Language)), logs);
+                    req.TweakIds = BackupStore.RestoreAllIds(snapshot, SystemChecker.RunAll(Loc.IsChinese(req.Language)), logs);
                 }
                 catch (Exception ex) { return Failed(req, ex.Message); }
             }
@@ -102,12 +100,34 @@ namespace Untweak.Backup
             }
         }
 
+        // The elevated process writes where its command line says, so accept only the files this app names
+        internal static bool ValidWorkerPaths(string reqPath, string resPath)
+        {
+            const StringComparison cmp = StringComparison.OrdinalIgnoreCase;
+            bool Matches(string path, string prefix)
+            {
+                string name = Path.GetFileName(path);
+                return name.StartsWith(prefix, cmp) && name.EndsWith(".json", cmp) &&
+                    path.IndexOf(':', Path.GetPathRoot(path).Length) < 0;
+            }
+
+            return Matches(reqPath, "untweak_req_") && Matches(resPath, "untweak_res_") &&
+                string.Equals(Path.GetDirectoryName(reqPath), Path.GetDirectoryName(resPath), cmp);
+        }
+
+        // Any profile is fine: the caller's may differ from the elevated account's
+        internal static bool ValidBackupPath(string path) =>
+            Path.GetFullPath(path).EndsWith(@"\Untweak\backup_snapshot.json", StringComparison.OrdinalIgnoreCase);
+
         public static int RunWorkerMain(string reqPath, string resPath)
         {
             try
             {
+                reqPath = Path.GetFullPath(reqPath);
+                resPath = Path.GetFullPath(resPath);
+                if (!ValidWorkerPaths(reqPath, resPath)) return 2;
                 var req = JsonFile.Read<WorkerRequest>(reqPath);
-                if (req == null) return 2;
+                if (req == null || !ValidBackupPath(req.BackupFilePath)) return 2;
                 var resp = ExecuteInProcess(req);
                 JsonFile.SaveAtomic(resPath, resp);
                 return resp.Success ? 0 : 1;
@@ -120,7 +140,7 @@ namespace Untweak.Backup
 
         public static WorkerResponse ExecuteInProcess(WorkerRequest req)
         {
-            bool zh = IsChinese(req.Language);
+            bool zh = Loc.IsChinese(req.Language);
             string? backupPath = string.IsNullOrWhiteSpace(req.BackupFilePath) ? null : req.BackupFilePath;
             var logs = new List<TweakOperationLog>();
 

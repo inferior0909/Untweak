@@ -130,6 +130,7 @@
                                 </Style>
                             </StackPanel.Resources>
                             <TextBlock Text="{Binding Warning}" Visibility="{Binding Warning, Converter={StaticResource Show}}" />
+                            <TextBlock Text="{Binding OutdatedNote}" Visibility="{Binding OutdatedNote, Converter={StaticResource Show}}" />
                             <TextBlock Visibility="{Binding ShowChangedWarning, Converter={StaticResource Show}}"><Run Text="{Binding ChangedWarningStart, Mode=OneWay}" /><Run Text="{DynamicResource VerifyChangedWarnBold}" FontWeight="Bold" /><Run Text="{DynamicResource VerifyChangedWarnPost}" /></TextBlock>
                             <TextBlock Text="{Binding FirstLine}" />
                             <TextBlock><Run Text="{DynamicResource VerifyBeforeLine2Pre}" /><Run Text="{DynamicResource VerifyBeforeLine2Bold1}" FontWeight="Bold" /><Run Text="{DynamicResource VerifyBeforeLine2Mid}" /><Run Text="{DynamicResource VerifyBeforeLine2Bold2}" FontWeight="Bold" /><Run Text="{DynamicResource VerifyBeforeLine2Post}" /></TextBlock>
@@ -139,12 +140,12 @@
 
                     <StackPanel Grid.Row="2" Orientation="Horizontal">
                         <Button Style="{StaticResource BigSecondary}" MinWidth="180" Content="{DynamicResource BtnCancelTest}" Command="{Binding CancelCommand}"
-                                Visibility="{Binding CanCancel, Converter={StaticResource Show}}" />
+                                Visibility="{Binding IsTestActive, Converter={StaticResource Show}}" />
                         <StackPanel Orientation="Horizontal" IsEnabled="{Binding CanStart}">
                             <StackPanel.Style>
                                 <Style TargetType="StackPanel">
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding CanCancel}" Value="True">
+                                        <DataTrigger Binding="{Binding IsTestActive}" Value="True">
                                             <Setter Property="Visibility" Value="Collapsed" />
                                         </DataTrigger>
                                     </Style.Triggers>
@@ -164,7 +165,7 @@
                             </Button>
                             <Button Style="{StaticResource BigSecondary}" Padding="20,0" Content="{DynamicResource BtnRestoreAll}" Command="{Binding RestoreAllCommand}" Margin="8,0,0,0"
                                     Visibility="{Binding ShowRestoreAll, Converter={StaticResource Show}}" />
-                            <Button Style="{StaticResource BigSecondary}" Padding="20,0" Content="{DynamicResource BtnSeeResults}" Command="{Binding SeeResultsCommand}" Margin="8,0,0,0"
+                            <Button Style="{StaticResource BigSecondary}" Padding="20,0" Content="{Binding SeeResultsText}" Command="{Binding SeeResultsCommand}" Margin="8,0,0,0"
                                     Visibility="{Binding HasResults, Converter={StaticResource Show}}" />
                         </StackPanel>
                     </StackPanel>
@@ -175,7 +176,10 @@
                         <Style TargetType="Border">
                             <Setter Property="Background" Value="{DynamicResource well}" />
                             <Style.Triggers>
-                                <DataTrigger Binding="{Binding CanCancel}" Value="True">
+                                <DataTrigger Binding="{Binding IsWaitingKey}" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource inv}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding IsRunning}" Value="True">
                                     <Setter Property="Background" Value="{DynamicResource inv}" />
                                 </DataTrigger>
                             </Style.Triggers>
@@ -290,7 +294,7 @@
                     </StackPanel.Style>
                     <Button Style="{StaticResource BigPrimary}" Content="{DynamicResource NavWindows}" Command="{Binding OpenWindowsPageCommand}" />
                     <Button Style="{StaticResource BigPrimary}" Content="{DynamicResource NavGpu}" Command="{Binding OpenGpuPageCommand}" Margin="8,0,0,0" />
-                    <Button Style="{StaticResource BigSecondary}" Content="{DynamicResource BtnSeeResults}" Command="{Binding SeeResultsCommand}" Margin="8,0,0,0"
+                    <Button Style="{StaticResource BigSecondary}" Content="{Binding SeeResultsText}" Command="{Binding SeeResultsCommand}" Margin="8,0,0,0"
                             Visibility="{Binding HasResults, Converter={StaticResource Show}}" />
                 </StackPanel>
 
@@ -300,7 +304,7 @@
                 <StackPanel Grid.Row="3" Orientation="Horizontal" Visibility="{Binding HasDirtyItems, Converter={StaticResource Show}}">
                     <Button Style="{StaticResource ApplyButton}" Height="52" FontSize="17" Content="{Binding ApplyText}" Command="{Binding ApplyCommand}" IsEnabled="{Binding Main.IsIdle}" />
                     <Button Style="{StaticResource BigSecondary}" Content="{DynamicResource BtnContinueChanging}" Command="{Binding OpenWindowsPageCommand}" Margin="8,0,0,0" />
-                    <Button Style="{StaticResource BigSecondary}" Content="{DynamicResource BtnSeeResults}" Command="{Binding SeeResultsCommand}" Margin="8,0,0,0"
+                    <Button Style="{StaticResource BigSecondary}" Content="{Binding SeeResultsText}" Command="{Binding SeeResultsCommand}" Margin="8,0,0,0"
                             Visibility="{Binding HasResults, Converter={StaticResource Show}}" />
                 </StackPanel>
             </Grid>
@@ -348,6 +352,7 @@
             <Grid Style="{StaticResource CardContent}">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
                 <Grid x:Name="ResultHeader" Margin="0,-8,0,0">
@@ -361,13 +366,27 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="{Binding Verdict}" FontSize="36" FontWeight="Bold" LineHeight="45" LineStackingStrategy="BlockLineHeight"
-                                   Foreground="{DynamicResource ink}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                   Foreground="{DynamicResource ink}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <!-- A whole sentence; cut off, it would lose the advice at its end -->
+                                        <DataTrigger Binding="{Binding IsDataInsufficient}" Value="True">
+                                            <Setter Property="TextWrapping" Value="Wrap" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                         <controls:HelpButton Grid.Column="1" Help="{Binding ResultHelp}" MaxBubbleWidth="440" AlignTarget="{Binding ElementName=ResultHeader}" Margin="12,0,0,0" />
                     </Grid>
                     <Button Grid.Column="1" Style="{StaticResource BigSecondary}" Content="{DynamicResource BtnTestAgain}" Command="{Binding TestAgainCommand}" Margin="12,0,0,0" />
                 </Grid>
 
-                <Grid Grid.Row="1" Grid.IsSharedSizeScope="True" Margin="0,14,0,12">
+                <TextBlock Grid.Row="1" Text="{Binding OutdatedNote}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource ink}" TextWrapping="Wrap"
+                           Margin="0,10,0,0" Visibility="{Binding OutdatedNote, Converter={StaticResource Show}}" />
+
+                <Grid Grid.Row="2" Grid.IsSharedSizeScope="True" Margin="0,14,0,12">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="34" />
                         <RowDefinition Height="*" MaxHeight="312" />

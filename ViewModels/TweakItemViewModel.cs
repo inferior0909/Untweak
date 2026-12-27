@@ -83,10 +83,10 @@ namespace Untweak.ViewModels
 
         // --- Slider
 
-        public int NotchIndex
+        public double NotchIndex
         {
             get => DisplayText.SpeedToNotchIndex(int.TryParse(SelectedValue, out int speed) ? speed : 10);
-            set { if (value != NotchIndex) SelectedValue = DisplayText.ClassicMouseSpeedNotches[value].ToString(); }
+            set { if (value != NotchIndex) SelectedValue = DisplayText.ClassicMouseSpeedNotches[(int)Math.Round(value)].ToString(); }
         }
 
         // --- Options. A null value stands for the custom frame rate.
@@ -160,5 +160,14 @@ namespace Untweak.ViewModels
         public bool IsSelected => _item.IsOptionSelected(Value);
         public bool IsCurrent => _item.IsOptionCurrent(Value);
         public bool IsRecommended => _item.IsOptionRecommended(Value);
+
+        /// <summary>The label plus what sighted users see from the color and the tags. In the name, so that a change is announced.</summary>
+        public string SpokenName => string.Join(", ", new[]
+        {
+            Label,
+            IsSelected ? Loc.Get("SpokenSelected") : null,
+            IsCurrent ? Loc.Get("LabelNow") : null,
+            IsRecommended ? Loc.Get("SpokenRecommended") : null
+        }.Where(part => part != null));
     }
 }

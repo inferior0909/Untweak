@@ -26,6 +26,8 @@ namespace Untweak.ViewModels
     public sealed class MainViewModel : ObservableObject
     {
         private readonly List<TweakOperationLog> _lastLogs = new List<TweakOperationLog>();
+        private readonly Func<bool, SystemProfile> _runChecks;
+        private bool _checkFailed;
         private string _shownBackupErrors = string.Empty;
         private AppTab _activeTab;
         private bool _isBusy;
@@ -33,6 +35,8 @@ namespace Untweak.ViewModels
 
         public IDialogService Dialogs { get; }
         public SystemProfile Profile { get; private set; } = new SystemProfile();
+        internal bool HasCheckResults => Profile.Checks.Count > 0; // False until the first check is done
+        internal string NoResultsTitle => Loc.Get(_checkFailed ? "CheckFailedTitle" : "HomeCheckingTitle");
         public int BackupCount { get; private set; }
         public int RestoreCount { get; private set; }
 
@@ -44,12 +48,14 @@ namespace Untweak.ViewModels
         public ICommand ToggleThemeCommand { get; }
         public ICommand ToggleLanguageCommand { get; }
 
-        public MainViewModel(IDialogService dialogs)
+        /// <param name="runChecks">Only for the self-check, to make reading the system fail.</param>
+        public MainViewModel(IDialogService dialogs, Func<bool, SystemProfile>? runChecks = null)
         {
             Dialogs = dialogs;
+            _runChecks = runChecks ?? SystemChecker.RunAll;
             CheckPage = new SystemCheckViewModel(this);
-            WindowsPage = new TweaksPageViewModel(this, TweaksPageMode.Windows);
-            GpuPage = new TweaksPageViewModel(this, TweaksPageMode.Gpu);
+            WindowsPage = new TweaksPageViewModel(this, isGpu: false);
+            GpuPage = new TweaksPageViewModel(this, isGpu: true);
             VerifyPage = new VerifyViewModel(this);
 
             ToggleThemeCommand = new RelayCommand(() =>
@@ -65,7 +71,7 @@ namespace Untweak.ViewModels
             });
             Loc.LanguageChanged += (_, __) =>
             {
-                if (Profile.Checks.Count > 0) SystemChecker.BuildCheckCards(Profile, Loc.IsZh);
+                if (HasCheckResults) SystemChecker.BuildCheckCards(Profile, Loc.IsZh);
                 CheckPage.Load();
                 WindowsPage.Refresh();
                 GpuPage.Refresh();
@@ -119,9 +125,22 @@ namespace Untweak.ViewModels
         public async Task RefreshStateAsync()
         {
             if (IsBusy) return;
+            SetCheckFailed(false);
             IsBusy = true;
             try { await RefreshStateAsync(Array.Empty<TweakOperationLog>()); }
+            catch (Exception ex)
+            {
+                SetCheckFailed(true);
+                Dialogs.ShowError(Loc.Get("CheckFailedTitle"), Loc.Format("CheckFailedBody", ex.Message));
+            }
             finally { IsBusy = false; }
+        }
+
+        private void SetCheckFailed(bool failed)
+        {
+            if (_checkFailed == failed) return;
+            _checkFailed = failed;
+            CheckPage.Refresh(); // The other pages follow IsBusy
         }
 
         private async Task RefreshStateAsync(IEnumerable<TweakOperationLog> done)
@@ -129,7 +148,7 @@ namespace Untweak.ViewModels
             bool zh = Loc.IsZh;
             var data = await Task.Run(() =>
             {
-                var p = SystemChecker.RunAll(zh);
+                var p = _runChecks(zh);
                 var wt = WindowsTweaks.BuildDescriptors(p);
                 var gt = GpuTweaks.BuildDescriptors(p);
                 var errors = new List<string>();
@@ -174,7 +193,7 @@ namespace Untweak.ViewModels
         /// <summary>
         /// Runs one request with the pages locked and keeps its log for viewing. Returns null if another one is running or the
         /// user refused the UAC prompt. With a <paramref name="doneKey"/> (applies and restores) it also notes a pending
-        /// reboot, re-reads the system and shows the outcome on <paramref name="page"/>.
+        /// reboot and outdated test results, re-reads the system and shows the outcome on <paramref name="page"/>.
         /// </summary>
         internal async Task<WorkerResponse?> RunWorkerAsync(WorkerRequest req, string? doneKey = null, TweaksPageViewModel? page = null)
         {
@@ -193,7 +212,7 @@ namespace Untweak.ViewModels
                 var resp = await Task.Run(() => ElevationWorker.Execute(req, out canceled));
                 if (canceled)
                 {
-                    page?.SetStatus(() => Loc.Get("StatusUacCanceled"));
+                    ReportUacCanceled(page);
                     return null;
                 }
 
@@ -201,23 +220,50 @@ namespace Untweak.ViewModels
                 _lastLogs.AddRange(resp.Logs);
                 if (doneKey == null) return resp;
 
-                if (AllTweaks.Any(t => t.RequiresReboot && resp.Logs.Any(l => l.Success && l.TweakId == t.Id)))
-                    VerifyStore.MarkRebootPending(ReportSaveError);
+                bool outdated = VerifyPage.OnApplied(resp.Logs);
+                if (NeedsReboot(resp.Logs)) VerifyStore.MarkRebootPending(ReportSaveError); // Saves the outdated mark too
+                else if (outdated) VerifyStore.Save(VerifyStore.Load(), ReportSaveError);
                 if (req.Action == "restore_all" && resp.Success)
                     foreach (var item in AllTweaks) item.SelectedValue = item.CurrentValue;
-                await RefreshStateAsync(resp.Logs);
+                try { await RefreshStateAsync(resp.Logs); }
+                catch (Exception ex)
+                {
+                    // The request itself is done, so its outcome is still shown below
+                    Dialogs.ShowError(Loc.Get("RereadFailedTitle"), Loc.Format("RereadFailedBody", ex.Message));
+                }
 
-                int ok = resp.Logs.Count(l => l.Success);
-                int fail = resp.Logs.Count - ok;
-                string partialKey = doneKey == "StatusRestoredOk" ? "StatusRestorePartial" : "StatusDonePartial";
-                page?.SetStatus(() => fail > 0 ? Loc.Format(partialKey, ok, fail) : Loc.Format(doneKey, ok));
-                if (page == null && fail > 0) ShowLog(); // The Verify page has no status text
+                page?.SetStatus(() => OutcomeText(doneKey, resp.Logs));
+                if (page == null && resp.Logs.Any(l => !l.Success)) ShowLog(); // The Verify page has no status text
                 return resp;
+            }
+            catch (Exception ex)
+            {
+                Dialogs.ShowError(Loc.Get("ErrorDialogTitle"), Loc.Format("WorkerErrorBody", ex.Message));
+                return null;
             }
             finally
             {
                 IsBusy = false;
             }
+        }
+
+        /// <summary>Without a <paramref name="page"/> there is no status text to put it in.</summary>
+        internal void ReportUacCanceled(TweaksPageViewModel? page)
+        {
+            if (page != null) page.SetStatus(() => Loc.Get("StatusUacCanceled"));
+            else Dialogs.ShowError(Loc.Get("ErrorDialogTitle"), Loc.Get("StatusUacCanceled"));
+        }
+
+        private bool NeedsReboot(List<TweakOperationLog> logs) =>
+            AllTweaks.Any(t => t.RequiresReboot && logs.Any(l => l.Success && l.TweakId == t.Id));
+
+        internal string OutcomeText(string doneKey, List<TweakOperationLog> logs)
+        {
+            int ok = logs.Count(l => l.Success);
+            int fail = logs.Count - ok;
+            string partialKey = doneKey == "StatusRestoredOk" ? "StatusRestorePartial" : "StatusDonePartial";
+            return (fail > 0 ? Loc.Format(partialKey, ok, fail) : Loc.Format(doneKey, ok)) +
+                (NeedsReboot(logs) ? Loc.Get("StatusNeedsReboot") : string.Empty);
         }
 
         /// <summary>Applies the unapplied edits among <paramref name="tweaks"/>.</summary>
@@ -227,7 +273,7 @@ namespace Untweak.ViewModels
             if (dirty.Count == 0) return;
             var req = new WorkerRequest { Action = "apply" };
             foreach (var t in dirty) req.TweakValues[t.Id] = t.SelectedValue;
-            await RunWorkerAsync(req, dirty.Any(t => t.RequiresReboot) ? "StatusDoneOkReboot" : "StatusDoneOk", page);
+            await RunWorkerAsync(req, "StatusDoneOk", page);
         }
 
         internal Task ApplyAllAsync() => ApplyAsync(AllTweaks, page: null);
@@ -239,7 +285,24 @@ namespace Untweak.ViewModels
                 await RunWorkerAsync(new WorkerRequest { Action = "restore_all" }, "StatusRestoredOk", page);
         }
 
-        internal void ShowLog() => Dialogs.ShowLog(_lastLogs);
+        internal void ShowLog() => Dialogs.ShowLog(WithTitles(_lastLogs));
+
+        /// <summary>Copies for display, with the title of the setting or action in front of its id.</summary>
+        internal List<TweakOperationLog> WithTitles(IEnumerable<TweakOperationLog> logs) => logs.Select(log => new TweakOperationLog
+        {
+            TweakId = TitleKeyOf(log.TweakId) is { } key ? $"{Loc.Get(key)} ({log.TweakId})" : log.TweakId,
+            Success = log.Success,
+            Message = log.Message
+        }).ToList();
+
+        // A request that fails as a whole is logged under its action name
+        private string? TitleKeyOf(string id) => AllTweaks.FirstOrDefault(t => t.Id == id)?.TitleKey ?? id switch
+        {
+            "restore_point" or "create_restore_point" => "HomeActionCreateRestore",
+            "enable_trim" => "HomeActionEnableTrim",
+            "restore_all" => "BtnRestoreAll",
+            _ => null
+        };
 
         internal void ReportSaveError(Exception ex) =>
             Dialogs.ShowError(Loc.Get("VerifySaveFailed"), Loc.Format("VerifySaveFailedBody", ex.Message));
@@ -247,7 +310,11 @@ namespace Untweak.ViewModels
         /// <summary>Asks about unapplied edits. When the window may close, a running test is canceled so that no PresentMon process is left.</summary>
         public bool CanClose()
         {
-            if (IsBusy) return false;
+            if (IsBusy)
+            {
+                Dialogs.ShowError(Loc.Get("StatusWorking"), Loc.Get("CloseWhileBusyBody"));
+                return false;
+            }
             int dirty = WindowsPage.DirtyCount + GpuPage.DirtyCount;
             if (dirty > 0 && !Dialogs.Confirm(Loc.Get("ConfirmCloseUnsavedTitle"), Loc.Format("ConfirmCloseUnsavedBody", dirty), Loc.Get("BtnOk")))
                 return false;

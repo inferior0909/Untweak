@@ -96,7 +96,8 @@ namespace Untweak.ViewModels
         private SystemProfile Profile => Main.Profile;
         public int PendingCount => _pending.Count;
         public bool HasSeveralPending => _pending.Count > 1;
-        public string Header => _pending.Count > 0 ? Loc.Format("HomePendingTitle", _pending.Count) : Loc.Get("HomeAllGoodTitle");
+        public string Header => _pending.Count > 0 ? Loc.Format("HomePendingTitle", _pending.Count)
+            : Main.HasCheckResults ? Loc.Get("HomeAllGoodTitle") : Main.NoResultsTitle;
         public double PendingFontSize => Loc.IsZh ? 18 : 16;
 
         /// <summary>Shows Main.Profile. The selection stays where it still makes sense.</summary>
@@ -117,7 +118,8 @@ namespace Untweak.ViewModels
                 _pendingIndex = 0;
                 _selectedPart = "gpu";
             }
-            if (_selectionKind == SelectionKind.Pending && _pending.Count == 0) _selectionKind = SelectionKind.Part;
+            // A language switch loads the page before there are results; the first to-do must still be selected when they arrive
+            if (Main.HasCheckResults && _selectionKind == SelectionKind.Pending && _pending.Count == 0) _selectionKind = SelectionKind.Part;
             Refresh();
         }
 
@@ -183,20 +185,17 @@ namespace Untweak.ViewModels
 
         private CheckDetail BuildDetail()
         {
-            if (SelectedAction is { } action)
-            {
-                var detail = BuildActionDetail(action);
-                if (_selectionKind == SelectionKind.Pending)
-                {
-                    detail.Position = (_pendingIndex + 1).ToString();
-                    detail.PositionTotal = $" / {_pending.Count}";
-                }
-                return detail;
-            }
+            var detail = SelectedAction is { } action ? BuildActionDetail(action)
+                : _selectionKind == SelectionKind.BottomItem ? BuildBottomDetail() : BuildPartDetail();
+            if (_pending.Count == 0) return detail;
 
-            var info = _selectionKind == SelectionKind.BottomItem ? BuildBottomDetail() : BuildPartDetail();
-            if (_pending.Count > 0) info.BackLabel = Loc.Format("HomeBackToPending", _pending.Count);
-            return info;
+            if (_selectionKind == SelectionKind.Pending)
+            {
+                detail.Position = (_pendingIndex + 1).ToString();
+                detail.PositionTotal = $" / {_pending.Count}";
+            }
+            else detail.BackLabel = Loc.Format("HomeBackToPending", _pending.Count);
+            return detail;
         }
 
         private CheckDetail BuildBottomDetail()

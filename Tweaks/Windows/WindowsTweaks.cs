@@ -404,13 +404,10 @@ namespace Untweak.Tweaks.Windows
                     case IdGameDvr:
                     {
                         string failed = zh ? "后台录制设置写入后校验未生效。" : "GameDVR verification failed.";
-                        if (profile.IsAmdDualCcdX3D)
-                            return WriteDwords(failed,
-                                zh ? (on ? "已开启后台游戏录屏。" : "已关闭后台回放缓冲（已保留 Game Bar 识别）。") : (on ? "GameDVR enabled." : "Replay buffer disabled (Game Bar detection kept)."),
-                                on ? 1 : 0);
-                        return WriteDwords(failed,
-                            zh ? (on ? "已开启后台游戏录屏。" : "已关闭后台游戏录屏。") : (on ? "GameDVR enabled." : "GameDVR disabled."),
-                            on ? 1 : 0);
+                        string done = on ? (zh ? "已开启后台游戏录屏。" : "GameDVR enabled.")
+                            : profile.IsAmdDualCcdX3D ? (zh ? "已关闭后台回放缓冲（已保留 Game Bar 识别）。" : "Replay buffer disabled (Game Bar detection kept).")
+                            : (zh ? "已关闭后台游戏录屏。" : "GameDVR disabled.");
+                        return WriteDwords(failed, done, on ? 1 : 0);
                     }
 
                     case IdMouseAccel:
@@ -501,21 +498,15 @@ namespace Untweak.Tweaks.Windows
                             on ? 1 : 0);
                     case IdWsearch:
                         SaveOriginal();
-                        if (on)
-                        {
-                            int scRc = SetServiceStartType("WSearch", "delayed-auto", running: true);
-                            if (scRc != 0)
-                                return Fail(id, zh ? $"配置 WSearch 服务失败（sc 返回码 {scRc}）。" : $"Failed to configure WSearch (sc exit {scRc}).");
-                            if (ReadCurrentValue(id, profile) != "true")
-                                return Fail(id, zh ? "WSearch 启动类型校验未生效。" : "WSearch start type verification failed.");
-                            return Ok(id, zh ? "已开启 Windows 搜索索引。" : "Windows Search enabled.");
-                        }
-                        int scOffRc = SetServiceStartType("WSearch", "disabled", running: false);
-                        if (scOffRc != 0)
-                            return Fail(id, zh ? $"禁用 WSearch 服务失败（sc 返回码 {scOffRc}）。" : $"Failed to disable WSearch (sc exit {scOffRc}).");
-                        if (ReadCurrentValue(id, profile) != "false")
+                        int scRc = SetServiceStartType("WSearch", on ? "delayed-auto" : "disabled", running: on);
+                        if (scRc != 0)
+                            return Fail(id, on
+                                ? (zh ? $"配置 WSearch 服务失败（sc 返回码 {scRc}）。" : $"Failed to configure WSearch (sc exit {scRc}).")
+                                : (zh ? $"禁用 WSearch 服务失败（sc 返回码 {scRc}）。" : $"Failed to disable WSearch (sc exit {scRc})."));
+                        if (ReadCurrentValue(id, profile) != (on ? "true" : "false"))
                             return Fail(id, zh ? "WSearch 启动类型校验未生效。" : "WSearch start type verification failed.");
-                        return Ok(id, zh ? "已关闭 Windows 搜索索引。" : "Windows Search disabled.");
+                        return Ok(id, zh ? (on ? "已开启 Windows 搜索索引。" : "已关闭 Windows 搜索索引。")
+                                         : (on ? "Windows Search enabled." : "Windows Search disabled."));
 
                     case IdSvcHostMerge:
                         long ramKb = Math.Max(profile.TotalRamGb, 32) * 1024L * 1024L + 1024L * 1024L;
@@ -558,7 +549,14 @@ namespace Untweak.Tweaks.Windows
             if (rec == null) return false;
             rec.RegistryEntries ??= new List<RegistryBackupEntry>();
             rec.Services ??= new List<ServiceBackupEntry>();
-            if (rec.RegistryEntries.Any(r => !RegistryHelper.IsComplete(r) || !IsExpectedValue(id, r))) return false;
+            for (int i = 0; i < rec.RegistryEntries.Count; i++)
+            {
+                var entry = rec.RegistryEntries[i];
+                if (!RegistryHelper.IsComplete(entry) || !IsExpectedValue(id, entry)) return false;
+                // Two originals for the same value would silently make the last one win.
+                if (rec.RegistryEntries.FindIndex(0, i, r => r.IsAt(entry.Hive, entry.SubKey, entry.ValueName)) >= 0)
+                    return false;
+            }
             return id switch
             {
                 IdPowerMode => rec.Power != null && Guid.TryParse(rec.Power.ActiveSchemeGuid, out var scheme) &&
@@ -569,8 +567,7 @@ namespace Untweak.Tweaks.Windows
                 IdVisualEffects => rec.ClientAreaAnimation.HasValue && rec.RegistryEntries.Count == 1,
                 IdWsearch => rec.Services.Count == 1 && rec.Services[0] is { ServiceName: "WSearch", StartType: 2 or 3 or 4 },
                 IdDeliveryOpt => rec.DeliveryOptMode.HasValue || rec.RegistryEntries.Count > 0,
-                IdGameMode => rec.RegistryEntries.Count == 2 &&
-                    !string.Equals(rec.RegistryEntries[0].ValueName, rec.RegistryEntries[1].ValueName, StringComparison.OrdinalIgnoreCase),
+                IdGameMode => rec.RegistryEntries.Count == 2,
                 IdGameDvr or IdTipsAds => rec.RegistryEntries.Count > 0,
                 IdAudioDucking or IdWindowedGameOpt or IdHags or IdSvcHostMerge or IdPowerThrottling => rec.RegistryEntries.Count == 1,
                 _ => false

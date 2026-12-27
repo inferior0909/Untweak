@@ -8,12 +8,6 @@ using Untweak.Tweaks.Gpu;
 
 namespace Untweak.ViewModels
 {
-    public enum TweaksPageMode
-    {
-        Windows,
-        Gpu
-    }
-
     /// <summary>The Windows page and the GPU page: a list of settings, the selected one, and the edits not applied yet.</summary>
     public sealed class TweaksPageViewModel : ObservableObject
     {
@@ -32,10 +26,10 @@ namespace Untweak.ViewModels
         public ICommand ApplyCommand { get; }
         public ICommand UseRecommendedCommand { get; }
 
-        public TweaksPageViewModel(MainViewModel main, TweaksPageMode mode)
+        public TweaksPageViewModel(MainViewModel main, bool isGpu)
         {
             Main = main;
-            _isGpu = mode == TweaksPageMode.Gpu;
+            _isGpu = isGpu;
             OpenHeaderLinkCommand = new RelayCommand(OpenHeaderLink);
             ViewLogCommand = new RelayCommand(main.ShowLog);
             RestoreAllCommand = new AsyncRelayCommand(() => main.RestoreAllAsync(this));
@@ -59,6 +53,8 @@ namespace Untweak.ViewModels
         public string Title => Loc.Get(_isGpu ? "NavGpu" : "NavWindows");
         public bool HasItems => Tweaks.Count > 0;
         public bool IsEmptyGpu => _isGpu && !HasItems;
+        public string EmptyGpuTitle => Main.HasCheckResults ? Loc.Get("GpuNoDiscreteTitle") : Main.NoResultsTitle;
+        public string? EmptyGpuText => Main.HasCheckResults ? Loc.Get("GpuNoDiscreteDesc") : null;
 
         public bool ShowHeaderLink => !_isGpu || (HasItems && Main.Profile.GpuVendor == GpuVendor.Nvidia);
         public string HeaderLinkText => Loc.Get(!_isGpu ? "BtnOpenDnd"

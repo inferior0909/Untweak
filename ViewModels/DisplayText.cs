@@ -11,6 +11,7 @@ namespace Untweak.ViewModels
         public string HeaderLine { get; set; } = string.Empty;
         public bool IsHeaderBold { get; set; }
         public List<string> BodyLines { get; set; } = new List<string>();
+        public string FullText => string.Join(Environment.NewLine, BodyLines.Prepend(HeaderLine)); // For screen readers
     }
 
     /// <summary>Turns setting values and help keys into the text on screen.</summary>
@@ -18,16 +19,11 @@ namespace Untweak.ViewModels
     {
         public static readonly int[] ClassicMouseSpeedNotches = { 1, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20 };
 
-        public static int SpeedToNotchIndex(int speed)
+        /// <summary>Counts from 0. A speed between two notches, as other apps can set, ends in .5 so that it never looks like a notch.</summary>
+        public static double SpeedToNotchIndex(int speed)
         {
-            int bestIdx = 5;
-            int bestDiff = int.MaxValue;
-            for (int i = 0; i < ClassicMouseSpeedNotches.Length; i++)
-            {
-                int d = Math.Abs(ClassicMouseSpeedNotches[i] - speed);
-                if (d < bestDiff) { bestDiff = d; bestIdx = i; }
-            }
-            return bestIdx;
+            int i = Array.BinarySearch(ClassicMouseSpeedNotches, speed);
+            return i >= 0 ? i : ~i - 0.5; // ~i is the next faster notch
         }
 
         public static string FormatTweakOptionLabel(TweakDescriptor t, string value)
@@ -45,7 +41,7 @@ namespace Untweak.ViewModels
             {
                 if (int.TryParse(value, out int spd))
                 {
-                    int notch = SpeedToNotchIndex(spd) + 1;
+                    double notch = SpeedToNotchIndex(spd) + 1;
                     return Loc.Format("LabelMouseNotchFmt", notch);
                 }
                 return string.Empty;
@@ -58,12 +54,9 @@ namespace Untweak.ViewModels
                 return $"{value} {Loc.Get("LabelFpsUnit")}";
             }
 
-            if (string.IsNullOrEmpty(value)) return string.Empty;
+            // The system can be set to something the page does not offer, such as the Power saver plan
             var opt = t.Options.FirstOrDefault(o => string.Equals(o.Value, value, StringComparison.OrdinalIgnoreCase));
-            if (opt != null)
-                return opt.LiteralLabel ?? Loc.Get(opt.LabelKey);
-
-            return value;
+            return opt == null ? Loc.Get("OptOther") : opt.LiteralLabel ?? Loc.Get(opt.LabelKey);
         }
 
         public static string FormatTweakListValue(TweakDescriptor t)
@@ -103,28 +96,15 @@ namespace Untweak.ViewModels
                     hc.HeaderLine = Loc.Format("HelpFmtPrefAndDef", defPrefix, defLabel);
             }
 
-            string rawBody = Loc.Get(t.HelpKey);
-            foreach (var line in SplitParagraphs(rawBody))
-                hc.BodyLines.Add(line);
-
+            hc.BodyLines = SplitParagraphs(Loc.Get(t.HelpKey));
             if (t.IsLocked && !string.IsNullOrEmpty(t.LockReasonKey))
                 hc.BodyLines.Add(Loc.Get(t.LockReasonKey!));
 
             return hc;
         }
 
-        public static List<string> SplitParagraphs(string? raw)
-        {
-            var result = new List<string>();
-            if (string.IsNullOrWhiteSpace(raw)) return result;
-            var parts = raw!.Replace("\r\n", "\n").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);
-            foreach (var p in parts)
-            {
-                var trimmed = p.Trim();
-                if (trimmed.Length > 0) result.Add(trimmed);
-            }
-            return result;
-        }
+        public static List<string> SplitParagraphs(string? raw) =>
+            (raw ?? string.Empty).Split('\n').Select(p => p.Trim()).Where(p => p.Length > 0).ToList();
 
         /// <summary>Help text whose first line becomes the header (not bold) and the rest the body.</summary>
         public static HelpContent ParagraphHelp(string key)

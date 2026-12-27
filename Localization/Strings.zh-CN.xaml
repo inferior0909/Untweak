@@ -3,10 +3,13 @@
                     xmlns:sys="clr-namespace:System;assembly=mscorlib">
 
     <!-- App Chrome -->
-    <sys:String x:Key="AppTitle">Untweak</sys:String>
     <sys:String x:Key="BtnLangToggle">EN</sys:String>
     <sys:String x:Key="BtnThemeDark">深色</sys:String>
     <sys:String x:Key="BtnThemeLight">浅色</sys:String>
+    <sys:String x:Key="WindowMinimize">最小化</sys:String>
+    <sys:String x:Key="WindowMaximize">最大化</sys:String>
+    <sys:String x:Key="WindowRestore">还原窗口</sys:String>
+    <sys:String x:Key="WindowClose">关闭</sys:String>
 
     <!-- Left Sidebar Nav -->
     <sys:String x:Key="NavCheck">系统体检</sys:String>
@@ -42,6 +45,8 @@
     <sys:String x:Key="HelpButtonName">说明</sys:String>
     <sys:String x:Key="LabelNow">现在</sys:String>
     <sys:String x:Key="LabelRecommended">推荐</sys:String>
+    <sys:String x:Key="SpokenSelected">已选中</sys:String>
+    <sys:String x:Key="SpokenRecommended">推荐</sys:String>
     <sys:String x:Key="LabelFpsUnit">帧</sys:String>
     <sys:String x:Key="LabelMouseNotchFmt">第 {0} 格</sys:String>
 
@@ -57,22 +62,30 @@
     <sys:String x:Key="StatusWorking">正在处理…</sys:String>
     <sys:String x:Key="StatusUacCanceled">已取消管理员授权，未做修改。</sys:String>
     <sys:String x:Key="StatusDoneOk">已应用 {0} 项</sys:String>
-    <sys:String x:Key="StatusDoneOkReboot">已应用 {0} 项，重启后生效</sys:String>
+    <sys:String x:Key="StatusNeedsReboot">，重启后生效</sys:String>
     <sys:String x:Key="StatusDonePartial">已应用 {0} 项，{1} 项失败</sys:String>
     <sys:String x:Key="StatusRestoredOk">已还原 {0} 项</sys:String>
     <sys:String x:Key="StatusRestorePartial">已还原 {0} 项，{1} 项失败</sys:String>
     <sys:String x:Key="ConfirmRestoreTitle">确认全部还原</sys:String>
-    <sys:String x:Key="ConfirmRestoreBody">将恢复首次打开时记录的所有设置，撤销在其他软件中做的更改，并放弃未应用的修改。是否继续？</sys:String>
+    <sys:String x:Key="ConfirmRestoreBody">将恢复首次打开时记录的所有设置，撤销在其他软件中做的更改，并放弃未应用的修改。如果有项目还原失败，没还原的设置会保留未应用的修改。是否继续？</sys:String>
     <sys:String x:Key="InitialBackupFailed">部分初始设置未能备份</sys:String>
     <sys:String x:Key="ConfirmCloseUnsavedTitle">有未应用的更改</sys:String>
     <sys:String x:Key="ConfirmCloseUnsavedBody">你还有 {0} 项修改尚未点击「应用更改」，直接关闭不会生效。确定要退出吗？</sys:String>
+    <sys:String x:Key="CloseWhileBusyBody">请等处理完成后再关闭。</sys:String>
     <sys:String x:Key="ErrorDialogTitle">操作失败</sys:String>
+    <sys:String x:Key="CheckFailedTitle">检测失败</sys:String>
+    <sys:String x:Key="CheckFailedBody">没能读取系统状态，页面上显示的可能不是最新内容。请到「系统体检」点「重新检测」再试一次。原因：{0}</sys:String>
+    <sys:String x:Key="RereadFailedTitle">没能重新读取设置</sys:String>
+    <sys:String x:Key="RereadFailedBody">操作已经执行，但没能重新读取设置，页面上显示的可能还是之前的值。请到「系统体检」点「重新检测」。执行结果可以在「操作记录」里看。原因：{0}</sys:String>
+    <sys:String x:Key="WorkerErrorBody">处理时出错，可能只完成了一部分。请到「系统体检」点「重新检测」，核对现在的设置。原因：{0}</sys:String>
+    <sys:String x:Key="OpenFailedTitle">无法打开</sys:String>
     <sys:String x:Key="LogDialogTitle">操作记录</sys:String>
     <sys:String x:Key="NoLogYet">暂无操作记录。</sys:String>
 
     <!-- Tab 1: System Check -->
     <sys:String x:Key="HomePendingTitle">{0} 项建议处理</sys:String>
     <sys:String x:Key="HomeAllGoodTitle">全部正常</sys:String>
+    <sys:String x:Key="HomeCheckingTitle">正在检测…</sys:String>
     <sys:String x:Key="HomeBackToPending">待处理的 {0} 项</sys:String>
     <sys:String x:Key="HomeFreshNormalValue">全新系统</sys:String>
 
@@ -181,6 +194,7 @@
     <sys:String x:Key="OptUseApp">使用应用程序设置</sys:String>
     <sys:String x:Key="OptAppControlled">应用程序控制的</sys:String>
     <sys:String x:Key="OptCustom">自定义</sys:String>
+    <sys:String x:Key="OptOther">其他</sys:String>
     <sys:String x:Key="OptGsyncFullscreen">全屏模式</sys:String>
     <sys:String x:Key="OptGsyncWindowed">全屏及窗口模式</sys:String>
     <sys:String x:Key="OptNvScalingAspect">纵横比</sys:String>
@@ -241,7 +255,7 @@
     <sys:String x:Key="TwWinHagsHelp">让显卡直接管理画面任务，也是开启 DLSS 帧生成等功能的必要前提。</sys:String>
 
     <sys:String x:Key="TwWinDoP2pTitle">Windows 更新传递优化</sys:String>
-    <sys:String x:Key="TwWinDoP2pHelp">关闭后，系统不再在后台把更新文件共享上传给其他电脑，避免打游戏时突然抢占网速，不影响正常系统更新。</sys:String>
+    <sys:String x:Key="TwWinDoP2pHelp">关闭后，系统不再把更新文件上传给别的电脑，也不从别的电脑下载，避免打游戏时后台上传占用网速。系统更新仍会从微软服务器正常下载安装。</sys:String>
 
     <sys:String x:Key="TwWinVisualTitle">动画效果与透明效果</sys:String>
     <sys:String x:Key="TwWinVisualHelp">关闭后桌面操作更干脆，但会失去窗口动画和透明效果，对游戏帧率几乎没影响。</sys:String>
@@ -404,11 +418,15 @@
     <sys:String x:Key="VerifySaveFailed">没能保存到硬盘</sys:String>
     <sys:String x:Key="VerifySaveFailedBody">这次的记录在关闭程序前仍可查看，关闭后会丢失。原因：{0}</sys:String>
     <sys:String x:Key="VerifyHotkeyBusyWarn">F11 被别的软件占用了，关掉它再试。</sys:String>
+    <sys:String x:Key="VerifyUacCanceledWarn">已取消管理员授权，测试没有开始。</sys:String>
     <sys:String x:Key="VerifyMeasureHelp" xml:space="preserve">游戏自带的跑分、创意工坊的跑分地图，或者直接打一局，都可以。&#10;优化前后用同一种方式，画质也不变，结果才准。&#10;Windows 问是否允许时，点「是」。&#10;按 F11 没反应，可能是反作弊拦住了，换一款游戏测。</sys:String>
     <sys:String x:Key="BtnStartTest">开始测试</sys:String>
     <sys:String x:Key="BtnCancelTest">取消</sys:String>
     <sys:String x:Key="BtnSeeResults">看结果</sys:String>
+    <sys:String x:Key="BtnSeeOldResults">旧结果</sys:String>
+    <sys:String x:Key="VerifyOutdated">上次测完后又改过设置，旧成绩不代表现在的效果，请重测「优化后」。</sys:String>
     <sys:String x:Key="BtnTestAgain">重新测试</sys:String>
+    <sys:String x:Key="ConfirmTestAgainBody">「优化前」和「优化后」的成绩都会清掉，从头开始测。只想重测「优化后」的话，请点「取消」，再点上方的「优化后」。</sys:String>
     <sys:String x:Key="VerifyWaitHint">进游戏后按下</sys:String>
     <sys:String x:Key="VerifySecondsUnit">秒</sys:String>
     <sys:String x:Key="VerifyApplyTitle">{0} 项更改还没应用</sys:String>
@@ -418,6 +436,7 @@
     <sys:String x:Key="VerifyOverallBetter">综合提升约 {0}%</sys:String>
     <sys:String x:Key="VerifyOverallWorse">综合下降约 {0}%</sys:String>
     <sys:String x:Key="VerifyOverallSame">综合没有明显变化</sys:String>
+    <sys:String x:Key="VerifyInsufficientData">测试数据不足，无法比较，请重新测试。</sys:String>
     <sys:String x:Key="VerifyMetricAvgFps">平均帧数</sys:String>
     <sys:String x:Key="VerifyMetric1Low">1% Low</sys:String>
     <sys:String x:Key="VerifyMetricP99">P99 帧时间</sys:String>
@@ -431,7 +450,7 @@
     <sys:String x:Key="VerifyDeltaSame">基本没变</sys:String>
     <sys:String x:Key="VerifyHelpSame">基本没变</sys:String>
     <sys:String x:Key="VerifyFailedTitle">测试未能完成</sys:String>
-    <sys:String x:Key="VerifyFailedBody">启动测试时出错，请重试。</sys:String>
+    <sys:String x:Key="VerifyFailedBody">测试时出错，请重试。</sys:String>
     <sys:String x:Key="VerifyMsUnit">{0} 毫秒</sys:String>
     <sys:String x:Key="VerifyResultHelpLine1Fmt">平均帧数{0}，1% Low {1}，综合取两项的平均。</sys:String>
     <sys:String x:Key="VerifyResultHelpBody" xml:space="preserve">1% Low：最慢的 1% 画面平均有多少帧，越高越不卡。&#10;P99 帧时间：99% 的画面都在这个时间内完成，越低越流畅。&#10;显示延迟：一帧从开始处理到显示出来，平均要多久。&#10;显卡帧时间：显卡处理一帧，平均要多久。&#10;处理器帧时间：处理器处理一帧，平均要多久。</sys:String>

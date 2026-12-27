@@ -8,6 +8,7 @@
     <Grid>
         <Button x:Name="Trigger"
                 AutomationProperties.Name="{DynamicResource HelpButtonName}"
+                AutomationProperties.HelpText="{Binding Help.FullText, ElementName=Root}"
                 Click="Trigger_Click"
                 MouseEnter="Trigger_MouseEnter"
                 MouseLeave="Trigger_MouseLeave"

@@ -37,6 +37,10 @@ namespace Untweak.Services
         public event Action<VerifyRunMetrics?>? Completed; // Null: too little data
         public event Action<string>? Failed;
         public event Action? HotkeyBusy;
+        public event Action? UacCanceled;
+
+        /// <summary>Only for the self-check, to stand in for the UAC prompt.</summary>
+        internal Func<ProcessStartInfo, Process?>? StartWorker { get; set; }
 
         public VerifyFlowService()
         {
@@ -52,13 +56,11 @@ namespace Untweak.Services
         {
             if (Phase != TestPhase.Idle) return;
 
-            var session = new VerifySessionController();
+            var session = new VerifySessionController(StartWorker);
             session.Completed += metrics => _dispatcher.BeginInvoke(new Action(() =>
             {
                 if (!ReferenceEquals(_session, session)) return;
-                Cancel();
-                if (metrics != null)
-                    try { SystemSounds.Asterisk.Play(); } catch { }
+                Finish();
                 Completed?.Invoke(metrics);
             }));
             session.Faulted += error => _dispatcher.BeginInvoke(new Action(() => Fail(session, error)));
@@ -72,6 +74,7 @@ namespace Untweak.Services
                 if (result == StartWaitResult.UacCanceled)
                 {
                     Cancel();
+                    UacCanceled?.Invoke();
                 }
                 else if (result == StartWaitResult.Failed)
                 {
@@ -134,8 +137,16 @@ namespace Untweak.Services
         private void Fail(VerifySessionController session, string error)
         {
             if (!ReferenceEquals(_session, session)) return;
-            Cancel();
+            Finish();
             Failed?.Invoke(error);
+        }
+
+        private void Finish()
+        {
+            bool inGame = Phase is TestPhase.WaitingKey or TestPhase.Running; // Out of sight of this window
+            Cancel();
+            if (inGame)
+                try { SystemSounds.Asterisk.Play(); } catch { }
         }
 
         private void SetPhase(TestPhase phase)

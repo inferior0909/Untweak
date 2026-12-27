@@ -29,6 +29,7 @@ namespace Untweak.Verify
             var state = Load();
             state.Before = null;
             state.After = null;
+            state.AfterOutdated = false;
             Save(state, onError);
         }
 

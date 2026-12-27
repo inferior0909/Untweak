@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
+using Untweak.Localization;
 using Untweak.Models;
 using Untweak.Services;
 
@@ -35,7 +36,7 @@ namespace Untweak.Views.Dialogs
                 if (File.Exists(uri)) psi.WorkingDirectory = Path.GetDirectoryName(uri) ?? string.Empty;
                 Process.Start(psi);
             }
-            catch { }
+            catch (Exception ex) { ShowError(Loc.Get("OpenFailedTitle"), uri + Environment.NewLine + ex.Message); }
         }
     }
 }

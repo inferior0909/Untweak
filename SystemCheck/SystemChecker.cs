@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Management;
@@ -260,30 +261,9 @@ namespace Untweak.SystemCheck
 
             try
             {
-                using var s = new ManagementObjectSearcher("SELECT Name, AdapterCompatibility FROM Win32_VideoController");
-                foreach (ManagementObject mo in s.Get())
-                {
-                    string name = (mo["Name"]?.ToString() ?? string.Empty).Trim();
-                    string vendor = (mo["AdapterCompatibility"]?.ToString() ?? string.Empty).Trim();
-                    if (name.IndexOf("Basic Display", StringComparison.OrdinalIgnoreCase) >= 0) continue;
-
-                    if (vendor.IndexOf("NVIDIA", StringComparison.OrdinalIgnoreCase) >= 0 || name.IndexOf("NVIDIA", StringComparison.OrdinalIgnoreCase) >= 0 || name.IndexOf("GeForce", StringComparison.OrdinalIgnoreCase) >= 0)
-                    {
-                        p.GpuVendor = GpuVendor.Nvidia;
-                        p.GpuShortName = ShortenGpuName(name);
-                        break;
-                    }
-                    if (vendor.IndexOf("AMD", StringComparison.OrdinalIgnoreCase) >= 0 || name.IndexOf("Radeon", StringComparison.OrdinalIgnoreCase) >= 0)
-                    {
-                        if (SelectAmdAdapter(p, name)) break;
-                        continue; // Integrated graphics: an NVIDIA card may still follow
-                    }
-                    if (p.GpuVendor == GpuVendor.Unknown)
-                    {
-                        p.GpuVendor = name.IndexOf("Intel", StringComparison.OrdinalIgnoreCase) >= 0 ? GpuVendor.Intel : GpuVendor.Unknown;
-                        p.GpuShortName = ShortenGpuName(name);
-                    }
-                }
+                using var s = new ManagementObjectSearcher("SELECT Name, AdapterCompatibility, PNPDeviceID FROM Win32_VideoController");
+                SelectGpu(p, s.Get().Cast<ManagementObject>().Select(mo =>
+                    (mo["Name"]?.ToString() ?? string.Empty, mo["AdapterCompatibility"]?.ToString() ?? string.Empty, mo["PNPDeviceID"]?.ToString() ?? string.Empty)));
             }
             catch { }
 
@@ -293,7 +273,7 @@ namespace Untweak.SystemCheck
                 if (drs != null)
                 {
                     p.NvapiAvailable = true;
-                    p.GsyncEnabled = GpuTweaks.ReadNvidiaValue(drs, GpuTweaks.IdNvGsync) != "off";
+                    p.GsyncConfigured = GpuTweaks.ReadNvidiaValue(drs, GpuTweaks.IdNvGsync) != "off";
                     p.GsyncSupported = drs.IsAnyVrrSupported();
                 }
             }
@@ -310,73 +290,77 @@ namespace Untweak.SystemCheck
             }
         }
 
-        internal static bool SelectAmdAdapter(SystemProfile p, string name)
+        /// <summary>Picks the discrete card if there is one: integrated graphics often come first in the list.</summary>
+        internal static void SelectGpu(SystemProfile p, IEnumerable<(string Name, string Maker, string DeviceId)> adapters)
         {
-            bool discrete = Regex.IsMatch(name, @"\bRX\s*\d{3,4}", RegexOptions.IgnoreCase);
-            if (discrete || p.GpuVendor != GpuVendor.Amd)
+            int best = -1;
+            foreach (var (name, maker, deviceId) in adapters)
             {
-                p.GpuVendor = GpuVendor.Amd;
+                bool Named(string word) => name.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0;
+                bool MadeBy(string word) => maker.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0;
+                if (Named("Basic Display")) continue;
+
+                var vendor = MadeBy("NVIDIA") || Named("NVIDIA") || Named("GeForce") ? GpuVendor.Nvidia
+                    : MadeBy("AMD") || Named("Radeon") ? GpuVendor.Amd
+                    : Named("Intel") ? GpuVendor.Intel : GpuVendor.Unknown;
+                bool discrete = vendor == GpuVendor.Nvidia || SupportsRebar(name) || Regex.IsMatch(name, @"\bRX\s*\d{3,4}", RegexOptions.IgnoreCase);
+                int rank = discrete ? 3 : vendor == GpuVendor.Amd ? 2 : vendor == GpuVendor.Intel ? 1 : 0;
+                if (rank <= best) continue;
+
+                best = rank;
+                p.GpuVendor = vendor;
                 p.GpuShortName = ShortenGpuName(name);
+                p.GpuDeviceId = deviceId;
             }
-            return discrete;
         }
 
         // RTX 30, RX 5000 and discrete Arc or newer. Older cards and integrated graphics have nothing to turn on in the BIOS
         internal static bool SupportsRebar(string gpuName) =>
             Regex.IsMatch(gpuName, @"(?<!Quadro )\bRTX (PRO|A\d|[3-9]\d{3})|\bRX [5-9]\d{3}|\bArc\b.*\b(A[3-7]|B[5-7])\d0", RegexOptions.IgnoreCase);
 
-        private static void DetectRebar(SystemProfile p)
+        internal static void DetectRebar(SystemProfile p)
         {
+            // Resizable BAR opens a discrete card's own memory to the CPU. Integrated graphics use the PC's memory, so the range they
+            // map says nothing. NVIDIA has none of those, and its older cards can get the feature from a modified BIOS.
+            bool expected = SupportsRebar(p.GpuShortName);
+            if (!expected && p.GpuVendor != GpuVendor.Nvidia) return;
+            if (!p.GpuDeviceId.StartsWith("PCI\\", StringComparison.OrdinalIgnoreCase)) return; // A virtual display: no BIOS setting to point to
             try
             {
-                const string displayGuid = "{4d36e968-e325-11ce-bfc1-08002be10318}";
-                uint flags = NativeMethods.CM_GETIDLIST_FILTER_CLASS | NativeMethods.CM_GETIDLIST_FILTER_PRESENT;
-                if (NativeMethods.CM_Get_Device_ID_List_SizeW(out uint len, displayGuid, flags) != 0 || len == 0) return;
-
-                var buf = new char[len];
-                if (NativeMethods.CM_Get_Device_ID_ListW(displayGuid, buf, len, flags) != 0) return;
-
-                var ids = new string(buf).Split(new[] { '\0' }, StringSplitOptions.RemoveEmptyEntries);
                 const ulong threshold256Mb = 256UL * 1024UL * 1024UL;
+                if (NativeMethods.CM_Locate_DevNodeW(out uint devInst, p.GpuDeviceId, 0) != 0 ||
+                    NativeMethods.CM_Get_First_Log_Conf(out IntPtr logConf, devInst, NativeMethods.ALLOC_LOG_CONF) != 0) return;
+                p.RebarCheckSupported = expected;
 
-                foreach (var devId in ids)
+                try
                 {
-                    if (!devId.StartsWith("PCI\\", StringComparison.OrdinalIgnoreCase)) continue;
-                    if (NativeMethods.CM_Locate_DevNodeW(out uint devInst, devId, 0) != 0) continue;
-                    if (NativeMethods.CM_Get_First_Log_Conf(out IntPtr logConf, devInst, NativeMethods.ALLOC_LOG_CONF) != 0) continue;
-                    p.RebarCheckSupported = SupportsRebar(p.GpuShortName);
-
-                    try
+                    IntPtr prev = logConf;
+                    while (NativeMethods.CM_Get_Next_Res_Des(out IntPtr rd, prev, NativeMethods.ResType_MemLarge, out _, 0) == 0)
                     {
-                        IntPtr prev = logConf;
-                        while (NativeMethods.CM_Get_Next_Res_Des(out IntPtr rd, prev, NativeMethods.ResType_MemLarge, out _, 0) == 0)
+                        if (prev != logConf) NativeMethods.CM_Free_Res_Des_Handle(prev);
+                        prev = rd;
+                        if (NativeMethods.CM_Get_Res_Des_Data_Size(out uint sz, rd, 0) == 0 && sz >= Marshal.SizeOf<NativeMethods.MEM_LARGE_DES>())
                         {
-                            if (prev != logConf) NativeMethods.CM_Free_Res_Des_Handle(prev);
-                            prev = rd;
-                            if (NativeMethods.CM_Get_Res_Des_Data_Size(out uint sz, rd, 0) == 0 && sz >= Marshal.SizeOf<NativeMethods.MEM_LARGE_DES>())
+                            var data = new byte[sz];
+                            if (NativeMethods.CM_Get_Res_Des_Data(rd, data, sz, 0) == 0)
                             {
-                                var data = new byte[sz];
-                                if (NativeMethods.CM_Get_Res_Des_Data(rd, data, sz, 0) == 0)
+                                var h = GCHandle.Alloc(data, GCHandleType.Pinned);
+                                try
                                 {
-                                    var h = GCHandle.Alloc(data, GCHandleType.Pinned);
-                                    try
+                                    var mld = Marshal.PtrToStructure<NativeMethods.MEM_LARGE_DES>(h.AddrOfPinnedObject());
+                                    if (mld.MLD_Alloc_End > mld.MLD_Alloc_Base && (mld.MLD_Alloc_End - mld.MLD_Alloc_Base + 1) > threshold256Mb)
                                     {
-                                        var mld = Marshal.PtrToStructure<NativeMethods.MEM_LARGE_DES>(h.AddrOfPinnedObject());
-                                        if (mld.MLD_Alloc_End > mld.MLD_Alloc_Base && (mld.MLD_Alloc_End - mld.MLD_Alloc_Base + 1) > threshold256Mb)
-                                        {
-                                            p.RebarEnabled = p.RebarCheckSupported = true;
-                                            break;
-                                        }
+                                        p.RebarEnabled = p.RebarCheckSupported = true;
+                                        break;
                                     }
-                                    finally { h.Free(); }
                                 }
+                                finally { h.Free(); }
                             }
                         }
-                        if (prev != logConf) NativeMethods.CM_Free_Res_Des_Handle(prev);
                     }
-                    finally { NativeMethods.CM_Free_Log_Conf_Handle(logConf); }
-                    if (p.RebarEnabled) break;
+                    if (prev != logConf) NativeMethods.CM_Free_Res_Des_Handle(prev);
                 }
+                finally { NativeMethods.CM_Free_Log_Conf_Handle(logConf); }
             }
             catch { p.RebarCheckSupported = false; }
         }

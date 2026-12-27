@@ -23,7 +23,7 @@
     <SolidColorBrush x:Key="RecOnInvBg" Color="#3B669E" />
     <SolidColorBrush x:Key="RecOnInvFg" Color="#FFFFFF" />
     <SolidColorBrush x:Key="TagRebootBg" Color="#4786AEDD" />
-    <SolidColorBrush x:Key="FocusRing" Color="#3B669E" />
+    <SolidColorBrush x:Key="FocusRing" Color="#4F82C4" />
     <SolidColorBrush x:Key="PartArt1" Color="#28303A" />
     <SolidColorBrush x:Key="PartArt2" Color="#36414D" />
     <SolidColorBrush x:Key="PartArt3" Color="#4B5867" />

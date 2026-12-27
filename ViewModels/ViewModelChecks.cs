@@ -1,10 +1,20 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Threading;
 using Untweak.Backup;
+using Untweak.Localization;
 using Untweak.Models;
 using Untweak.Services;
 using Untweak.Tweaks.Gpu;
+using Untweak.Tweaks.Windows;
+using Untweak.Views;
 
 namespace Untweak.ViewModels
 {
@@ -13,8 +23,9 @@ namespace Untweak.ViewModels
     {
         private sealed class SilentDialogs : IDialogService
         {
+            public string? LastError { get; private set; }
             public bool Confirm(string title, string body, string confirmText) => false;
-            public void ShowError(string title, string message) { }
+            public void ShowError(string title, string message) => LastError = message;
             public void ShowLog(IReadOnlyList<TweakOperationLog> logs) { }
             public void OpenUri(string uri) { }
         }
@@ -22,8 +33,43 @@ namespace Untweak.ViewModels
         public static void Run(Action<string, bool, string> check)
         {
             CheckTweaksPage(check);
+            CheckMouseSpeed(check);
             CheckSystemPage(check);
             CheckVerifyPage(check);
+            CheckOutdatedResults(check);
+            CheckMessages(check);
+            CheckFeedback(check);
+            CheckInsufficientData(check);
+            CheckCancelWhileStarting(check);
+            CheckTestFailure(check);
+            CheckReadFailure(check);
+            CheckFocusTarget(check);
+        }
+
+        private static void CheckFocusTarget(Action<string, bool, string> check)
+        {
+            Button before = new Button(), used = new Button(), after = new Button(), caption = new Button(), outside = new Button();
+            var row = new StackPanel { Children = { before, used, after } };
+            var titleBar = new StackPanel { Name = FocusKeeper.CaptionButtonsName, Children = { caption } };
+            var root = new StackPanel { Children = { row, titleBar, outside } };
+            // Controls only count as visible inside a window. This one is never shown.
+            using var source = new HwndSource(new HwndSourceParameters("Untweak self-check") { WindowStyle = 0 }) { RootVisual = root };
+
+            var path = FocusKeeper.PathOf(used);
+            bool Finds(UIElement expected) => FocusKeeper.FindUsable(path) == expected;
+            bool kept = Finds(used);
+            used.IsEnabled = false;
+            bool next = Finds(after);
+            after.Visibility = Visibility.Collapsed;
+            bool previous = Finds(before);
+            row.Children.Remove(used);
+            bool replaced = Finds(before);
+            row.IsEnabled = false;
+            bool further = Finds(outside);
+            outside.IsEnabled = false;
+            bool none = FocusKeeper.FindUsable(path) == null;
+            check("Window.FocusTarget", kept && next && previous && replaced && further && none,
+                $"same={kept} next={next} previous={previous} replaced={replaced} further={further} none={none}");
         }
 
         private static TweakDescriptor Tweak(string id, TweakControlKind kind, string value, string recommended, params string[] options) =>
@@ -111,6 +157,30 @@ namespace Untweak.ViewModels
             check("TweaksPage.CustomFpsLimits", opened && limits && !fps.ShowCustomFps, $"opened={opened} limits={limits} closed={!fps.ShowCustomFps}");
         }
 
+        private static void CheckMouseSpeed(Action<string, bool, string> check)
+        {
+            bool distinct = Enumerable.Range(1, 20).Select(DisplayText.SpeedToNotchIndex).Distinct().Count() == 20 &&
+                DisplayText.ClassicMouseSpeedNotches.Select(DisplayText.SpeedToNotchIndex).SequenceEqual(Enumerable.Range(0, 11).Select(i => (double)i));
+
+            var main = NewMain(new SystemProfile(), new List<TweakDescriptor>());
+            void Read() => main.Load(main.Profile, new List<TweakDescriptor> { Tweak(WindowsTweaks.IdMouseSpeed, TweakControlKind.Slider, "11", "10") },
+                new List<TweakDescriptor>(), new BackupSnapshot(), Array.Empty<TweakOperationLog>());
+            Read();
+            var speed = main.WindowsPage.Items[0];
+            bool Untouched() => speed.NotchIndex == 5.5 && speed.SelectedValue == "11" && !speed.IsDirty;
+            bool kept = Untouched();
+            Read();
+            speed.NotchIndex = 5.5; // The slider reporting back what it was given
+            kept &= Untouched();
+
+            speed.NotchIndex = 5;
+            bool picked = speed.SelectedValue == "10" && speed.IsDirty && speed.NotchIndex == 5;
+            main.WindowsPage.Discard();
+            bool discarded = Untouched();
+            check("TweaksPage.MouseSpeedBetweenNotches", distinct && kept && picked && discarded,
+                $"distinct={distinct} keptOnLoad={kept} picked={picked} discarded={discarded}");
+        }
+
         private static void CheckSystemPage(Action<string, bool, string> check)
         {
             CheckItem Item(string id, CheckSeverity severity, string? action = null) =>
@@ -133,11 +203,40 @@ namespace Untweak.ViewModels
             page.Step(1);
             string again = Shown();
 
+            var fresh = new SystemProfile(); // Its restore point is optional, so that card is not one of the to-dos
+            fresh.Checks.AddRange(new[] { Item("freshness", CheckSeverity.Ok), Item("mouse", CheckSeverity.Warn) });
+            var optional = NewMain(fresh, new List<TweakDescriptor>()).CheckPage;
+            optional.BottomItems.First(t => t.Key == "freshness").SelectCommand.Execute(null);
+            bool back = optional.Detail.BackLabel != null && optional.Detail.Position == null;
+
             var empty = NewMain(new SystemProfile(), new List<TweakDescriptor>()).CheckPage;
             empty.Step(1);
             bool none = empty.PendingPage.Count == 0 && empty.Detail.Position == null && !empty.HasSeveralPending;
-            check("CheckPage.OrderAndPaging", sorted && first == "1:123" && last == "4:4" && again == first && none,
-                $"order={order} first={first} last={last} again={again} none={none}");
+            check("CheckPage.OrderAndPaging", sorted && first == "1:123" && last == "4:4" && again == first && back && none,
+                $"order={order} first={first} last={last} again={again} back={back} none={none}");
+
+            // Load() without results is what a language switch during the first check does
+            SystemCheckViewModel FirstCheck(bool pickCpu)
+            {
+                var main = new MainViewModel(new SilentDialogs());
+                if (pickCpu) main.CheckPage.Parts[1].SelectCommand.Execute(null);
+                main.CheckPage.Load();
+                main.Load(profile, new List<TweakDescriptor>(), new List<TweakDescriptor>(), new BackupSnapshot(), Array.Empty<TweakOperationLog>());
+                return main.CheckPage;
+            }
+            var fine = new SystemProfile();
+            fine.Checks.Add(Item("cpu", CheckSeverity.Ok));
+            var notChecked = new MainViewModel(new SilentDialogs());
+            var noGpu = NewMain(fine, new List<TweakDescriptor>());
+            bool headers = notChecked.CheckPage.Header == Loc.Get("HomeCheckingTitle") && noGpu.CheckPage.Header == Loc.Get("HomeAllGoodTitle");
+            bool gpuHeaders = notChecked.GpuPage is { IsEmptyGpu: true, EmptyGpuText: null } && notChecked.GpuPage.EmptyGpuTitle == Loc.Get("HomeCheckingTitle") &&
+                noGpu.GpuPage.IsEmptyGpu && noGpu.GpuPage.EmptyGpuTitle == Loc.Get("GpuNoDiscreteTitle");
+            var untouched = FirstCheck(pickCpu: false);
+            var picked = FirstCheck(pickCpu: true);
+            bool firstTodo = untouched.Detail.Position == "1" && untouched.Parts.All(p => !p.IsSelected);
+            bool pickKept = picked.Detail.Position == null && picked.Parts[1].IsSelected;
+            check("CheckPage.FirstCheck", headers && gpuHeaders && firstTodo && pickKept,
+                $"headers={headers} gpuHeaders={gpuHeaders} firstTodo={firstTodo} pickKept={pickKept}");
         }
 
         private static void CheckVerifyPage(Action<string, bool, string> check)
@@ -168,6 +267,192 @@ namespace Untweak.ViewModels
             check("VerifyPage.Steps", sentBack && allowed && page.Metrics.Count == 6 &&
                 steps.SequenceEqual(new[] { VerifyStep.Before, VerifyStep.Apply, VerifyStep.After, VerifyStep.Result }),
                 $"afterWithoutBefore={sentBack} afterAllowed={allowed} order={string.Join(">", steps)} rows={page.Metrics.Count}");
+        }
+
+        private static TweakOperationLog Log(string id, bool success) => new TweakOperationLog { TweakId = id, Success = success };
+
+        private static void CheckOutdatedResults(Action<string, bool, string> check)
+        {
+            VerifyRunMetrics Metrics(double fps) => new VerifyRunMetrics { AvgFps = fps, OnePercentLowFps = fps, P99FrameTimeMs = 10 };
+            var ok = Log(GpuTweaks.IdNvGsync, true);
+            var failed = Log(GpuTweaks.IdNvVsync, false);
+
+            var store = new VerifyStoreState { Before = Metrics(100) };
+            var main = NewMain(new SystemProfile { PrimaryMaxHz = 144 }, GpuList()); // No backups, as after Restore All
+            var page = new VerifyViewModel(main, () => store);
+            bool ignored = !page.OnApplied(new[] { ok }) && !store.AfterOutdated; // Nothing to outdate yet
+            store.After = Metrics(110);
+            ignored &= !page.OnApplied(new[] { failed }) && !store.AfterOutdated && page.DefaultStep(store) == VerifyStep.Result;
+
+            bool marked = page.OnApplied(new[] { ok, failed }) && store.HasResults && store.AfterOutdated;
+            page.OnShown();
+            bool guided = page.CurrentStep == VerifyStep.After && page.OutdatedNote != null && !page.Steps[2].IsDone;
+            page.SelectStep(VerifyStep.Result);
+            bool oldShown = page.Metrics.Count == 6 && page.OutdatedNote != null;
+
+            page.SelectStep(VerifyStep.After);
+            page.OnTestCompleted(null); // Ended without data while another page was open
+            page.OnShown();
+            bool warned = page.Warning != null && page.CurrentStep == VerifyStep.After && store.AfterOutdated;
+            page.OnApplied(new[] { ok });
+            warned &= page.Warning == null;
+
+            VerifyViewModel.Record(store, VerifyStep.After, Metrics(120));
+            page.OnShown();
+            bool cleared = !store.AfterOutdated && page.CurrentStep == VerifyStep.Result && page.OutdatedNote == null;
+            check("VerifyPage.OutdatedResults", ignored && marked && guided && oldShown && warned && cleared,
+                $"ignored={ignored} marked={marked} guided={guided} oldShown={oldShown} noDataWarning={warned} cleared={cleared}");
+        }
+
+        private static void CheckMessages(Action<string, bool, string> check)
+        {
+            var power = Tweak(WindowsTweaks.IdPowerMode, TweakControlKind.Select, "", "balanced_best", "balanced_best", "balanced");
+            bool other = DisplayText.FormatTweakListValue(power) == Loc.Get("OptOther") &&
+                DisplayText.FormatTweakOptionLabel(power, "high") == Loc.Get("OptOther") &&
+                DisplayText.FormatTweakOptionLabel(power, "balanced") == Loc.Get("OptOn");
+
+            var svcHost = Tweak(WindowsTweaks.IdSvcHostMerge, TweakControlKind.Toggle, "false", "false");
+            svcHost.RequiresReboot = true;
+            var main = NewMain(new SystemProfile(), new List<TweakDescriptor>());
+            main.Load(main.Profile, new List<TweakDescriptor> { power, svcHost }, new List<TweakDescriptor>(), new BackupSnapshot(), Array.Empty<TweakOperationLog>());
+            bool Reminds(string doneKey, bool svcHostOk) => main.OutcomeText(doneKey, new List<TweakOperationLog>
+                { Log(power.Id, !svcHostOk), Log(svcHost.Id, svcHostOk) }).EndsWith(Loc.Get("StatusNeedsReboot"), StringComparison.Ordinal);
+            bool reboot = Reminds("StatusDoneOk", true) && Reminds("StatusRestoredOk", true) && !Reminds("StatusRestoredOk", false);
+            check("Pages.Messages", other && reboot, $"otherValue={other} rebootOnlyIfDone={reboot}");
+        }
+
+        private static void CheckFeedback(Action<string, bool, string> check)
+        {
+            var main = NewMain(new SystemProfile { PrimaryMaxHz = 144 }, GpuList());
+            var dialogs = (SilentDialogs)main.Dialogs;
+            var page = main.GpuPage;
+
+            main.ReportUacCanceled(page);
+            bool canceled = dialogs.LastError == null && page.StatusText == Loc.Get("StatusUacCanceled");
+            main.ReportUacCanceled(null);
+            canceled &= dialogs.LastError == Loc.Get("StatusUacCanceled");
+
+            // What the Restore All question promises when one item fails
+            page.Items[1].SelectedValue = "off";
+            page.Items[2].SelectedValue = "141";
+            var logs = new[] { Log(GpuTweaks.IdNvVsync, true), Log(GpuTweaks.IdNvMaxFps, false), Log("enable_trim", true) };
+            main.Load(main.Profile, new List<TweakDescriptor>(), GpuList(), new BackupSnapshot(), logs);
+            bool kept = page.Items[1].SelectedValue == "app" && page.Items[2].SelectedValue == "141" && page.DirtyCount == 1;
+
+            page.Tweaks[1].TitleKey = "TwNvVsyncTitle";
+            var named = main.WithTitles(logs);
+            bool ActionNamed(string id, string key) => main.WithTitles(new[] { Log(id, true) })[0].TweakId == $"{Loc.Get(key)} ({id})" &&
+                new[] { "zh-CN", "en-US" }.All(language => !string.IsNullOrEmpty(Text(language, key)));
+            bool titles = named[0].TweakId == $"{Loc.Get("TwNvVsyncTitle")} ({GpuTweaks.IdNvVsync})" && logs[0].TweakId == GpuTweaks.IdNvVsync &&
+                ActionNamed("restore_point", "HomeActionCreateRestore") && ActionNamed("create_restore_point", "HomeActionCreateRestore") &&
+                ActionNamed("enable_trim", "HomeActionEnableTrim") && ActionNamed("restore_all", "BtnRestoreAll") &&
+                main.WithTitles(new[] { Log("unknown", true) })[0].TweakId == "unknown";
+
+            var options = page.Items[0].Options; // "off" is current, "fullscreen" recommended
+            string Spoken(int option, params string[] keys) =>
+                options[option].SpokenName == string.Join(", ", keys.Select(Loc.Get).Prepend(options[option].Label)) ? "ok" : options[option].SpokenName;
+            string before = Spoken(0, "SpokenSelected") + "/" + Spoken(1, "SpokenRecommended");
+            options[1].SelectCommand.Execute(null);
+            string after = Spoken(0, "LabelNow") + "/" + Spoken(1, "SpokenSelected", "SpokenRecommended");
+            check("Pages.Feedback", canceled && kept && titles && before == "ok/ok" && after == "ok/ok",
+                $"uacCanceled={canceled} failedRestoreKeepsEdit={kept} logTitles={titles} spokenBefore={before} spokenAfter={after}");
+        }
+
+        // The self-check runs without a language, so Loc.Get returns the key
+        private static string? Text(string language, string key) =>
+            new ResourceDictionary { Source = new Uri($"pack://application:,,,/Localization/Strings.{language}.xaml") }[key] as string;
+
+        private static void CheckInsufficientData(Action<string, bool, string> check)
+        {
+            var store = new VerifyStoreState { Before = new VerifyRunMetrics(), After = new VerifyRunMetrics(), AfterOutdated = true };
+            var page = new VerifyViewModel(NewMain(new SystemProfile(), new List<TweakDescriptor>()), () => store);
+            page.SelectStep(VerifyStep.Result);
+
+            string text = Loc.Get("VerifyInsufficientData");
+            page.Comparison = new VerifyComparison { OverallVerdict = VerifyVerdict.InsufficientData };
+            bool shown = page.Verdict == text && page.ResultHelp?.HeaderLine == text && page.OutdatedNote == null;
+            page.Comparison = new VerifyComparison { OverallVerdict = VerifyVerdict.NoChange };
+            bool same = page.Verdict == Loc.Get("VerifyOverallSame") && page.ResultHelp?.HeaderLine != text && page.OutdatedNote != null;
+            bool wording = Text("zh-CN", "VerifyInsufficientData") == "测试数据不足，无法比较，请重新测试。";
+            check("VerifyPage.InsufficientData", shown && same && wording, $"shown={shown} noChangeKept={same} wording={wording}");
+        }
+
+        private static void CheckCancelWhileStarting(Action<string, bool, string> check)
+        {
+            var page = new VerifyViewModel(NewMain(new SystemProfile(), new List<TweakDescriptor>()), () => new VerifyStoreState());
+            using var asked = new ManualResetEventSlim();
+            using var answer = new ManualResetEventSlim();
+            page.Flow.StartWorker = _ =>
+            {
+                asked.Set();
+                answer.Wait(5000);
+                throw new Win32Exception(1223); // What Windows reports for No
+            };
+            var start = page.Flow.StartAsync();
+            asked.Wait(5000);
+            bool offered = page.IsTestActive && !page.CanStart;
+            page.CancelCommand.Execute(null);
+            bool retry = !page.IsTestActive && page.CanStart && page.StartCommand.CanExecute(null);
+            bool silent = page.Warning == null;
+            answer.Set();
+            WaitFor(start);
+            silent &= page.Warning == null;
+            check("VerifyPage.CancelWhileStarting", offered && retry && silent, $"offered={offered} retry={retry} noWarning={silent}");
+
+            WaitFor(page.Flow.StartAsync());
+            bool told = page.Warning == Loc.Get("VerifyUacCanceledWarn") && page.CanStart;
+            check("VerifyPage.UacCanceled", told, $"told={told}");
+        }
+
+        private static void CheckTestFailure(Action<string, bool, string> check)
+        {
+            string? shown = null;
+            foreach (string reason in new[] { "simulated start failure", "" })
+            {
+                var dialogs = new SilentDialogs();
+                var page = new VerifyViewModel(new MainViewModel(dialogs), () => new VerifyStoreState());
+                page.Flow.StartWorker = _ => throw new InvalidOperationException(reason);
+                WaitFor(page.Flow.StartAsync());
+                shown += $"[{dialogs.LastError}]";
+            }
+            string body = Loc.Get("VerifyFailedBody");
+            check("VerifyPage.TestFailure", shown == $"[{body}\n\nsimulated start failure][{body}]", $"shown={shown?.Replace("\n", "|")}");
+        }
+
+        private static void WaitFor(Task task)
+        {
+            var frame = new DispatcherFrame(); // Blocking would keep the task from coming back to this thread
+            task.ContinueWith(_ => frame.Continue = false);
+            Dispatcher.PushFrame(frame);
+        }
+
+        private static void CheckReadFailure(Action<string, bool, string> check)
+        {
+            const string reason = "simulated read failure";
+            int reads = 0;
+            var dialogs = new SilentDialogs();
+            var main = new MainViewModel(dialogs, _ =>
+            {
+                reads++;
+                throw new InvalidOperationException(reason);
+            });
+            bool Handled(Task task, string bodyKey)
+            {
+                WaitFor(task);
+                return task.Status == TaskStatus.RanToCompletion && main.IsIdle && dialogs.LastError == Loc.Format(bodyKey, reason);
+            }
+
+            bool first = Handled(main.RefreshStateAsync(), "CheckFailedBody") && main.CheckPage.Header == Loc.Get("CheckFailedTitle") &&
+                main.GpuPage.EmptyGpuTitle == Loc.Get("CheckFailedTitle");
+            bool retried = Handled(main.RefreshStateAsync(), "CheckFailedBody") && reads == 2;
+            // Nothing to apply, so no UAC prompt and no change; only the reading afterwards fails
+            var page = main.WindowsPage;
+            bool applied = Handled(main.RunWorkerAsync(new WorkerRequest { Action = "apply" }, "StatusDoneOk", page), "RereadFailedBody") &&
+                reads == 3 && page.StatusText == Loc.Format("StatusDoneOk", 0);
+            bool reasons = new[] { "zh-CN", "en-US" }.All(language => new[] { "CheckFailedBody", "RereadFailedBody", "WorkerErrorBody" }
+                .All(key => Text(language, key)?.Contains("{0}") == true));
+            check("Pages.ReadFailure", first && retried && applied && reasons,
+                $"firstCheck={first} retry={retried} afterApply={applied} reasonShown={reasons}");
         }
     }
 }

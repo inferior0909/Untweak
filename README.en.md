@@ -113,7 +113,7 @@ PresentMon must exit successfully. At least 100 valid frame intervals from one s
 | Secure Boot | Required by modern anti-cheat and platform boot security |
 | Memory Integrity (VBS / HVCI) | Core Windows protection often required by anti-cheat |
 | Windows Defender Antivirus | Security shouldn't be traded for questionable FPS gains |
-| Core Windows Update | Only lets you turn off background P2P uploads |
+| Core Windows Update | Doesn't pause or block updates; only lets you turn off sharing update files with other PCs |
 | Microsoft Store & installed apps | Doesn't strip Windows or uninstall your apps |
 | Globally disabling Fullscreen Optimizations | Microsoft telemetry shows FSO performs as well as or better than exclusive fullscreen |
 | Disabling the Pagefile | Turning it off can cause games and apps to crash |

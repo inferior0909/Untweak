@@ -108,8 +108,10 @@ namespace Untweak.Models
 
         public GpuVendor GpuVendor { get; set; } = GpuVendor.Unknown;
         public string GpuShortName { get; set; } = string.Empty;
-        public bool GsyncEnabled { get; set; }
+        public string GpuDeviceId { get; set; } = string.Empty;
+        public bool GsyncConfigured { get; set; }
         public bool GsyncSupported { get; set; }
+        public bool GsyncEnabled => GsyncSupported && GsyncConfigured;
         public bool FreeSyncEnabled { get; set; }
         public bool FreeSyncSupported { get; set; }
         public bool NvapiAvailable { get; set; }
@@ -355,6 +357,7 @@ namespace Untweak.Models
     {
         [DataMember] public VerifyRunMetrics? Before { get; set; }
         [DataMember] public VerifyRunMetrics? After { get; set; }
+        [DataMember(EmitDefaultValue = false)] public bool AfterOutdated { get; set; }
         [DataMember] public string? PendingRebootBootUtc { get; set; }
 
         public bool HasResults => Before != null && After != null;
@@ -364,7 +367,8 @@ namespace Untweak.Models
     {
         Better,
         Worse,
-        NoChange
+        NoChange,
+        InsufficientData
     }
 
     public sealed class VerifyMetricDiff

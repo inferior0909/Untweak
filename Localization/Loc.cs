@@ -20,7 +20,6 @@ namespace Untweak.Localization
         public static bool IsDarkTheme { get; private set; }
 
         public static event EventHandler? LanguageChanged;
-        public static event EventHandler? ThemeChanged;
 
         public static void Initialize(string language = "zh-CN", bool darkTheme = false)
         {
@@ -36,35 +35,27 @@ namespace Untweak.Localization
         public static void ApplyTheme(bool dark)
         {
             IsDarkTheme = dark;
-            var app = Application.Current;
-            if (app == null) return;
-
-            var uri = new Uri(dark ? DarkUri : LightUri, UriKind.Relative);
-            var next = new ResourceDictionary { Source = uri };
-            if (_themeDict != null)
-            {
-                app.Resources.MergedDictionaries.Remove(_themeDict);
-            }
-            app.Resources.MergedDictionaries.Insert(0, next);
-            _themeDict = next;
-            ThemeChanged?.Invoke(null, EventArgs.Empty);
+            Replace(ref _themeDict, dark ? DarkUri : LightUri, first: true);
         }
 
         public static void ApplyLanguage(string langCode)
         {
             CurrentLanguage = IsChinese(langCode) ? "zh-CN" : "en-US";
-            var app = Application.Current;
-            if (app == null) return;
+            if (Replace(ref _langDict, IsZh ? ZhUri : EnUri, first: false))
+                LanguageChanged?.Invoke(null, EventArgs.Empty);
+        }
 
-            var uri = new Uri(IsZh ? ZhUri : EnUri, UriKind.Relative);
-            var next = new ResourceDictionary { Source = uri };
-            if (_langDict != null)
-            {
-                app.Resources.MergedDictionaries.Remove(_langDict);
-            }
-            app.Resources.MergedDictionaries.Add(next);
-            _langDict = next;
-            LanguageChanged?.Invoke(null, EventArgs.Empty);
+        /// <summary>Returns false when there is no application to change.</summary>
+        private static bool Replace(ref ResourceDictionary? current, string uri, bool first)
+        {
+            var merged = Application.Current?.Resources.MergedDictionaries;
+            if (merged == null) return false;
+
+            var next = new ResourceDictionary { Source = new Uri(uri, UriKind.Relative) };
+            if (current != null) merged.Remove(current);
+            merged.Insert(first ? 0 : merged.Count, next);
+            current = next;
+            return true;
         }
 
         public static string Get(string key)

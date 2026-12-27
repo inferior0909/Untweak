@@ -73,7 +73,7 @@
 
         <!-- Right card: one tile per value -->
         <DataTemplate x:Key="OptionTile">
-            <Button Command="{Binding SelectCommand}" AutomationProperties.Name="{Binding Label}" MinHeight="60" Padding="20,8" Margin="3">
+            <Button Command="{Binding SelectCommand}" AutomationProperties.Name="{Binding SpokenName}" MinHeight="60" Padding="20,8" Margin="3">
                 <Button.Style>
                     <Style TargetType="Button" BasedOn="{StaticResource OptionTileButton}">
                         <Style.Triggers>
@@ -194,13 +194,13 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- No supported graphics card -->
+        <!-- No supported graphics card, or not checked yet -->
         <Border Background="{DynamicResource sheet}" CornerRadius="18" Padding="40" Visibility="{Binding IsEmptyGpu, Converter={StaticResource Show}}">
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="520">
-                <TextBlock Text="{DynamicResource GpuNoDiscreteTitle}" FontSize="25" FontWeight="Bold" Foreground="{DynamicResource ink}"
+                <TextBlock Text="{Binding EmptyGpuTitle}" FontSize="25" FontWeight="Bold" Foreground="{DynamicResource ink}"
                            TextAlignment="Center" TextWrapping="Wrap" />
-                <TextBlock Text="{DynamicResource GpuNoDiscreteDesc}" FontSize="16" LineHeight="24" Foreground="{DynamicResource mute}"
-                           TextAlignment="Center" TextWrapping="Wrap" Margin="0,12,0,0" />
+                <TextBlock Text="{Binding EmptyGpuText}" FontSize="16" LineHeight="24" Foreground="{DynamicResource mute}"
+                           TextAlignment="Center" TextWrapping="Wrap" Margin="0,12,0,0" Visibility="{Binding EmptyGpuText, Converter={StaticResource Show}}" />
             </StackPanel>
         </Border>
 
@@ -308,12 +308,8 @@
                         </Style>
                     </Border.Style>
                     <StackPanel x:Name="DetailPanel" DataContext="{Binding SelectedItem}">
-                        <Grid MinHeight="44">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <Grid HorizontalAlignment="Left" VerticalAlignment="Center">
+                        <controls:TitlePanel CanStack="{Binding DataContext.Main.IsCompactLayout, ElementName=Root}">
+                            <Grid HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,4,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
@@ -321,13 +317,13 @@
                                 <TextBlock Text="{Binding Title}" FontSize="25" FontWeight="Bold" Foreground="{DynamicResource ink}" VerticalAlignment="Center" TextWrapping="Wrap" />
                                 <controls:HelpButton Grid.Column="1" Help="{Binding Help}" AlignTarget="{Binding ElementName=DetailPanel}" Margin="10,0,0,0" />
                             </Grid>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <Label Style="{StaticResource Pill}" Content="{DynamicResource TagReboot}" Margin="8,0,0,0" Visibility="{Binding RequiresReboot, Converter={StaticResource Show}}" />
                                 <Label Style="{StaticResource Pill}" Content="{DynamicResource TagLocked}" Margin="8,0,0,0" Visibility="{Binding IsLocked, Converter={StaticResource Show}}" />
                                 <Button Style="{StaticResource CompactSecondaryOnCardButton}" Content="{DynamicResource BtnRestoreOne}" Command="{Binding RestoreCommand}"
                                         Margin="8,0,0,0" Visibility="{Binding HasBackup, Converter={StaticResource Show}}" />
                             </StackPanel>
-                        </Grid>
+                        </controls:TitlePanel>
 
                         <ContentControl x:Name="DetailBody" Content="{Binding}" IsEnabled="{Binding IsEditable}" Margin="0,22,0,0" Focusable="False">
                             <ContentControl.RenderTransform>

@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         xmlns:views="clr-namespace:Untweak.Views"
-        Title="{DynamicResource AppTitle}"
+        Title="Untweak"
         Width="1120" Height="764"
         MinWidth="840" MinHeight="555"
         WindowStartupLocation="CenterScreen"
@@ -46,14 +46,13 @@
     </Window.Resources>
 
     <Border x:Name="WindowOuterBorder" Background="{DynamicResource bg}">
-        <Grid>
+        <Grid x:Name="WindowContent">
             <Grid.ColumnDefinitions>
                 <!-- The columns of the window and of every page keep their proportions as the window grows -->
                 <ColumnDefinition Width="168*" MinWidth="152" MaxWidth="280" />
                 <ColumnDefinition Width="952*" />
             </Grid.ColumnDefinitions>
 
-            <!-- Left Sidebar (same bg, zero border, zero icon, text Untweak only) -->
             <Grid Grid.Column="0">
                 <Grid.Style>
                     <Style TargetType="Grid">
@@ -98,27 +97,36 @@
                 </StackPanel>
             </Grid>
 
-            <!-- Right Content Area -->
             <Grid Grid.Column="1">
                 <views:SystemCheckView DataContext="{Binding CheckPage}" Visibility="{Binding Main.ActiveTab, Converter={StaticResource Match}, ConverterParameter=Check}" />
                 <views:TweaksPageView DataContext="{Binding WindowsPage}" Visibility="{Binding Main.ActiveTab, Converter={StaticResource Match}, ConverterParameter=Windows}" />
                 <views:TweaksPageView DataContext="{Binding GpuPage}" Visibility="{Binding Main.ActiveTab, Converter={StaticResource Match}, ConverterParameter=Gpu}" />
                 <views:VerifyView DataContext="{Binding VerifyPage}" Visibility="{Binding Main.ActiveTab, Converter={StaticResource Match}, ConverterParameter=Verify}" />
 
-                <!-- Custom Window Caption Buttons (top-right, 44px high, 46px wide each, 10x10 1px strokes) -->
-                <StackPanel Orientation="Horizontal"
+                <StackPanel x:Name="CaptionButtons"
+                            Orientation="Horizontal"
                             HorizontalAlignment="Right"
                             VerticalAlignment="Top"
                             Height="44"
                             Margin="0,0,2,0"
                             Panel.ZIndex="100"
                             shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                    <Button Style="{StaticResource WindowCaptionButton}" Click="BtnMinimize_Click" AutomationProperties.Name="Minimize">
+                    <Button Style="{StaticResource WindowCaptionButton}" Click="BtnMinimize_Click" AutomationProperties.Name="{DynamicResource WindowMinimize}">
                         <Canvas Width="10" Height="10">
                             <Line X1="0" Y1="5" X2="10" Y2="5" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1" />
                         </Canvas>
                     </Button>
-                    <Button Style="{StaticResource WindowCaptionButton}" Click="BtnMaximize_Click" AutomationProperties.Name="Maximize">
+                    <Button Click="BtnMaximize_Click">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource WindowCaptionButton}">
+                                <Setter Property="AutomationProperties.Name" Value="{DynamicResource WindowMaximize}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized">
+                                        <Setter Property="AutomationProperties.Name" Value="{DynamicResource WindowRestore}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
                         <Path StrokeThickness="1" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}">
                             <Path.Style>
                                 <Style TargetType="Path">
@@ -132,7 +140,7 @@
                             </Path.Style>
                         </Path>
                     </Button>
-                    <Button Style="{StaticResource WindowCaptionButton}" Click="BtnClose_Click" AutomationProperties.Name="Close">
+                    <Button Style="{StaticResource WindowCaptionButton}" Click="BtnClose_Click" AutomationProperties.Name="{DynamicResource WindowClose}">
                         <Canvas Width="10" Height="10">
                             <Line X1="0" Y1="0" X2="10" Y2="10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1" />
                             <Line X1="10" Y1="0" X2="0" Y2="10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1" />

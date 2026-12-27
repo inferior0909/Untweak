@@ -153,20 +153,21 @@ namespace Untweak.Verify
 
         public static VerifyComparison Compare(VerifyRunMetrics before, VerifyRunMetrics after)
         {
-            // Older reports used zero for missing samples.
-            VerifyMetricDiff CompareTime(double? b, double? a) =>
-                BuildDiff(b ?? 0, a ?? 0, higherIsBetter: false, available: b > 0 && a > 0);
-
             var cmp = new VerifyComparison
             {
                 AvgFps = BuildDiff(before.AvgFps, after.AvgFps, higherIsBetter: true),
                 OnePercentLow = BuildDiff(before.OnePercentLowFps, after.OnePercentLowFps, higherIsBetter: true),
                 P99FrameTime = BuildDiff(before.P99FrameTimeMs, after.P99FrameTimeMs, higherIsBetter: false),
-                DisplayLatency = CompareTime(before.DisplayLatencyMs, after.DisplayLatencyMs),
-                GpuFrameTime = CompareTime(before.GpuFrameTimeMs, after.GpuFrameTimeMs),
-                CpuFrameTime = CompareTime(before.CpuFrameTimeMs, after.CpuFrameTimeMs)
+                DisplayLatency = BuildDiff(before.DisplayLatencyMs, after.DisplayLatencyMs, higherIsBetter: false),
+                GpuFrameTime = BuildDiff(before.GpuFrameTimeMs, after.GpuFrameTimeMs, higherIsBetter: false),
+                CpuFrameTime = BuildDiff(before.CpuFrameTimeMs, after.CpuFrameTimeMs, higherIsBetter: false)
             };
 
+            if (!cmp.AvgFps.Available || !cmp.OnePercentLow.Available)
+            {
+                cmp.OverallVerdict = VerifyVerdict.InsufficientData;
+                return cmp;
+            }
             double overallExact = (cmp.AvgFps.DeltaPercentExact + cmp.OnePercentLow.DeltaPercentExact) / 2.0;
             int overallRounded = (int)Math.Round(overallExact, MidpointRounding.AwayFromZero);
             cmp.OverallDeltaRounded = overallRounded;
@@ -177,9 +178,13 @@ namespace Untweak.Verify
             return cmp;
         }
 
-        private static VerifyMetricDiff BuildDiff(double b, double a, bool higherIsBetter, bool available = true)
+        private static VerifyMetricDiff BuildDiff(double? before, double? after, bool higherIsBetter)
         {
-            double exactPct = (available && b > 0.0) ? (a / b - 1.0) * 100.0 : 0.0;
+            // Older reports used zero for missing samples. Damaged reports can overflow the displayed percentage.
+            double b = before ?? 0, a = after ?? 0;
+            double exactPct = b > 0 && a > 0 ? (a / b - 1.0) * 100.0 : double.NaN;
+            bool available = !double.IsInfinity(b) && exactPct is >= -100 and <= int.MaxValue;
+            if (!available) exactPct = 0;
             int rounded = (int)Math.Round(exactPct, MidpointRounding.AwayFromZero);
             bool isNoChange = !available || IsNoChange(rounded);
             bool isWorse = !isNoChange && (higherIsBetter ? rounded < 0 : rounded > 0);
@@ -333,10 +338,16 @@ namespace Untweak.Verify
                     _ = pipeTask.ContinueWith(t => { _ = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
                     Task procExitTask = Task.Run(() => proc.WaitForExit());
 
-                    Task finished = Task.WhenAny(pipeTask, procExitTask).GetAwaiter().GetResult();
-                    if (finished == pipeTask)
+                    Task timeout = Task.Delay(TimeSpan.FromSeconds(CaptureDurationSeconds + 15));
+                    Task finished = Task.WhenAny(pipeTask, procExitTask, timeout).GetAwaiter().GetResult();
+                    if (finished != procExitTask)
                     {
                         StopPresentMonProcess(proc, exePath);
+                        if (finished == timeout)
+                        {
+                            SafeWriteLine(writer, "ERROR:PresentMon capture timed out.");
+                            return 3;
+                        }
                         return 0;
                     }
 
@@ -407,7 +418,7 @@ namespace Untweak.Verify
                     CreateNoWindow = true,
                     WindowStyle = ProcessWindowStyle.Hidden
                 });
-                cleanup?.WaitForExit(5000);
+                if (cleanup?.WaitForExit(5000) == false) cleanup.Kill();
             }
             catch { }
         }
@@ -488,11 +499,15 @@ namespace Untweak.Verify
         private CancellationTokenSource? _cts;
         private bool _canceledOrDisposed;
         private bool _terminalRaised;
+        private readonly Func<ProcessStartInfo, Process?>? _startWorker;
 
         public string LastError { get; private set; } = string.Empty;
 
         public event Action<VerifyRunMetrics?>? Completed;
         public event Action<string>? Faulted;
+
+        /// <param name="startWorker">Only for the self-check, to stand in for the UAC prompt.</param>
+        public VerifySessionController(Func<ProcessStartInfo, Process?>? startWorker = null) => _startWorker = startWorker;
 
         public async Task<StartWaitResult> StartAndWaitReadyAsync()
         {
@@ -546,7 +561,7 @@ namespace Untweak.Verify
 
             try
             {
-                if (SystemChecker.IsProcessElevated())
+                if (_startWorker == null && SystemChecker.IsProcessElevated())
                 {
                     _inProcessTask = Task.Factory.StartNew(() =>
                     {
@@ -558,14 +573,16 @@ namespace Untweak.Verify
                 else
                 {
                     string exePath = Process.GetCurrentProcess().MainModule?.FileName ?? string.Empty;
-                    var proc = Process.Start(new ProcessStartInfo
+                    var info = new ProcessStartInfo
                     {
                         FileName = exePath,
                         Arguments = $"--verify-worker \"{pipeName}\"",
                         Verb = "runas",
                         UseShellExecute = true,
                         WindowStyle = ProcessWindowStyle.Hidden
-                    });
+                    };
+                    // Returns only once the UAC prompt is answered, so it must not hold up the UI thread
+                    var proc = await Task.Run(() => (_startWorker ?? Process.Start)(info), cts.Token).ConfigureAwait(false);
                     if (proc == null)
                     {
                         LastError = "Failed to start elevated verify worker.";
@@ -574,6 +591,12 @@ namespace Untweak.Verify
                     }
                     lock (_sync)
                     {
+                        if (_canceledOrDisposed)
+                        {
+                            // Canceled before the prompt was answered. The worker finds no pipe and ends by itself.
+                            proc.Dispose();
+                            return StartWaitResult.Failed;
+                        }
                         _workerProcess = proc;
                     }
                 }

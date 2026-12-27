@@ -28,7 +28,6 @@ namespace Untweak.ViewModels
         private string? _warningKey;
         private int _dirtyCount;
         private int _backupCount;
-        private VerifyComparison? _comparison;
 
         public MainViewModel Main { get; }
         public VerifyFlowService Flow { get; } = new VerifyFlowService();
@@ -52,11 +51,13 @@ namespace Untweak.ViewModels
             Steps = new[] { VerifyStep.Before, VerifyStep.Apply, VerifyStep.After }
                 .Select(step => new TileViewModel($"VerifyStep{(int)step}Label", (int)step, () => SelectStep(step))).ToList();
 
-            StartCommand = new AsyncRelayCommand(StartAsync);
+            // Not an AsyncRelayCommand: that would block a retry until the canceled start has returned. CanStart stops a second start.
+            StartCommand = new RelayCommand(async () => await StartAsync());
             CancelCommand = new RelayCommand(Flow.Cancel);
             SeeResultsCommand = new RelayCommand(() => GoTo(VerifyStep.Result));
             TestAgainCommand = new RelayCommand(() =>
             {
+                if (!main.Dialogs.Confirm(Loc.Get("BtnTestAgain"), Loc.Get("ConfirmTestAgainBody"), Loc.Get("BtnTestAgain"))) return;
                 VerifyStore.ClearResults(main.ReportSaveError);
                 GoTo(VerifyStep.Before);
             });
@@ -68,18 +69,14 @@ namespace Untweak.ViewModels
             Flow.Changed += OnFlowChanged;
             Flow.Completed += OnTestCompleted;
             Flow.Failed += error => main.Dialogs.ShowError(Loc.Get("VerifyFailedTitle"),
-                string.IsNullOrWhiteSpace(error) ? Loc.Get("VerifyFailedBody") : error);
-            Flow.HotkeyBusy += () =>
-            {
-                _warningKey = "VerifyHotkeyBusyWarn";
-                Refresh();
-            };
+                string.IsNullOrWhiteSpace(error) ? Loc.Get("VerifyFailedBody") : $"{Loc.Get("VerifyFailedBody")}\n\n{error}");
+            Flow.HotkeyBusy += () => Warn("VerifyHotkeyBusyWarn");
+            Flow.UacCanceled += () => Warn("VerifyUacCanceledWarn");
         }
 
         public bool IsTestActive => Flow.Phase != TestPhase.Idle;
         public bool IsWaitingKey => Flow.Phase == TestPhase.WaitingKey;
         public bool IsRunning => Flow.Phase == TestPhase.Running;
-        public bool CanCancel => IsWaitingKey || IsRunning;
         public bool CanStart => !IsTestActive && Main.IsIdle;
         public int SecondsRemaining => Flow.SecondsRemaining;
         public double ProgressRatio => 1 - (double)Flow.SecondsRemaining / PresentMonService.CaptureDurationSeconds;
@@ -87,6 +84,10 @@ namespace Untweak.ViewModels
         private bool IsBeforeStep => CurrentStep == VerifyStep.Before;
         public bool IsResultStep => CurrentStep == VerifyStep.Result;
         public bool HasResults => _loadStore().HasResults;
+        private bool IsOutdated => _loadStore().AfterOutdated;
+        public string SeeResultsText => Loc.Get(IsOutdated ? "BtnSeeOldResults" : "BtnSeeResults");
+        // It asks for the After test only, which is not enough when the results cannot be compared
+        public string? OutdatedNote => IsOutdated && !IsBeforeStep && !IsDataInsufficient ? Loc.Get("VerifyOutdated") : null;
 
         // --- Test card
         public string TestTitle => Loc.Get(IsBeforeStep ? "VerifyBeforeTitle" : "VerifyAfterTitle");
@@ -109,16 +110,21 @@ namespace Untweak.ViewModels
         // --- Result card
         public List<VerifyMetricRowViewModel> Metrics { get; private set; } = new List<VerifyMetricRowViewModel>();
 
-        public string Verdict => _comparison?.OverallVerdict switch
+        internal VerifyComparison? Comparison { get; set; } // Null on the other steps
+        public bool IsDataInsufficient => Comparison?.OverallVerdict == VerifyVerdict.InsufficientData;
+
+        public string Verdict => Comparison?.OverallVerdict switch
         {
-            VerifyVerdict.Better => Loc.Format("VerifyOverallBetter", Math.Abs(_comparison.OverallDeltaRounded)),
-            VerifyVerdict.Worse => Loc.Format("VerifyOverallWorse", Math.Abs(_comparison.OverallDeltaRounded)),
+            VerifyVerdict.Better => Loc.Format("VerifyOverallBetter", Math.Abs(Comparison.OverallDeltaRounded)),
+            VerifyVerdict.Worse => Loc.Format("VerifyOverallWorse", Math.Abs(Comparison.OverallDeltaRounded)),
+            VerifyVerdict.InsufficientData => Loc.Get("VerifyInsufficientData"),
             _ => Loc.Get("VerifyOverallSame")
         };
 
-        public HelpContent? ResultHelp => _comparison == null ? null : new HelpContent
+        public HelpContent? ResultHelp => Comparison == null ? null : new HelpContent
         {
-            HeaderLine = Loc.Format("VerifyResultHelpLine1Fmt", HelpPhrase(_comparison.AvgFps), HelpPhrase(_comparison.OnePercentLow)),
+            HeaderLine = IsDataInsufficient ? Verdict
+                : Loc.Format("VerifyResultHelpLine1Fmt", HelpPhrase(Comparison.AvgFps), HelpPhrase(Comparison.OnePercentLow)),
             BodyLines = DisplayText.SplitParagraphs(Loc.Get("VerifyResultHelpBody"))
         };
 
@@ -127,8 +133,19 @@ namespace Untweak.ViewModels
 
         internal void OnShown()
         {
-            if (IsTestActive) Refresh();
+            if (IsTestActive || _warningKey != null) Refresh(); // The test may have ended while another page was open
             else GoToDefaultStep();
+        }
+
+        /// <summary>An apply or restore has finished. Returns true if that made the saved results outdated; the caller saves the mark.</summary>
+        internal bool OnApplied(IReadOnlyCollection<TweakOperationLog> logs)
+        {
+            if (!logs.Any(l => l.Success)) return false;
+            _warningKey = null; // It would keep OnShown from leading to the next step
+            var store = _loadStore();
+            if (!store.HasResults || store.AfterOutdated) return false;
+            store.AfterOutdated = true;
+            return true;
         }
 
         internal void OnCountsChanged()
@@ -149,10 +166,13 @@ namespace Untweak.ViewModels
         private void GoToDefaultStep() => GoTo(DefaultStep(_loadStore()));
 
         internal VerifyStep DefaultStep(VerifyStoreState store) =>
-            store.HasResults ? VerifyStep.Result
+            store.HasResults && !store.AfterOutdated ? VerifyStep.Result
             : store.Before == null ? VerifyStep.Before
-            : CountDirty() > 0 || Main.BackupCount == 0 ? VerifyStep.Apply
-            : VerifyStep.After;
+            : IsApplyDone(store) ? VerifyStep.After
+            : VerifyStep.Apply;
+
+        // Outdated results mean something was changed, even if a restore has left no backups
+        private bool IsApplyDone(VerifyStoreState store) => CountDirty() == 0 && (Main.BackupCount > 0 || store.AfterOutdated);
 
         private void GoTo(VerifyStep step)
         {
@@ -181,8 +201,8 @@ namespace Untweak.ViewModels
             bool[] done =
             {
                 store.Before != null,
-                store.HasResults || (store.Before != null && !HasDirtyItems && Main.BackupCount > 0),
-                store.After != null
+                (store.HasResults && !store.AfterOutdated) || (store.Before != null && IsApplyDone(store)),
+                store.After != null && !store.AfterOutdated
             };
             for (int i = 0; i < Steps.Count; i++)
             {
@@ -191,8 +211,8 @@ namespace Untweak.ViewModels
                 Steps[i].IsSelected = (int)CurrentStep == Steps[i].Number;
             }
 
-            _comparison = IsResultStep ? PresentMonService.Compare(store.Before!, store.After!) : null;
-            Metrics = _comparison is not { } c ? new List<VerifyMetricRowViewModel>() : new List<VerifyMetricRowViewModel>
+            Comparison = IsResultStep ? PresentMonService.Compare(store.Before!, store.After!) : null;
+            Metrics = Comparison is not { } c ? new List<VerifyMetricRowViewModel>() : new List<VerifyMetricRowViewModel>
             {
                 new VerifyMetricRowViewModel("VerifyMetricAvgFps", c.AvgFps, isFps: true),
                 new VerifyMetricRowViewModel("VerifyMetric1Low", c.OnePercentLow, isFps: true),
@@ -212,6 +232,12 @@ namespace Untweak.ViewModels
             return Flow.StartAsync();
         }
 
+        private void Warn(string key)
+        {
+            _warningKey = key;
+            Refresh();
+        }
+
         private void OnFlowChanged()
         {
             if (Flow.Phase != _shownPhase)
@@ -224,31 +250,36 @@ namespace Untweak.ViewModels
             OnPropertyChanged(nameof(ProgressRatio));
         }
 
-        private void OnTestCompleted(VerifyRunMetrics? metrics)
+        internal void OnTestCompleted(VerifyRunMetrics? metrics)
         {
             if (metrics == null)
             {
-                _warningKey = "VerifyNoDataWarn";
-                Refresh();
+                Warn("VerifyNoDataWarn");
                 return;
             }
 
             var state = _loadStore();
-            if (_captureStep == VerifyStep.Before)
-            {
-                state.Before = metrics;
-                state.After = null;
-            }
-            else
-            {
-                state.After = metrics;
-            }
+            Record(state, _captureStep, metrics);
 
             // Saved before anything is drawn; a failure is only shown once the new step is on screen
             Exception? saveError = null;
             VerifyStore.Save(state, ex => saveError = ex);
             GoToDefaultStep();
             if (saveError != null) Main.ReportSaveError(saveError);
+        }
+
+        internal static void Record(VerifyStoreState store, VerifyStep step, VerifyRunMetrics metrics)
+        {
+            if (step == VerifyStep.Before)
+            {
+                store.Before = metrics;
+                store.After = null;
+            }
+            else
+            {
+                store.After = metrics;
+            }
+            store.AfterOutdated = false;
         }
     }
 }

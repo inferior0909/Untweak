@@ -3,10 +3,13 @@
                     xmlns:sys="clr-namespace:System;assembly=mscorlib">
 
     <!-- App Chrome -->
-    <sys:String x:Key="AppTitle">Untweak</sys:String>
     <sys:String x:Key="BtnLangToggle">中文</sys:String>
     <sys:String x:Key="BtnThemeDark">Dark</sys:String>
     <sys:String x:Key="BtnThemeLight">Light</sys:String>
+    <sys:String x:Key="WindowMinimize">Minimize</sys:String>
+    <sys:String x:Key="WindowMaximize">Maximize</sys:String>
+    <sys:String x:Key="WindowRestore">Restore window</sys:String>
+    <sys:String x:Key="WindowClose">Close</sys:String>
 
     <!-- Left Sidebar Nav -->
     <sys:String x:Key="NavCheck">System Check</sys:String>
@@ -42,6 +45,8 @@
     <sys:String x:Key="HelpButtonName">Help</sys:String>
     <sys:String x:Key="LabelNow">Now</sys:String>
     <sys:String x:Key="LabelRecommended">Rec.</sys:String>
+    <sys:String x:Key="SpokenSelected">Selected</sys:String>
+    <sys:String x:Key="SpokenRecommended">Recommended</sys:String>
     <sys:String x:Key="LabelFpsUnit">FPS</sys:String>
     <sys:String x:Key="LabelMouseNotchFmt">Notch {0}</sys:String>
 
@@ -57,22 +62,30 @@
     <sys:String x:Key="StatusWorking">Working…</sys:String>
     <sys:String x:Key="StatusUacCanceled">Admin prompt canceled. No changes made.</sys:String>
     <sys:String x:Key="StatusDoneOk">Applied {0}</sys:String>
-    <sys:String x:Key="StatusDoneOkReboot">Applied {0}. Restart to apply.</sys:String>
+    <sys:String x:Key="StatusNeedsReboot">. Restart to apply.</sys:String>
     <sys:String x:Key="StatusDonePartial">{0} applied, {1} failed</sys:String>
     <sys:String x:Key="StatusRestoredOk">Restored {0}</sys:String>
     <sys:String x:Key="StatusRestorePartial">{0} restored, {1} failed</sys:String>
     <sys:String x:Key="ConfirmRestoreTitle">Restore All</sys:String>
-    <sys:String x:Key="ConfirmRestoreBody">Restore all settings recorded at first launch? This also undoes later changes made outside Untweak and discards pending edits.</sys:String>
+    <sys:String x:Key="ConfirmRestoreBody">Restore all settings recorded at first launch? This also undoes later changes made outside Untweak and discards pending edits. If anything fails to restore, settings that were not restored keep their pending edits.</sys:String>
     <sys:String x:Key="InitialBackupFailed">Some initial settings could not be saved</sys:String>
     <sys:String x:Key="ConfirmCloseUnsavedTitle">Unsaved Changes</sys:String>
     <sys:String x:Key="ConfirmCloseUnsavedBody">You have {0} unapplied change(s) that will not take effect if you close now. Exit anyway?</sys:String>
+    <sys:String x:Key="CloseWhileBusyBody">Wait until it is done, then close Untweak.</sys:String>
     <sys:String x:Key="ErrorDialogTitle">Action failed</sys:String>
+    <sys:String x:Key="CheckFailedTitle">Check failed</sys:String>
+    <sys:String x:Key="CheckFailedBody">Could not read the system status, so what you see may be out of date. Open System Check and click Recheck to try again. Reason: {0}</sys:String>
+    <sys:String x:Key="RereadFailedTitle">Could not reread the settings</sys:String>
+    <sys:String x:Key="RereadFailedBody">The action has run, but the settings could not be read again, so you may still see the old values. Open System Check and click Recheck. The Log button shows the outcome. Reason: {0}</sys:String>
+    <sys:String x:Key="WorkerErrorBody">Something went wrong and the action may be only partly done. Open System Check and click Recheck to see the current settings. Reason: {0}</sys:String>
+    <sys:String x:Key="OpenFailedTitle">Could not open</sys:String>
     <sys:String x:Key="LogDialogTitle">Operation Log</sys:String>
     <sys:String x:Key="NoLogYet">No operations yet.</sys:String>
 
     <!-- Tab 1: System Check -->
     <sys:String x:Key="HomePendingTitle">{0} to review</sys:String>
     <sys:String x:Key="HomeAllGoodTitle">All good</sys:String>
+    <sys:String x:Key="HomeCheckingTitle">Checking…</sys:String>
     <sys:String x:Key="HomeBackToPending">{0} pending</sys:String>
     <sys:String x:Key="HomeFreshNormalValue">Fresh install</sys:String>
 
@@ -181,6 +194,7 @@
     <sys:String x:Key="OptUseApp">Use application settings</sys:String>
     <sys:String x:Key="OptAppControlled">Application-controlled</sys:String>
     <sys:String x:Key="OptCustom">Custom</sys:String>
+    <sys:String x:Key="OptOther">Other</sys:String>
     <sys:String x:Key="OptGsyncFullscreen">Full screen</sys:String>
     <sys:String x:Key="OptGsyncWindowed">Full screen and windowed</sys:String>
     <sys:String x:Key="OptNvScalingAspect">Aspect Ratio</sys:String>
@@ -241,7 +255,7 @@
     <sys:String x:Key="TwWinHagsHelp">Lets the GPU manage display scheduling directly and is required for features like DLSS Frame Generation.</sys:String>
 
     <sys:String x:Key="TwWinDoP2pTitle">Windows Update Delivery Optimization</sys:String>
-    <sys:String x:Key="TwWinDoP2pHelp">Stops Windows from uploading update files to other PCs in the background and taking up bandwidth, without affecting normal updates.</sys:String>
+    <sys:String x:Key="TwWinDoP2pHelp">When off, Windows won't upload update files to other PCs or download from them, so background uploads won't take up bandwidth while gaming. Updates still download and install normally from Microsoft.</sys:String>
 
     <sys:String x:Key="TwWinVisualTitle">Animation &amp; Transparency Effects</sys:String>
     <sys:String x:Key="TwWinVisualHelp">Turning off makes desktop actions feel snappier, removes animations and transparency, and barely affects gaming FPS.</sys:String>
@@ -404,11 +418,15 @@
     <sys:String x:Key="VerifySaveFailed">Could not save to disk</sys:String>
     <sys:String x:Key="VerifySaveFailedBody">You can still view it until you close the app; after that it is lost. Reason: {0}</sys:String>
     <sys:String x:Key="VerifyHotkeyBusyWarn">F11 is in use by another app. Close it and try again.</sys:String>
+    <sys:String x:Key="VerifyUacCanceledWarn">Admin prompt canceled. The test did not start.</sys:String>
     <sys:String x:Key="VerifyMeasureHelp" xml:space="preserve">A built-in benchmark, a Workshop benchmark map or a normal match all work.&#10;Test the same way both times, with the same graphics, so the results are fair.&#10;When Windows asks for permission, click Yes.&#10;Nothing happens when you press F11? Anti-cheat may be blocking the test. Try another game.</sys:String>
     <sys:String x:Key="BtnStartTest">Start Test</sys:String>
     <sys:String x:Key="BtnCancelTest">Cancel</sys:String>
     <sys:String x:Key="BtnSeeResults">See Results</sys:String>
+    <sys:String x:Key="BtnSeeOldResults">Old Results</sys:String>
+    <sys:String x:Key="VerifyOutdated">Settings changed since the last test, so the old results no longer apply. Run the After test again.</sys:String>
     <sys:String x:Key="BtnTestAgain">Test Again</sys:String>
+    <sys:String x:Key="ConfirmTestAgainBody">This clears both the Before and After results and starts over. To redo only the After test, click Cancel, then After at the top.</sys:String>
     <sys:String x:Key="VerifyWaitHint">Press it in the game</sys:String>
     <sys:String x:Key="VerifySecondsUnit">s</sys:String>
     <sys:String x:Key="VerifyApplyTitle">{0} changes not applied yet</sys:String>
@@ -418,6 +436,7 @@
     <sys:String x:Key="VerifyOverallBetter">About {0}% better overall</sys:String>
     <sys:String x:Key="VerifyOverallWorse">About {0}% worse overall</sys:String>
     <sys:String x:Key="VerifyOverallSame">No clear change overall</sys:String>
+    <sys:String x:Key="VerifyInsufficientData">Not enough data to compare. Test again.</sys:String>
     <sys:String x:Key="VerifyMetricAvgFps">Average FPS</sys:String>
     <sys:String x:Key="VerifyMetric1Low">1% Low</sys:String>
     <sys:String x:Key="VerifyMetricP99">P99 frame time</sys:String>
@@ -431,7 +450,7 @@
     <sys:String x:Key="VerifyDeltaSame">No change</sys:String>
     <sys:String x:Key="VerifyHelpSame">no change</sys:String>
     <sys:String x:Key="VerifyFailedTitle">Test Failed</sys:String>
-    <sys:String x:Key="VerifyFailedBody">An error occurred while running the test.</sys:String>
+    <sys:String x:Key="VerifyFailedBody">Something went wrong during the test. Please try again.</sys:String>
     <sys:String x:Key="VerifyMsUnit">{0} ms</sys:String>
     <sys:String x:Key="VerifyResultHelpLine1Fmt">Average FPS {0}, 1% Low {1}. Overall is the average of the two.</sys:String>
     <sys:String x:Key="VerifyResultHelpBody" xml:space="preserve">1% Low: average FPS of the slowest 1% of frames. Higher means less stutter.&#10;P99 frame time: 99% of frames finish within this time. Lower is smoother.&#10;Display latency: average time from the start of a frame until you see it.&#10;GPU frame time: average time the GPU spends on one frame.&#10;CPU frame time: average time the CPU spends on one frame.</sys:String>

@@ -234,6 +234,9 @@ namespace Untweak
                 const string tips = WindowsTweaks.IdTipsAds;
                 RegistryBackupEntry Tip(string name, int value) => new RegistryBackupEntry
                     { Hive = "HKCU", SubKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\ContentDeliveryManager", ValueName = name, Existed = true, Kind = "DWord", DwordValue = value };
+                Check("Backup.ConflictingRegistryValues", !WindowsTweaks.HasOriginal(tips, new TweakBackupRecord
+                    { RegistryEntries = { Tip("SoftLandingEnabled", 0), Tip("softlandingenabled", 1) } }),
+                    "reject conflicting originals before writing to Windows");
                 BackupStore.EnsureSaved(tips, () => new TweakBackupRecord { RegistryEntries = { Tip("SoftLandingEnabled", 1) } }, tmpJson);
                 BackupStore.RemoveRecord(tips, tmpJson);
                 BackupStore.EnsureSaved(tips, () => new TweakBackupRecord { RegistryEntries = { Tip("SoftLandingEnabled", 0), Tip("SilentInstalledAppsEnabled", 1) } }, tmpJson);
@@ -409,6 +412,15 @@ namespace Untweak
             var simHags10 = simTweaks.FirstOrDefault(t => t.Id == WindowsTweaks.IdHags);
             var cap = new TweakDescriptor { ControlKind = TweakControlKind.FpsCap };
             var plan = simTweaks.First(t => t.Id == WindowsTweaks.IdPowerMode);
+            const string reqPath = @"C:\Temp\untweak_req_a.json", resPath = @"C:\Temp\untweak_res_b.json";
+            Check("Worker.Paths", ElevationWorker.ValidWorkerPaths(reqPath, resPath) &&
+                !ElevationWorker.ValidWorkerPaths(reqPath, @"C:\Temp\other.json") &&
+                !ElevationWorker.ValidWorkerPaths(reqPath, @"C:\Other\untweak_res_b.json") &&
+                ElevationWorker.ValidBackupPath(@"C:\Users\Other\Untweak\backup_snapshot.json") &&
+                ElevationWorker.ValidBackupPath(@"C:\Users\a..b\Untweak\backup_snapshot.json") &&
+                !ElevationWorker.ValidBackupPath(@"C:\Temp\Untweak\..\backup_snapshot.json") &&
+                !ElevationWorker.ValidBackupPath(@"C:\Temp\backup_snapshot.json"),
+                "only paired worker files and a full Untweak backup path are allowed");
             Check("Worker.RejectInvalidValues", !ElevationWorker.Accepts(simWinOpt, "true") &&
                 !ElevationWorker.Accepts(null, "true") && !ElevationWorker.Accepts(simHags10, "treu") &&
                 ElevationWorker.Accepts(plan, "balanced") && !ElevationWorker.Accepts(plan, "unknown") &&
@@ -457,11 +469,24 @@ namespace Untweak
             Check("Vrr.TodoOnlyIfPossible", VrrCard(false).ActionLabelKey == null && VrrCard(true).ActionLabelKey != null,
                 $"unsupported='{VrrCard(false).ValueText}' supported='{VrrCard(true).ValueText}'");
 
-            var simGpuProfile = new SystemProfile { PrimaryMaxHz = 300, GsyncEnabled = false, FreeSyncEnabled = false };
-            Check("Gpu.AmdDiscreteAfterIntegrated",
-                !SystemChecker.SelectAmdAdapter(simGpuProfile, "AMD Radeon Graphics") &&
-                SystemChecker.SelectAmdAdapter(simGpuProfile, "AMD Radeon RX 7800 XT") && simGpuProfile.GpuShortName == "RX 7800 XT",
-                simGpuProfile.GpuShortName);
+            var simGpuProfile = new SystemProfile { PrimaryMaxHz = 300 };
+            string Picked(params string[] names)
+            {
+                var sim = new SystemProfile();
+                SystemChecker.SelectGpu(sim, names.Select(n => (n, string.Empty, "id of " + n)));
+                return sim.GpuDeviceId == "id of " + names.FirstOrDefault(n => n.EndsWith(sim.GpuShortName)) ? $"{sim.GpuVendor} {sim.GpuShortName}" : "wrong device";
+            }
+            const string amdIgpu = "AMD Radeon(TM) Graphics", intelIgpu = "Intel(R) UHD Graphics 770", rx = "AMD Radeon RX 7800 XT", arc = "Intel(R) Arc(TM) B580 Graphics", rtx = "NVIDIA GeForce RTX 5060 Ti";
+            var picks = new[]
+            {
+                Picked(amdIgpu, rx), Picked(rx, amdIgpu), Picked(intelIgpu, arc), Picked(arc, intelIgpu), Picked(amdIgpu, arc),
+                Picked(amdIgpu, rtx), Picked("Virtual Display Adapter", intelIgpu), Picked("Microsoft Basic Display Adapter", amdIgpu), Picked(intelIgpu, "AMD Radeon VII")
+            };
+            Check("Gpu.DiscreteFirst", picks.SequenceEqual(new[]
+            {
+                "Amd RX 7800 XT", "Amd RX 7800 XT", "Intel " + arc, "Intel " + arc, "Intel " + arc,
+                "Nvidia RTX 5060 Ti", "Intel " + intelIgpu, "Amd " + amdIgpu, "Amd VII"
+            }), string.Join(" | ", picks));
             var nvSim = new List<TweakDescriptor>
             {
                 new TweakDescriptor { Id = GpuTweaks.IdNvGsync, SelectedValue = "off" },
@@ -490,6 +515,17 @@ namespace Untweak
             bool amdOffOk = amdSim[1].RecommendedValue == "1" && amdSim[2].RecommendedValue == "0";
             Check("Gpu.DynamicRecommendations", nvOffOk && nvOnOk && nvBackOffOk && amdOnOk && amdOffOk,
                 $"nvOff={nvOffOk} nvOn={nvOnOk} nvBack={nvBackOffOk} amdOn={amdOnOk} amdOff={amdOffOk}");
+
+            var staleGsync = new SystemProfile { NvapiAvailable = true, GsyncConfigured = true, PrimaryMaxHz = 144 };
+            SystemChecker.BuildCheckCards(staleGsync, zh: false);
+            var withoutSwitch = nvSim.Skip(1).ToList();
+            GpuTweaks.UpdateDynamicRecommendations(withoutSwitch, staleGsync);
+            bool noSync = staleGsync.Checks.Single(c => c.Id == "vrr").Severity == CheckSeverity.Neutral &&
+                nvSim[1].RecommendedValue == "app" && nvSim[2].RecommendedValue == "0";
+            staleGsync.GsyncSupported = true;
+            GpuTweaks.UpdateDynamicRecommendations(withoutSwitch, staleGsync);
+            Check("Gpu.UnsupportedGsync", noSync && nvSim[1].RecommendedValue == "on" && nvSim[2].RecommendedValue == "141",
+                "a saved driver preference needs a compatible display");
 
             nvSim[0].SelectedValue = "fullscreen";
             amdSim[0].SelectedValue = "true";
@@ -540,6 +576,13 @@ namespace Untweak
                 mathDetail = $"n={mBefore.FrameCount} avgB={mBefore.AvgFps:F1} avgA={mAfter.AvgFps:F1} 1lowB={mBefore.OnePercentLowFps:F1} latB={mBefore.DisplayLatencyMs:F1} overall={cmp.OverallVerdict}:{cmp.OverallDeltaRounded}%";
             }
             Check("PresentMon.CsvMathAndCompare", mathOk, mathDetail);
+            var previous = new VerifyStoreState { Before = mBefore, After = mAfter };
+            VerifyStoreState ReloadResults() => JsonFile.FromString<VerifyStoreState>(JsonFile.ToSingleLineString(previous))!;
+            bool legacyResults = ReloadResults() is { HasResults: true, AfterOutdated: false };
+            previous.AfterOutdated = true;
+            Check("VerifyStore.AfterOutdated", legacyResults && ReloadResults() is
+                { AfterOutdated: true, Before.FrameCount: 6000, After.FrameCount: 6600 },
+                "retain both measurements and remember later changes across restarts");
             bool SameMetrics(string name, string suffix = "")
             {
                 var csv = sbBefore.ToString().Replace("game.exe", name).Replace(",5.0", ",5.0" + suffix);
@@ -559,8 +602,44 @@ namespace Untweak
             var partial = missing != null && mBefore != null ? PresentMonService.Compare(mBefore, missing) : null;
             Check("PresentMon.MissingSamples", partial != null && !partial.CpuFrameTime.Available && !partial.GpuFrameTime.Available &&
                 partial.DisplayLatency.Available && partial.AvgFps.Available, "unavailable measurements do not show a 100% drop");
+            var damaged = PresentMonService.Compare(
+                new VerifyRunMetrics { AvgFps = 0.000001, OnePercentLowFps = 40, DisplayLatencyMs = double.PositiveInfinity },
+                new VerifyRunMetrics { AvgFps = 150, OnePercentLowFps = 60, DisplayLatencyMs = 5 });
+            Check("PresentMon.InvalidComparison", !damaged.AvgFps.Available && !damaged.DisplayLatency.Available &&
+                !damaged.P99FrameTime.Available && damaged.OnePercentLow.DeltaPercentRounded == 50 &&
+                damaged.OverallVerdict == VerifyVerdict.InsufficientData, "skip invalid samples without losing valid readings");
+            var valid = new VerifyRunMetrics { AvgFps = 100, OnePercentLowFps = 75 };
+            var noLow = new VerifyRunMetrics { AvgFps = 125 };
+            Check("PresentMon.InsufficientData",
+                PresentMonService.Compare(valid, noLow).OverallVerdict == VerifyVerdict.InsufficientData &&
+                PresentMonService.Compare(noLow, valid).OverallVerdict == VerifyVerdict.InsufficientData &&
+                PresentMonService.Compare(valid, valid).OverallVerdict == VerifyVerdict.NoChange,
+                "missing core readings differ from stable results; optional samples can be absent");
+
+            using (var asked = new ManualResetEventSlim())
+            using (var answer = new ManualResetEventSlim())
+            {
+                bool answered = false; // Stays false if the start does not return before the prompt is answered
+                var session = new VerifySessionController(_ =>
+                {
+                    asked.Set();
+                    answered = answer.Wait(5000);
+                    return Process.GetCurrentProcess();
+                });
+                var start = session.StartAndWaitReadyAsync();
+                asked.Wait(5000);
+                session.Dispose();
+                answer.Set();
+                bool ended = start.Wait(10000) && start.Result == StartWaitResult.Failed;
+                Check("PresentMon.CancelDuringPrompt", answered && ended, $"callerFree={answered} lateYesIgnored={ended}");
+            }
 
             var profile = SystemChecker.RunAll(zh: true);
+            // Even with the memory range of this PC's own card
+            var integrated = new SystemProfile { GpuVendor = GpuVendor.Amd, GpuShortName = amdIgpu, GpuDeviceId = profile.GpuDeviceId };
+            SystemChecker.DetectRebar(integrated);
+            Check("Rebar.OnlyRealCards", !integrated.RebarEnabled && !integrated.RebarCheckSupported &&
+                (!profile.RebarCheckSupported || profile.GpuDeviceId.StartsWith("PCI\\")), $"ownCard={profile.RebarEnabled} {profile.GpuDeviceId}");
             var winList = WindowsTweaks.BuildDescriptors(profile);
             var gpuList = GpuTweaks.BuildDescriptors(profile);
             var missingDescKeys = new List<string>();

@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Media;
 using Untweak.Services;
 using Untweak.SystemCheck;
 using Untweak.ViewModels;
@@ -19,11 +20,23 @@ namespace Untweak.Views
         {
             InitializeComponent();
             DataContext = _vm;
+            _ = new FocusKeeper(this, _vm); // Kept alive by the events it listens to
             // On a small or strongly scaled screen, centering the full size would push the title buttons off the top
-            Width = Math.Min(Width, SystemParameters.WorkArea.Width);
-            Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+            var screen = SystemParameters.WorkArea;
+            double layoutWidth = MinWidth, layoutHeight = MinHeight;
+            MinWidth = Math.Min(MinWidth, screen.Width);
+            MinHeight = Math.Min(MinHeight, screen.Height);
+            Width = Math.Min(Width, screen.Width);
+            Height = Math.Min(Height, screen.Height);
 
-            SizeChanged += (_, __) => _vm.IsCompactLayout = ActualWidth < CompactWidth;
+            var zoom = new ScaleTransform();
+            WindowContent.LayoutTransform = zoom;
+            SizeChanged += (_, __) =>
+            {
+                // Only a small screen allows less than the layout needs. Shrinking everything beats cutting it off.
+                zoom.ScaleX = zoom.ScaleY = Math.Min(1, Math.Min(ActualWidth / layoutWidth, ActualHeight / layoutHeight));
+                _vm.IsCompactLayout = ActualWidth / zoom.ScaleX < CompactWidth;
+            };
             StateChanged += MainWindow_StateChanged;
             Closing += (_, e) => e.Cancel = !_vm.CanClose();
             Loaded += async (_, __) => await _vm.RefreshStateAsync();
