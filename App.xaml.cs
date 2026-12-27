@@ -97,6 +97,103 @@ namespace Untweak
             catch { }
         }
 
+        private static void CheckDisplays(Action<string, bool, string> check)
+        {
+            NativeMethods.DISPLAY_DEVICEW Device(string name, string id, bool main = false) =>
+                new NativeMethods.DISPLAY_DEVICEW { DeviceName = name, DeviceID = id, StateFlags = main ? NativeMethods.DISPLAY_DEVICE_PRIMARY_DEVICE : 0 };
+            var p = new SystemProfile { GpuVendor = GpuVendor.Nvidia, GsyncSupported = true, GsyncConfigured = true };
+            SystemChecker.CollectDisplays(p, new[] {
+                Device("usb", @"USB\hub"), Device("usb", @"USB\hub"), Device("bad", "bad"),
+                Device("remote", @"root\remote"), Device("virtual", @"SWD\virtual"), Device("main", @"ROOT\main", true)
+            }, name => name == "bad" ? null : new DisplayInfo { Width = 1920, Height = 1080, CurrentHz = 120, MaxHz = name == "main" ? 240 : 144 });
+            check("Displays.Filter", p.HasSeveralDisplays && p.Displays.Count == 2 && p.Displays[0].IsPrimary &&
+                p.Displays[1].AdapterId == @"USB\hub" && p.PrimaryWidth == 1920 && p.PrimaryHeight == 1080 &&
+                p.PrimaryCurrentHz == 120 && p.PrimaryMaxHz == 240, "clone, virtual, failed and USB displays");
+            var fallback = new SystemProfile();
+            SystemChecker.CollectDisplays(fallback, Array.Empty<NativeMethods.DISPLAY_DEVICEW>(), _ => new DisplayInfo { MaxHz = 75 });
+            check("Displays.Fallback", fallback.Displays.Count == 0 && fallback.PrimaryMaxHz == 75, "legacy primary mode");
+            SystemChecker.CollectDisplays(fallback, new[] { Device("main", "a", true), Device("side", "b") },
+                name => name == "side" ? new DisplayInfo { MaxHz = 144 } : null);
+            check("Displays.UnknownMain", fallback.Displays.Count == 2 && fallback.Displays[0].IsPrimary &&
+                fallback.PrimaryMaxHz == 0 && fallback.Displays[1].MaxHz == 144, "keep secondary when primary mode is unavailable");
+
+            string Caps() => string.Join(",", GpuTweaks.FpsCapOptions(p).Select(o => o.Value));
+            p.Displays[1].VrrSupported = true;
+            bool unknown = !p.GsyncOnlyOnSecondary && Caps() == "0,237,141";
+            p.Displays[0].VrrSupported = false;
+            SystemChecker.BuildCheckCards(p, true);
+            var cap = new TweakDescriptor { Id = GpuTweaks.IdNvMaxFps };
+            GpuTweaks.UpdateDynamicRecommendations(new List<TweakDescriptor> { cap }, p);
+            check("Displays.Secondary", unknown && p.GsyncOnlyOnSecondary && Caps() == "0,141,237" && cap.RecommendedValue == "141" &&
+                p.Checks.Exists(c => c.Id == "vrr" && c.Severity == CheckSeverity.Warn && c.ActionLabelKey == "BtnOpenSettings" && c.HelpKey == "HomeVrrGuideNvMain") &&
+                p.Checks.Exists(c => c.Id == "refresh_rate" && c.Severity == CheckSeverity.Warn), Caps());
+            p.Displays[0].VrrSupported = true;
+            p.Displays.Add(new DisplayInfo { MaxHz = 144 });
+            p.Displays.Add(new DisplayInfo { MaxHz = 60 });
+            check("Displays.Four", !p.GsyncOnlyOnSecondary && Caps() == "0,237,141,57", Caps());
+            p.Displays[2].MaxHz = 165;
+            p.Displays.Add(new DisplayInfo { MaxHz = 75 });
+            check("Displays.Five", Caps() == "0,237,141,162,57", Caps());
+            p.Displays[1].MaxHz = 30;
+            p.Displays[2].MaxHz = 1004;
+            check("Displays.Range", Caps() == "0,237,57,72", Caps());
+            p.Displays.RemoveRange(1, 4);
+            check("Displays.Single", !p.HasSeveralDisplays && Caps() == "0,237", Caps());
+
+            bool Port(string id, bool desktop = true, bool discrete = true)
+            {
+                var pc = new SystemProfile { IsDesktop = desktop };
+                pc.Displays.Add(new DisplayInfo { IsPrimary = true, AdapterId = id });
+                var cards = new List<(string, string, string)> { ("Intel UHD Graphics", "", @"PCI\IG\1") };
+                if (discrete) cards.AddRange(new[] { ("NVIDIA GeForce RTX 5060 Ti", "", @"PCI\NV\2"), ("AMD Radeon VII", "", @"PCI\AMD\3") });
+                SystemChecker.SelectGpu(pc, cards);
+                SystemChecker.BuildCheckCards(pc, false);
+                if (SystemCheckViewModel.ComputePending(pc, false).FirstOrDefault() is not { } first) return false;
+                return first.Id == "display_port" && first.Severity == CheckSeverity.Warn &&
+                    first.TitleKey == "ChkDisplayPort" && first.HelpKey == "ChkDisplayPortGuide" && string.IsNullOrEmpty(first.ActionLabelKey);
+            }
+            check("Displays.Connection", Port(@"pci\ig") && !Port(@"PCI\IG", false) && !Port(@"PCI\IG", discrete: false) &&
+                !Port(@"PCI\NV") && !Port(@"PCI\AMD") && !Port(@"ROOT\virtual") && !Port(""), "desktop cable routing");
+
+            p.GpuVendor = GpuVendor.Amd;
+            p.GsyncSupported = false;
+            var displays = new List<AmdDisplayBackup> {
+                new AmdDisplayBackup { FreeSyncSupported = true, FreeSyncEnabled = true, ScalingModeSupported = true },
+                new AmdDisplayBackup { FreeSyncSupported = true, FreeSyncEnabled = true, ScalingModeSupported = true, ScalingMode = 1 },
+                new AmdDisplayBackup { FreeSyncSupported = true }, new AmdDisplayBackup { FreeSyncEnabled = true }
+            };
+            var groups = new List<AmdAdlxGroupBackup> { new AmdAdlxGroupBackup { VsyncSupported = true, FrtcSupported = true } };
+            (p.FreeSyncSupportedCount, p.FreeSyncEnabledCount) = AmdAdlx.FreeSyncCounts(displays);
+            SystemChecker.BuildCheckCards(p, true);
+            var items = GpuTweaks.BuildAmdDescriptors(p, displays, groups);
+            TweakDescriptor Item(string id) => items.First(t => t.Id == id);
+            var sync = Item(GpuTweaks.IdAmdFreeSync);
+            var scaling = Item(GpuTweaks.IdAmdScaling);
+            check("Amd.Mixed", sync.CurrentValue == "mixed" && sync.MixedDetail == "2/3" && scaling.CurrentValue == "mixed" &&
+                scaling.MixedDetail == "" && !sync.IsDirty && !ElevationWorker.Accepts(sync, "mixed") && !ElevationWorker.Accepts(scaling, "mixed") &&
+                Item(GpuTweaks.IdAmdVsync).RecommendedValue == "3" && Item(GpuTweaks.IdAmdFrtc).RecommendedValue == "237" &&
+                p.Checks.Exists(c => c.Id == "vrr" && c.ValueText == "FreeSync 部分开启（2/3）" && c.Severity == CheckSeverity.Ok), sync.MixedDetail);
+            sync.SelectedValue = "false";
+            GpuTweaks.UpdateDynamicRecommendations(items, p);
+            check("Amd.Explicit", sync.IsDirty && ElevationWorker.Accepts(sync, "false") && Item(GpuTweaks.IdAmdFrtc).RecommendedValue == "0", "mixed to off");
+            displays[2].FreeSyncEnabled = true;
+            displays[0].ScalingMode = 1;
+            items = GpuTweaks.BuildAmdDescriptors(p, displays, groups);
+            bool uniform = Item(GpuTweaks.IdAmdFreeSync).CurrentValue == "true" && Item(GpuTweaks.IdAmdScaling).CurrentValue == "1";
+            displays.ForEach(d => d.FreeSyncEnabled = false);
+            items = GpuTweaks.BuildAmdDescriptors(p, displays, groups);
+            check("Amd.Uniform", uniform && Item(GpuTweaks.IdAmdFreeSync).CurrentValue == "false", "all on, all off and identical scaling");
+            displays.Clear();
+            items = GpuTweaks.BuildAmdDescriptors(p, displays, groups);
+            check("Amd.Locked", Item(GpuTweaks.IdAmdFreeSync).LockReasonKey == "LockReasonNoFreeSyncDisplay" &&
+                Item(GpuTweaks.IdAmdScaling).LockReasonKey == "LockReasonAmdUnsupported" &&
+                items.Where(t => t.Id != GpuTweaks.IdAmdFrtc && t.Id != GpuTweaks.IdAmdVsync).All(t =>
+                    t.IsLocked && t.CurrentValue == "" && t.SelectedValue == "" && !t.IsDirty && !t.DiffersFromRecommended &&
+                    !ElevationWorker.Accepts(t, "true")), "unsupported items cannot be applied");
+            groups.Clear();
+            check("Amd.NoData", GpuTweaks.BuildAmdDescriptors(p, displays, groups).Count == 0, "empty driver response");
+        }
+
         private static int RunSelfCheck(string? outPath)
         {
             var lines = new List<string>();
@@ -470,23 +567,41 @@ namespace Untweak
                 $"unsupported='{VrrCard(false).ValueText}' supported='{VrrCard(true).ValueText}'");
 
             var simGpuProfile = new SystemProfile { PrimaryMaxHz = 300 };
-            string Picked(params string[] names)
+            string Picked(string first, string second, bool firstWins = false)
             {
                 var sim = new SystemProfile();
-                SystemChecker.SelectGpu(sim, names.Select(n => (n, string.Empty, "id of " + n)));
-                return sim.GpuDeviceId == "id of " + names.FirstOrDefault(n => n.EndsWith(sim.GpuShortName)) ? $"{sim.GpuVendor} {sim.GpuShortName}" : "wrong device";
+                SystemChecker.SelectGpu(sim, new[] { first, second }.Select(n => (n, string.Empty, "id of " + n)));
+                return sim.GpuDeviceId == "id of " + (firstWins ? first : second) ? $"{sim.GpuVendor} {sim.GpuShortName}" : "wrong device";
             }
             const string amdIgpu = "AMD Radeon(TM) Graphics", intelIgpu = "Intel(R) UHD Graphics 770", rx = "AMD Radeon RX 7800 XT", arc = "Intel(R) Arc(TM) B580 Graphics", rtx = "NVIDIA GeForce RTX 5060 Ti";
             var picks = new[]
             {
-                Picked(amdIgpu, rx), Picked(rx, amdIgpu), Picked(intelIgpu, arc), Picked(arc, intelIgpu), Picked(amdIgpu, arc),
-                Picked(amdIgpu, rtx), Picked("Virtual Display Adapter", intelIgpu), Picked("Microsoft Basic Display Adapter", amdIgpu), Picked(intelIgpu, "AMD Radeon VII")
+                Picked(amdIgpu, rx), Picked(rx, amdIgpu, true), Picked(intelIgpu, arc), Picked(arc, intelIgpu, true), Picked(amdIgpu, arc),
+                Picked(amdIgpu, rtx), Picked("Virtual Display Adapter", intelIgpu), Picked("Microsoft Basic Display Adapter", amdIgpu), Picked(intelIgpu, "AMD Radeon VII"),
+                Picked(intelIgpu, "Intel(R) Arc(TM) Pro B50 Graphics"), Picked(amdIgpu, "AMD Radeon RX Vega 64"), Picked(amdIgpu, "AMD Radeon Pro W6800")
             };
             Check("Gpu.DiscreteFirst", picks.SequenceEqual(new[]
             {
-                "Amd RX 7800 XT", "Amd RX 7800 XT", "Intel " + arc, "Intel " + arc, "Intel " + arc,
-                "Nvidia RTX 5060 Ti", "Intel " + intelIgpu, "Amd " + amdIgpu, "Amd VII"
+                "Amd RX 7800 XT", "Amd RX 7800 XT", "Intel Arc B580", "Intel Arc B580", "Intel Arc B580",
+                "Nvidia RTX 5060 Ti", "Intel UHD Graphics 770", "Amd Radeon", "Amd Radeon VII", "Intel Arc Pro B50", "Amd RX Vega 64", "Amd Radeon Pro W6800"
             }), string.Join(" | ", picks));
+            foreach (var (name, cpu, expected) in new[] {
+                (intelIgpu, "", "UHD Graphics 770"), ("Intel(R) UHD Graphics", "", "UHD Graphics"),
+                ("Intel(R) Iris(R) Xe Graphics", "", "Iris Xe Graphics"), ("Intel(R) Arc(TM) 140V GPU (16GB)", "", "Arc 140V"),
+                ("AMD Radeon 780M Graphics", "", "Radeon 780M"), ("AMD Radeon(TM) 780M", "", "Radeon 780M"),
+                (amdIgpu, "AMD Ryzen 7 7840HS w/ Radeon 780M Graphics", "Radeon 780M"),
+                (amdIgpu, "AMD RYZEN AI MAX+ 395 w/ Radeon 8060S", "Radeon 8060S"), (amdIgpu, "AMD Ryzen 5 5600G with Radeon Graphics", "Radeon"), (amdIgpu, "AMD Ryzen 5 7600 6-Core Processor", "Radeon")
+            })
+            {
+                var sim = new SystemProfile();
+                SystemChecker.SelectGpu(sim, new[] { (name, "", "igpu") }, cpu);
+                SystemChecker.BuildCheckCards(sim, false);
+                bool ok = sim.GpuIsIntegrated && sim.GpuShortName == expected && sim.IntegratedGpuName == expected &&
+                    (expected != "Radeon" || sim.Checks.Exists(c => c.Id == "gpu" && c.ValueText == "Radeon integrated graphics"));
+                sim = new SystemProfile();
+                SystemChecker.SelectGpu(sim, new[] { (rtx, "", "nv"), (name, "", "igpu") }, cpu);
+                Check("Gpu.Integrated", ok && !sim.GpuIsIntegrated && sim.IntegratedGpuName == expected, name + " " + cpu + " -> " + sim.IntegratedGpuName);
+            }
             var nvSim = new List<TweakDescriptor>
             {
                 new TweakDescriptor { Id = GpuTweaks.IdNvGsync, SelectedValue = "off" },
@@ -538,6 +653,11 @@ namespace Untweak
             }
             Check("Gpu.RefreshRateLimits", CapsMatch(50, "47") && CapsMatch(59, "56") && CapsMatch(33, "30") &&
                 CapsMatch(30, "") && CapsMatch(0, "") && CapsMatch(1004, ""), "skip unavailable caps");
+            CheckDisplays(Check);
+            Check("Gpu.IntelApp", new[] { "Intel® Graphics Software", "Intel® Arc™ Control", "AppUp.IntelGraphicsExperience_8j3eq9eme6ctt!App",
+                    @"{6D809377}\Intel\Intel Graphics Software\IntelGraphicsSoftware.exe" }.All(GpuTweaks.IsIntelGraphicsApp) &&
+                !new[] { "Intel® Driver & Support Assistant", "IntelliJ IDEA", "Intel® Graphics Performance Analyzers", "NVIDIA App" }.Any(GpuTweaks.IsIntelGraphicsApp),
+                $"installed: {GpuTweaks.FindIntelGraphicsApp() ?? "no"}");
 
             var sbBefore = new System.Text.StringBuilder();
             var sbAfter = new System.Text.StringBuilder();
@@ -636,7 +756,7 @@ namespace Untweak
 
             var profile = SystemChecker.RunAll(zh: true);
             // Even with the memory range of this PC's own card
-            var integrated = new SystemProfile { GpuVendor = GpuVendor.Amd, GpuShortName = amdIgpu, GpuDeviceId = profile.GpuDeviceId };
+            var integrated = new SystemProfile { GpuVendor = GpuVendor.Amd, GpuIsIntegrated = true, GpuShortName = amdIgpu, GpuDeviceId = profile.GpuDeviceId };
             SystemChecker.DetectRebar(integrated);
             Check("Rebar.OnlyRealCards", !integrated.RebarEnabled && !integrated.RebarCheckSupported &&
                 (!profile.RebarCheckSupported || profile.GpuDeviceId.StartsWith("PCI\\")), $"ownCard={profile.RebarEnabled} {profile.GpuDeviceId}");
@@ -664,7 +784,7 @@ namespace Untweak
             // Multi-line help strings must preserve line breaks (xml:space="preserve")
             string[] multiLine =
             {
-                "HomeVrrGuideNv", "HomeVrrGuideAmd", "HomeVrrGuideOther", "HomeRestoreGuide", "TipNvidiaAppGuide", "TwWinGameBarShortcutHelp", "TwNvVsyncHelp",
+                "ChkDisplayPortGuide", "HomeVrrGuideNvMain", "HomeVrrGuideNv", "HomeVrrGuideAmd", "HomeVrrGuideOther", "HomeRestoreGuide", "TipNvidiaAppGuide", "TwWinGameBarShortcutHelp", "TwNvVsyncHelp",
                 "TwNvScalingHelp", "TwNvScalingDeviceHelp", "TwNvTexHelp", "TwNvVkHelp", "VerifyMeasureHelp", "VerifyResultHelpBody"
             };
             int Paragraphs(ResourceDictionary dict, string key) => DisplayText.SplitParagraphs(dict[key]?.ToString()).Count;
@@ -677,9 +797,20 @@ namespace Untweak
             lines.Add($"[INFO] OS={profile.OsCaption} Desktop={profile.IsDesktop} Fresh={profile.IsFreshInstall}");
             lines.Add($"[INFO] CPU={profile.CpuShortName} DualCcdX3D={profile.IsAmdDualCcdX3D} IntelHybrid={profile.IsIntelHybrid}");
             lines.Add($"[INFO] Display={profile.PrimaryWidth}x{profile.PrimaryHeight}@{profile.PrimaryCurrentHz}/{profile.PrimaryMaxHz}Hz");
+            foreach (var d in profile.Displays)
+                lines.Add($"[INFO] Display {d.DeviceName} primary={d.IsPrimary} {d.Name} {d.Width}x{d.Height}@{d.CurrentHz}/{d.MaxHz}Hz adapter={d.AdapterId} VRR={d.VrrSupported?.ToString() ?? "unknown"}");
             lines.Add($"[INFO] RAM={profile.TotalRamGb}GB ({profile.RamModulesCount}x) @{profile.RamSpeedMhz}MT/s");
-            lines.Add($"[INFO] GPU={profile.GpuVendor} '{profile.GpuShortName}' NVAPI={profile.NvapiAvailable} ADLX={profile.AdlxAvailable} GSYNC_SUP={profile.GsyncSupported} GSYNC={profile.GsyncEnabled} ReBAR={profile.RebarEnabled}");
+            lines.Add($"[INFO] GPU={profile.GpuVendor} '{profile.GpuShortName}' NVAPI={profile.NvapiAvailable} ADLX={profile.AdlxAvailable} GSYNC_SUP={profile.GsyncSupported} GSYNC={profile.GsyncEnabled} ReBAR={profile.RebarEnabled} integrated='{profile.IntegratedGpuName}'");
             lines.Add($"[INFO] GpuItems({gpuList.Count}): " + string.Join(", ", gpuList.Select(g => $"{g.Id}={g.CurrentValue}")));
+            // Every card and display on its own, so that an owner of an AMD card can send back proof of what was written
+            using (var adlx = profile.AdlxAvailable ? AmdAdlx.Open() : null)
+                foreach (var t in gpuList.Where(t => adlx != null && !t.IsLocked))
+                {
+                    string values;
+                    try { values = string.Join(" ", GpuTweaks.AmdValues(t.Id, GpuTweaks.Capture(t.Id, null, adlx))); }
+                    catch (Exception ex) { values = ex.Message; }
+                    lines.Add($"[INFO] {t.Id}: {values}");
+                }
             lines.Add($"[INFO] WinItems({winList.Count}): " + string.Join(", ", winList.Select(w => $"{w.Id}={w.CurrentValue}")));
 
             string report = string.Join(Environment.NewLine, lines) + Environment.NewLine + (allOk ? "SELF_CHECK_OK" : "SELF_CHECK_FAILED");

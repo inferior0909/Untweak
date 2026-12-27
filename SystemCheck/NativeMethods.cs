@@ -92,6 +92,61 @@ namespace Untweak.SystemCheck
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool EnumDisplayDevicesW(string? lpDevice, uint iDevNum, ref DISPLAY_DEVICEW lpDisplayDevice, uint dwFlags);
 
+        public const uint DISPLAY_DEVICE_PRIMARY_DEVICE = 4;
+        public const uint QDC_ONLY_ACTIVE_PATHS = 2;
+
+        // Only the two endpoints are needed. Keep the native stride for arrays of paths and modes.
+        [StructLayout(LayoutKind.Explicit, Size = 72)]
+        internal struct DisplayPath
+        {
+            [FieldOffset(0)] public long SourceAdapter;
+            [FieldOffset(8)] public uint SourceId;
+            [FieldOffset(20)] public long TargetAdapter;
+            [FieldOffset(28)] public uint TargetId;
+        }
+
+        [StructLayout(LayoutKind.Sequential, Size = 64)]
+        internal struct DisplayMode { }
+
+        [StructLayout(LayoutKind.Sequential, Pack = 4)]
+        internal struct DeviceHeader
+        {
+            public uint Type, Size;
+            public long Adapter;
+            public uint Id;
+        }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode, Pack = 4)]
+        internal struct SourceName
+        {
+            public DeviceHeader Header;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string DeviceName;
+        }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode, Pack = 4)]
+        internal struct TargetName
+        {
+            public DeviceHeader Header;
+            public uint Flags, OutputTechnology;
+            public ushort Manufacturer, Product;
+            public uint Connector;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)] public string FriendlyName;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DevicePath;
+        }
+
+        [DllImport("user32.dll")]
+        internal static extern int GetDisplayConfigBufferSizes(uint flags, out uint paths, out uint modes);
+
+        [DllImport("user32.dll")]
+        internal static extern int QueryDisplayConfig(uint flags, ref uint pathCount, [Out] DisplayPath[] paths,
+            ref uint modeCount, [Out] DisplayMode[] modes, IntPtr topology);
+
+        [DllImport("user32.dll")]
+        internal static extern int DisplayConfigGetDeviceInfo(ref SourceName source);
+
+        [DllImport("user32.dll")]
+        internal static extern int DisplayConfigGetDeviceInfo(ref TargetName target);
+
         // Same bits for Sticky, Filter and Toggle Keys (SKF_*, FKF_*, TKF_*)
         public const uint ACCESSKEYS_ON = 0x00000001;
         public const uint ACCESSKEYS_HOTKEYACTIVE = 0x00000004;

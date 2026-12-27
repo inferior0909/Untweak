@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Untweak.Localization;
 using Untweak.Models;
+using Untweak.Tweaks.Gpu;
 
 namespace Untweak.ViewModels
 {
@@ -26,8 +27,24 @@ namespace Untweak.ViewModels
             return i >= 0 ? i : ~i - 0.5; // ~i is the next faster notch
         }
 
+        /// <param name="index">In SystemProfile.Displays, where the main display comes first.</param>
+        public static string DisplayName(int index) => index == 0 ? Loc.Get("DisplayMain") : Loc.Format("DisplaySecondaryFmt", index);
+
+        /// <summary>The displays a frame rate limit is made for, such as "Main 240 Hz". Null with a single display.</summary>
+        internal static string? DisplaysForCap(SystemProfile profile, string cap)
+        {
+            var matches = profile.Displays.Select((d, i) => (d.MaxHz, Name: DisplayName(i))).Where(d => GpuTweaks.Cap(d.MaxHz) == cap).ToList();
+            if (!profile.HasSeveralDisplays || matches.Count == 0) return null;
+            string names = string.Join(Loc.Get("DisplaySeparator"), matches.Select(d => d.Name));
+            string gap = char.IsDigit(names[names.Length - 1]) ? "\u2003" : " "; // Keeps the two numbers apart
+            return $"{names}{gap}{matches[0].MaxHz} Hz";
+        }
+
         public static string FormatTweakOptionLabel(TweakDescriptor t, string value)
         {
+            if (value == "mixed")
+                return t.MixedDetail.Length > 0 ? Loc.Format("OptMixedOnFmt", t.MixedDetail) : Loc.Get("OptMixed");
+
             if (t.ControlKind == TweakControlKind.Toggle)
             {
                 if (string.Equals(value, "true", StringComparison.OrdinalIgnoreCase))

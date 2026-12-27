@@ -93,6 +93,18 @@ namespace Untweak.Tweaks.Gpu
             }
         }
 
+        internal static (int Supported, int Enabled) FreeSyncCounts(List<AmdDisplayBackup> displays)
+        {
+            int supported = 0, enabled = 0;
+            foreach (var d in displays)
+            {
+                if (!d.FreeSyncSupported) continue;
+                supported++;
+                if (d.FreeSyncEnabled) enabled++;
+            }
+            return (supported, enabled);
+        }
+
         // IADLXSystemVtbl verified slots: 1=GetGPUs, 3=GetDisplaysServices, 7=Get3DSettingsServices
         public List<AmdDisplayBackup> CaptureAllDisplayBackups()
         {
@@ -171,6 +183,7 @@ namespace Untweak.Tweaks.Gpu
         public List<AmdAdlxGroupBackup> CaptureAllGpuGroups()
         {
             var result = new List<AmdAdlxGroupBackup>();
+            int discrete = 0;
             bool complete = ForEachGpu((s3d, s3d1, gpu) =>
             {
                 var b = new AmdAdlxGroupBackup();
@@ -201,7 +214,9 @@ namespace Untweak.Tweaks.Gpu
                     ReadBoolTriplet(s3d1, 17, IntPtr.Zero, out bool afmfSup, out bool afmfEn);
                     b.AfmfSupported = afmfSup; b.AfmfEnabled = afmfEn;
                 }
-                result.Add(b);
+                // The page shows the first card's values, so integrated graphics go last. IADLXGPUVtbl: 5=Type, where 2 is discrete
+                bool isDiscrete = GetVtbl<GetIntDel>(gpu, 5)(gpu, out int type) <= LastSuccessCode && type == 2;
+                result.Insert(isDiscrete ? discrete++ : result.Count, b);
                 return true;
             });
             if (!complete) result.Clear();

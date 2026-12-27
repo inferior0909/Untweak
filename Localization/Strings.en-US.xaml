@@ -32,6 +32,7 @@
     <sys:String x:Key="BtnOpenDnd">Do Not Disturb</sys:String>
     <sys:String x:Key="BtnOpenNvidiaApp">Open NVIDIA App</sys:String>
     <sys:String x:Key="BtnDownloadNvidiaApp">Get NVIDIA App</sys:String>
+    <sys:String x:Key="BtnOpenIntelApp">Open Intel Graphics App</sys:String>
     <sys:String x:Key="BtnOpenSettings">Open Settings</sys:String>
     <sys:String x:Key="BtnViewSettings">View Settings</sys:String>
     <sys:String x:Key="BtnGoAdjust">Adjust</sys:String>
@@ -108,9 +109,12 @@
 
     <!-- Home Part Tiles -->
     <sys:String x:Key="HomePartGpu">GPU</sys:String>
+    <sys:String x:Key="HomePartIgpu">Integrated GPU</sys:String>
     <sys:String x:Key="HomePartCpu">CPU</sys:String>
     <sys:String x:Key="HomePartRam">Memory</sys:String>
     <sys:String x:Key="HomePartMonitor">Monitor</sys:String>
+    <sys:String x:Key="HomePartMainMonitor">Main monitor</sys:String>
+    <sys:String x:Key="HomeMoreMonitorsFmt">+{0} secondary</sys:String>
     <sys:String x:Key="HomePartDisk">System drive</sys:String>
     <sys:String x:Key="HomePartWired">Ethernet</sys:String>
     <sys:String x:Key="HomePartWifi">Wi-Fi</sys:String>
@@ -130,9 +134,16 @@
     <sys:String x:Key="HomeActionEnablePagefile">Enable pagefile</sys:String>
     <sys:String x:Key="HomeActionCheckCable">Check cable</sys:String>
     <sys:String x:Key="HomeActionUseEthernet">Switch to Ethernet</sys:String>
+    <sys:String x:Key="HomeActionMoveCable">Move monitor cable</sys:String>
+    <sys:String x:Key="HomeActionSwapMain">Change main display</sys:String>
 
     <!-- Home Pending Guides & Values -->
     <sys:String x:Key="HomeVrrTitle">Variable refresh rate</sys:String>
+    <sys:String x:Key="ChkDisplayPort">Display Connection</sys:String>
+    <sys:String x:Key="ChkDisplayPortGuide" xml:space="preserve">The main display is plugged into the motherboard, so every frame passes through the integrated graphics. That can cost FPS and may block variable refresh rate.&#10;1. Shut down the PC&#10;2. Move the cable from the motherboard to the graphics card&#10;3. Start the PC and click "Recheck"</sys:String>
+    <sys:String x:Key="HomeVrrGuideNvMain" xml:space="preserve">Only a secondary display supports G-SYNC, and NVIDIA requires it to be the main display.&#10;1. Click "Open Settings" and select the display that supports G-SYNC&#10;2. Under "Multiple displays", check "Make this my main display"</sys:String>
+    <sys:String x:Key="LockReasonAmdUnsupported">This graphics card or its current driver doesn't support this setting.</sys:String>
+    <sys:String x:Key="LockReasonNoFreeSyncDisplay">No display with FreeSync was found. Turn on FreeSync or Adaptive-Sync in the display's own menu, then click "Recheck".</sys:String>
     <sys:String x:Key="HomeVrrGuideNv" xml:space="preserve">Ignore if your monitor does not support it.&#10;1. Turn on FreeSync or Adaptive-Sync in your monitor menu&#10;2. Click "View Settings" and turn on "Variable refresh rate" under Advanced graphics settings&#10;3. Turn on G-SYNC in GPU settings</sys:String>
     <sys:String x:Key="HomeVrrGuideAmd" xml:space="preserve">Ignore if your monitor does not support it.&#10;1. Turn on FreeSync or Adaptive-Sync in your monitor menu&#10;2. Click "View Settings" and turn on "Variable refresh rate" under Advanced graphics settings&#10;3. Turn on FreeSync in GPU settings</sys:String>
     <sys:String x:Key="HomeVrrGuideOther" xml:space="preserve">Ignore if your monitor does not support it.&#10;1. Turn on FreeSync or Adaptive-Sync in your monitor menu&#10;2. Click "View Settings" and turn on "Variable refresh rate" under Advanced graphics settings</sys:String>
@@ -147,6 +158,17 @@
     <sys:String x:Key="HomeStateDisabled">Disabled</sys:String>
     <sys:String x:Key="HomeStateClosed">Off</sys:String>
     <sys:String x:Key="HomeNetOffline">Offline</sys:String>
+    <sys:String x:Key="HomePortMotherboard">Motherboard port</sys:String>
+    <sys:String x:Key="HomePortGpu">Graphics card port</sys:String>
+    <sys:String x:Key="HomeMainNoGsync">No G-SYNC on main display</sys:String>
+    <sys:String x:Key="HomeRecMainFmt">Make {0} the main display</sys:String>
+    <sys:String x:Key="HomeDetailMonitors">Monitors</sys:String>
+    <sys:String x:Key="HomeMaxHzFmt" xml:space="preserve">, max {0} Hz</sys:String>
+
+    <!-- Names of the displays, used on several pages -->
+    <sys:String x:Key="DisplayMain">Main</sys:String>
+    <sys:String x:Key="DisplaySecondaryFmt">Secondary {0}</sys:String>
+    <sys:String x:Key="DisplaySeparator" xml:space="preserve">, </sys:String>
     <sys:String x:Key="HomeDetailModel">Model</sys:String>
     <sys:String x:Key="HomeRamOneModule">1 module</sys:String>
     <sys:String x:Key="HomePrevItem">Previous</sys:String>
@@ -195,6 +217,10 @@
     <sys:String x:Key="OptAppControlled">Application-controlled</sys:String>
     <sys:String x:Key="OptCustom">Custom</sys:String>
     <sys:String x:Key="OptOther">Other</sys:String>
+    <sys:String x:Key="OptMixed">Varies</sys:String>
+    <sys:String x:Key="OptMixedOnFmt">Partly on ({0})</sys:String>
+    <sys:String x:Key="MixedNote">Your displays use different settings now. Your choice will apply to all of them.</sys:String>
+    <sys:String x:Key="MixedOnNoteFmt">Now on for {0} of {1} displays. Your choice will apply to all of them.</sys:String>
     <sys:String x:Key="OptGsyncFullscreen">Full screen</sys:String>
     <sys:String x:Key="OptGsyncWindowed">Full screen and windowed</sys:String>
     <sys:String x:Key="OptNvScalingAspect">Aspect Ratio</sys:String>
@@ -289,6 +315,8 @@
     <sys:String x:Key="GroupGpuQuality">Quality &amp; Presentation</sys:String>
     <sys:String x:Key="GpuNoDiscreteTitle">No supported discrete GPU driver detected</sys:String>
     <sys:String x:Key="GpuNoDiscreteDesc">Only official NVIDIA or AMD driver interfaces are supported.</sys:String>
+    <sys:String x:Key="GpuIntelIntegratedDesc" xml:space="preserve">Untweak can't change Intel integrated graphics settings yet.&#10;Please use Intel's own graphics app.</sys:String>
+    <sys:String x:Key="GpuIntelDiscreteDesc" xml:space="preserve">Untweak can't change Intel graphics card settings yet.&#10;Please use Intel's own graphics app.</sys:String>
 
     <!-- NVIDIA Options & Tweaks -->
     <sys:String x:Key="OptNvPowerNormal">Normal</sys:String>
@@ -407,6 +435,7 @@
     <sys:String x:Key="VerifyLine3">After 60 seconds, a sound tells you it is done.</sys:String>
     <sys:String x:Key="VerifyAfterTitle">Measure again to compare</sys:String>
     <sys:String x:Key="VerifyAfterLine1">Test the same way, with the same graphics.</sys:String>
+    <sys:String x:Key="VerifySameDisplayFmt">You have {0} displays. Play on the same one both times for a fair result.</sys:String>
     <sys:String x:Key="VerifyChangedWarnPre" xml:space="preserve">{0} settings already changed. </sys:String>
     <sys:String x:Key="VerifyChangedWarnPreOne" xml:space="preserve">1 setting already changed. </sys:String>
     <sys:String x:Key="VerifyChangedWarnBold">Restore All</sys:String>

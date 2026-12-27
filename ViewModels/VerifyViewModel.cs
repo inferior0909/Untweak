@@ -100,6 +100,8 @@ namespace Untweak.ViewModels
         public string FirstLine => Loc.Get(VerifyStore.IsRebootStillPending(_loadStore()) ? "VerifyRebootFirst"
             : IsBeforeStep ? "VerifyBeforeLine1" : "VerifyAfterLine1");
 
+        public string? SameDisplayNote => Main.Profile.HasSeveralDisplays ? Loc.Format("VerifySameDisplayFmt", Main.Profile.Displays.Count) : null;
+
         // --- Apply card
         public List<TweakItemViewModel> DirtyItems { get; private set; } = new List<TweakItemViewModel>();
         public bool HasDirtyItems => DirtyItems.Count > 0;

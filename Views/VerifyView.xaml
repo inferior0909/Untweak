@@ -135,6 +135,8 @@
                             <TextBlock Text="{Binding FirstLine}" />
                             <TextBlock><Run Text="{DynamicResource VerifyBeforeLine2Pre}" /><Run Text="{DynamicResource VerifyBeforeLine2Bold1}" FontWeight="Bold" /><Run Text="{DynamicResource VerifyBeforeLine2Mid}" /><Run Text="{DynamicResource VerifyBeforeLine2Bold2}" FontWeight="Bold" /><Run Text="{DynamicResource VerifyBeforeLine2Post}" /></TextBlock>
                             <TextBlock Text="{DynamicResource VerifyLine3}" />
+                            <TextBlock Text="{Binding SameDisplayNote}" FontSize="17" LineHeight="26" Foreground="{DynamicResource warn}" Margin="0,8,0,0"
+                                       Visibility="{Binding SameDisplayNote, Converter={StaticResource Show}}" />
                         </StackPanel>
                     </ScrollViewer>
 

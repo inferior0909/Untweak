@@ -32,6 +32,7 @@
     <sys:String x:Key="BtnOpenDnd">请勿打扰设置</sys:String>
     <sys:String x:Key="BtnOpenNvidiaApp">打开 NVIDIA App</sys:String>
     <sys:String x:Key="BtnDownloadNvidiaApp">下载 NVIDIA App</sys:String>
+    <sys:String x:Key="BtnOpenIntelApp">打开 Intel 显卡软件</sys:String>
     <sys:String x:Key="BtnOpenSettings">打开设置</sys:String>
     <sys:String x:Key="BtnViewSettings">查看设置</sys:String>
     <sys:String x:Key="BtnGoAdjust">去调整</sys:String>
@@ -108,9 +109,12 @@
 
     <!-- Home Part Tiles -->
     <sys:String x:Key="HomePartGpu">显卡</sys:String>
+    <sys:String x:Key="HomePartIgpu">核显</sys:String>
     <sys:String x:Key="HomePartCpu">处理器</sys:String>
     <sys:String x:Key="HomePartRam">内存</sys:String>
     <sys:String x:Key="HomePartMonitor">显示器</sys:String>
+    <sys:String x:Key="HomePartMainMonitor">主显示器</sys:String>
+    <sys:String x:Key="HomeMoreMonitorsFmt">另有 {0} 块副屏</sys:String>
     <sys:String x:Key="HomePartDisk">系统盘</sys:String>
     <sys:String x:Key="HomePartWired">有线网络</sys:String>
     <sys:String x:Key="HomePartWifi">Wi-Fi</sys:String>
@@ -130,9 +134,16 @@
     <sys:String x:Key="HomeActionEnablePagefile">开启虚拟内存</sys:String>
     <sys:String x:Key="HomeActionCheckCable">检查网线</sys:String>
     <sys:String x:Key="HomeActionUseEthernet">改用网线</sys:String>
+    <sys:String x:Key="HomeActionMoveCable">把线插到显卡上</sys:String>
+    <sys:String x:Key="HomeActionSwapMain">换一块主屏</sys:String>
 
     <!-- Home Pending Guides & Values -->
     <sys:String x:Key="HomeVrrTitle">可变刷新率</sys:String>
+    <sys:String x:Key="ChkDisplayPort">显示器接口</sys:String>
+    <sys:String x:Key="ChkDisplayPortGuide" xml:space="preserve">主显示器的线插在主板上，画面要先绕经核显，可能掉帧，也可能用不了可变刷新率。&#10;1. 关掉电脑&#10;2. 把线从主板接口拔下，插到独立显卡的接口上&#10;3. 开机后点「重新检测」</sys:String>
+    <sys:String x:Key="HomeVrrGuideNvMain" xml:space="preserve">只有副屏支持 G-SYNC，NVIDIA 要求把它设为主屏才能用。&#10;1. 点「打开设置」，选中支持 G-SYNC 的那块屏幕&#10;2. 在「多显示器」里勾选「设为主显示器」</sys:String>
+    <sys:String x:Key="LockReasonAmdUnsupported">这块显卡或当前驱动不支持这项设置。</sys:String>
+    <sys:String x:Key="LockReasonNoFreeSyncDisplay">没有检测到支持 FreeSync 的显示器。先在显示器菜单里打开 FreeSync 或 Adaptive-Sync，再点「重新检测」。</sys:String>
     <sys:String x:Key="HomeVrrGuideNv" xml:space="preserve">显示器不支持就不用管。&#10;1. 在显示器菜单里打开 FreeSync 或 Adaptive-Sync&#10;2. 点「查看设置」，在「高级图形设置」里打开「可变刷新率」&#10;3. 在「显卡设置」里打开 G-SYNC</sys:String>
     <sys:String x:Key="HomeVrrGuideAmd" xml:space="preserve">显示器不支持就不用管。&#10;1. 在显示器菜单里打开 FreeSync 或 Adaptive-Sync&#10;2. 点「查看设置」，在「高级图形设置」里打开「可变刷新率」&#10;3. 在「显卡设置」里打开 FreeSync</sys:String>
     <sys:String x:Key="HomeVrrGuideOther" xml:space="preserve">显示器不支持就不用管。&#10;1. 在显示器菜单里打开 FreeSync 或 Adaptive-Sync&#10;2. 点「查看设置」，在「高级图形设置」里打开「可变刷新率」</sys:String>
@@ -147,6 +158,17 @@
     <sys:String x:Key="HomeStateDisabled">已禁用</sys:String>
     <sys:String x:Key="HomeStateClosed">已关闭</sys:String>
     <sys:String x:Key="HomeNetOffline">未连接</sys:String>
+    <sys:String x:Key="HomePortMotherboard">主板上的接口</sys:String>
+    <sys:String x:Key="HomePortGpu">独立显卡的接口</sys:String>
+    <sys:String x:Key="HomeMainNoGsync">主屏不支持 G-SYNC</sys:String>
+    <sys:String x:Key="HomeRecMainFmt">把{0} 设为主屏</sys:String>
+    <sys:String x:Key="HomeDetailMonitors">显示器</sys:String>
+    <sys:String x:Key="HomeMaxHzFmt" xml:space="preserve">，最高 {0} Hz</sys:String>
+
+    <!-- Names of the displays, used on several pages -->
+    <sys:String x:Key="DisplayMain">主屏</sys:String>
+    <sys:String x:Key="DisplaySecondaryFmt">副屏 {0}</sys:String>
+    <sys:String x:Key="DisplaySeparator" xml:space="preserve">、</sys:String>
     <sys:String x:Key="HomeDetailModel">型号</sys:String>
     <sys:String x:Key="HomeRamOneModule">1 根内存</sys:String>
     <sys:String x:Key="HomePrevItem">上一项</sys:String>
@@ -195,6 +217,10 @@
     <sys:String x:Key="OptAppControlled">应用程序控制的</sys:String>
     <sys:String x:Key="OptCustom">自定义</sys:String>
     <sys:String x:Key="OptOther">其他</sys:String>
+    <sys:String x:Key="OptMixed">各屏不同</sys:String>
+    <sys:String x:Key="OptMixedOnFmt">部分开启（{0}）</sys:String>
+    <sys:String x:Key="MixedNote">现在各块屏幕的设置不一样。选一个，全部屏幕一起改。</sys:String>
+    <sys:String x:Key="MixedOnNoteFmt">现在 {1} 块屏幕里开了 {0} 块。选一个，全部屏幕一起改。</sys:String>
     <sys:String x:Key="OptGsyncFullscreen">全屏模式</sys:String>
     <sys:String x:Key="OptGsyncWindowed">全屏及窗口模式</sys:String>
     <sys:String x:Key="OptNvScalingAspect">纵横比</sys:String>
@@ -289,6 +315,8 @@
     <sys:String x:Key="GroupGpuQuality">画质与呈现</sys:String>
     <sys:String x:Key="GpuNoDiscreteTitle">未检测到受支持的独立显卡驱动</sys:String>
     <sys:String x:Key="GpuNoDiscreteDesc">仅支持通过官方驱动接口调整 NVIDIA 或 AMD 独立显卡全局设置。</sys:String>
+    <sys:String x:Key="GpuIntelIntegratedDesc" xml:space="preserve">本软件暂时改不了 Intel 核显的设置。&#10;要调整的话，请用 Intel 自己的显卡软件。</sys:String>
+    <sys:String x:Key="GpuIntelDiscreteDesc" xml:space="preserve">本软件暂时改不了 Intel 显卡的设置。&#10;要调整的话，请用 Intel 自己的显卡软件。</sys:String>
 
     <!-- NVIDIA Options & Tweaks -->
     <sys:String x:Key="OptNvPowerNormal">正常</sys:String>
@@ -407,6 +435,7 @@
     <sys:String x:Key="VerifyLine3">60 秒后会响一声，就测完了。</sys:String>
     <sys:String x:Key="VerifyAfterTitle">再测一次，看看变化</sys:String>
     <sys:String x:Key="VerifyAfterLine1">用和上次一样的方式测，画质也别改。</sys:String>
+    <sys:String x:Key="VerifySameDisplayFmt">你接了 {0} 块屏幕：优化前后要在同一块上玩，结果才准。</sys:String>
     <sys:String x:Key="VerifyChangedWarnPre" xml:space="preserve">已经改过 {0} 项设置，先点 </sys:String>
     <sys:String x:Key="VerifyChangedWarnPreOne" xml:space="preserve">已经改过 1 项设置，先点 </sys:String>
     <sys:String x:Key="VerifyChangedWarnBold">全部还原</sys:String>

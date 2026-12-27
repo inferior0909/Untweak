@@ -60,6 +60,19 @@ namespace Untweak.Models
         public string? HelpKey { get; set; }
     }
 
+    public sealed class DisplayInfo
+    {
+        public bool IsPrimary { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public int Width { get; set; }
+        public int Height { get; set; }
+        public int CurrentHz { get; set; }
+        public int MaxHz { get; set; }
+        public string AdapterId { get; set; } = string.Empty;
+        public bool? VrrSupported { get; set; }
+        internal string DeviceName { get; set; } = string.Empty;
+    }
+
     public sealed class SystemProfile
     {
         public bool IsDesktop { get; set; } = true;
@@ -106,14 +119,24 @@ namespace Untweak.Models
         public bool SecureBootEnabled { get; set; }
         public bool HvciEnabled { get; set; }
 
+        public List<DisplayInfo> Displays { get; set; } = new List<DisplayInfo>();
+        public bool HasSeveralDisplays => Displays.Count > 1;
+        internal DisplayInfo? GsyncSecondary => GpuVendor == GpuVendor.Nvidia && HasSeveralDisplays && Displays[0].VrrSupported == false
+            ? Displays.Find(d => d.VrrSupported == true) : null;
+        public bool GsyncOnlyOnSecondary => GsyncSecondary != null;
+        public bool GpuIsIntegrated { get; set; }
+        public string IntegratedGpuName { get; set; } = string.Empty;
+        internal bool PrimaryOnIntegrated { get; set; }
         public GpuVendor GpuVendor { get; set; } = GpuVendor.Unknown;
         public string GpuShortName { get; set; } = string.Empty;
         public string GpuDeviceId { get; set; } = string.Empty;
         public bool GsyncConfigured { get; set; }
         public bool GsyncSupported { get; set; }
         public bool GsyncEnabled => GsyncSupported && GsyncConfigured;
-        public bool FreeSyncEnabled { get; set; }
-        public bool FreeSyncSupported { get; set; }
+        public int FreeSyncSupportedCount { get; set; }
+        public int FreeSyncEnabledCount { get; set; }
+        public bool FreeSyncEnabled => FreeSyncEnabledCount > 0;
+        public bool FreeSyncSupported => FreeSyncSupportedCount > 0;
         public bool NvapiAvailable { get; set; }
         public bool AdlxAvailable { get; set; }
 
@@ -133,6 +156,7 @@ namespace Untweak.Models
         public TweakControlKind ControlKind { get; set; } = TweakControlKind.Toggle;
         public List<SelectOption> Options { get; set; } = new List<SelectOption>();
 
+        public string MixedDetail { get; set; } = string.Empty;
         public string CurrentValue { get; set; } = string.Empty;
         public string SelectedValue { get; set; } = string.Empty;
         public string RecommendedValue { get; set; } = string.Empty;
@@ -145,7 +169,7 @@ namespace Untweak.Models
         public bool HasBackup { get; set; }
 
         public bool IsDirty =>
-            !IsLocked && !string.Equals(SelectedValue, CurrentValue, StringComparison.OrdinalIgnoreCase);
+            !IsLocked && SelectedValue != "mixed" && !string.Equals(SelectedValue, CurrentValue, StringComparison.OrdinalIgnoreCase);
 
         public bool DiffersFromRecommended =>
             !IsLocked && !string.IsNullOrEmpty(RecommendedValue) &&

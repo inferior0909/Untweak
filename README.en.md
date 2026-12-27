@@ -51,20 +51,22 @@ Runs with standard user rights and inspects 16 items relevant to gaming. Anythin
 
 - Device form factor (Desktop vs. Laptop)
 - Windows install state (Fresh install vs. daily-driver system)
-- Primary monitor refresh rate vs. highest supported rate
+- Main display refresh rate vs. highest supported rate. With multiple displays, the card shows your main display and expands to show each display's model, resolution, and refresh rate; you are only warned if the main display isn't running at its highest refresh rate.
 - Variable Refresh Rate (VRR / G-SYNC / FreeSync)
 - Resizable BAR / SAM status
 - Hardware-Accelerated GPU Scheduling (HAGS)
 - Memory capacity, module count, and clock speed. Module count alone cannot confirm dual-channel operation.
 - Active power plan & CPU architecture hints (AMD dual-CCD X3D / Intel hybrid P+E)
 - CPU model
-- Discrete GPU model & official driver interface status
+- Graphics card & integrated graphics model, plus official driver interface status. When your PC has a dedicated graphics card, the home page shows it and expands to show your integrated graphics model; if you only have integrated graphics, that model is shown directly.
 - Mouse acceleration (Enhance Pointer Precision)
 - SSD TRIM status
 - System drive free space
 - Pagefile status (detects disabled virtual memory)
 - Network type (Ethernet / Wi-Fi) & link speed
 - Anti-cheat security status (Secure Boot & Memory Integrity / HVCI)
+
+On a desktop with a dedicated graphics card, the home page also warns you—even with a single display—if your main display is plugged into the motherboard instead of the graphics card, since routing output through integrated graphics can hurt frame rates and keep Variable Refresh Rate from working.
 
 </details>
 
@@ -83,11 +85,12 @@ Untweak sticks to native Windows APIs and per-user settings wherever possible in
 </details>
 
 ### 3. GPU Settings (Direct Official Driver APIs)
-Detects your discrete GPU and reads/writes global settings through the vendor's public official API, saving you from digging through multiple menus. If no supported discrete GPU driver is detected, Untweak shows a notice and disables the write controls.
+Detects your graphics card and integrated graphics, reading and writing settings through the vendor's official public API for NVIDIA and AMD (including AMD integrated graphics) so you don't have to dig through multiple menus. For Intel (both integrated graphics and Arc graphics cards), Untweak only shows the model and can't change settings; instead, it gives you a button to open Intel's own graphics software, or Intel's website if it isn't installed. If no supported driver is detected, Untweak shows a notice and disables the write controls.
 
 - **NVIDIA (`nvapi64.dll` · up to 14 items)**: Includes an **Open / Get NVIDIA App** shortcut and brief guide at the top. Changing G-SYNC automatically updates the recommended values for Vertical Sync and Max Frame Rate. Settings that NVIDIA does not expose for third-party changes (Scaling Mode, Scaling Device, and Low Latency Mode on some newer drivers) are locked with instructions on where to change them.
-- **AMD (`amdadlx64.dll` · up to 10 items · Experimental)**: Covers Anti-Lag, disabling side-effect features, FreeSync (linked with Wait for Vertical Refresh and FRTC), Enhanced Sync, Scaling Mode, Anisotropic Filtering, Morphological Anti-Aliasing, and Tessellation Mode.
+- **AMD (`amdadlx64.dll` · up to 10 items · Experimental)**: Covers Anti-Lag, disabling side-effect features, FreeSync (linked with Wait for Vertical Refresh and FRTC), Enhanced Sync, Scaling Mode, Anisotropic Filtering, Morphological Anti-Aliasing, and Tessellation Mode. Supported settings on AMD integrated graphics work the same way; anything your graphics card or driver doesn't support is marked "Locked" with a reason, and FreeSync is locked too if no connected display supports it.
   > **Note**: The developer does not currently have a physical AMD discrete GPU for testing, so AMD support is marked **experimental**. Feedback and Issue reports from AMD users are welcome.
+- **Multiple displays**: Works with any number of displays. A frame cap applies to the whole graphics card and takes a single value, so Untweak recommends your main display's highest refresh rate minus 3 and lists the values for your other displays too. On AMD, FreeSync and Scaling Mode are set per display: Untweak shows when they differ, changes all displays at once, and restores each one to its own original value. If only a secondary display supports G-SYNC, the home page suggests making it your main display.
 
 <details>
 <summary>Show full NVIDIA & AMD setting lists</summary>
@@ -100,7 +103,7 @@ Detects your discrete GPU and reads/writes global settings through the vendor's 
 ### 4. Verification (Built-in PresentMon v2.6.1)
 Bundles Intel's open-source [PresentMon v2.6.1](https://github.com/GameTechDev/PresentMon) (MIT license). After elevation, it extracts to the admin-protected `%ProgramData%\Untweak\bin` folder and checks its SHA-256 hash before running.
 
-Three simple steps: **① Before → ② Apply Changes → ③ After**. Press `F11` inside your game to record 60 seconds (a chime plays when it finishes), then compare **Average FPS, 1% Low, P99 frame time, Display latency, GPU frame time, and CPU frame time**.
+Three simple steps: **① Before → ② Apply Changes → ③ After**. Press `F11` inside your game to record 60 seconds (a chime plays when it finishes), then compare **Average FPS, 1% Low, P99 frame time, Display latency, GPU frame time, and CPU frame time**. If you use multiple displays, run both the Before and After tests on the same display for accurate results—Untweak will remind you.
 
 PresentMon must exit successfully. At least 100 valid frame intervals from one swap chain must cover 59 seconds or more, allowing one second for the first and last frames. If the run falls short, Untweak skips saving the result. Please repeat the test.
 
@@ -195,6 +198,7 @@ Options are locked with an explanation when changing them wouldn't work or would
 1. Your Windows build doesn't support it (e.g., Optimizations for Windowed Games below Win11 22H2, Hardware-Accelerated GPU Scheduling below Win10 2004), or a stripped-down system lacks the component (e.g., no Windows Search service).
 2. Hardware protection applies (e.g., keeping Game Mode On for AMD dual-CCD X3D CPUs).
 3. Microsoft or hardware vendors don't expose a public API (e.g., disabling `Win+G` alone, Scaling Mode & Scaling Device, or Low Latency Mode on some newer NVIDIA drivers).
+4. Your AMD graphics hardware, driver, or display doesn't support it (e.g., an AMD graphics card, integrated graphics, or driver doesn't support a given setting, or FreeSync is locked because no connected display supports it).
 
 </details>
 

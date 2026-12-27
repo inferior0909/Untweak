@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -21,13 +22,7 @@ namespace Untweak.Views
             InitializeComponent();
             DataContext = _vm;
             _ = new FocusKeeper(this, _vm); // Kept alive by the events it listens to
-            // On a small or strongly scaled screen, centering the full size would push the title buttons off the top
-            var screen = SystemParameters.WorkArea;
             double layoutWidth = MinWidth, layoutHeight = MinHeight;
-            MinWidth = Math.Min(MinWidth, screen.Width);
-            MinHeight = Math.Min(MinHeight, screen.Height);
-            Width = Math.Min(Width, screen.Width);
-            Height = Math.Min(Height, screen.Height);
 
             var zoom = new ScaleTransform();
             WindowContent.LayoutTransform = zoom;
@@ -48,6 +43,28 @@ namespace Untweak.Views
             WindowChromeService.RoundCorners(this);
             _vm.VerifyPage.Flow.WindowHandle = new WindowInteropHelper(this).Handle;
             HwndSource.FromHwnd(_vm.VerifyPage.Flow.WindowHandle)?.AddHook(WndProc);
+            FitToScreen(_vm.VerifyPage.Flow.WindowHandle);
+        }
+
+        /// <summary>On a small or strongly scaled screen, the full size would push the title buttons off the top.</summary>
+        private void FitToScreen(IntPtr handle)
+        {
+            // By now the window is on the screen with the mouse, which can be another size and scaling than the main one
+            var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+            IntPtr monitor = MonitorFromWindow(handle, MONITOR_DEFAULTTONEAREST);
+            uint dpi = 0;
+            bool known = GetMonitorInfoW(monitor, ref info) && GetDpiForMonitor(monitor, 0, out dpi, out _) == 0 && dpi > 0;
+            double scale = known ? dpi / 96.0 : VisualTreeHelper.GetDpi(this).DpiScaleX;
+            var screen = !known ? SystemParameters.WorkArea : new Rect(info.WorkLeft / scale, info.WorkTop / scale,
+                (info.WorkRight - info.WorkLeft) / scale, (info.WorkBottom - info.WorkTop) / scale);
+
+            MinWidth = Math.Min(MinWidth, screen.Width);
+            MinHeight = Math.Min(MinHeight, screen.Height);
+            Width = Math.Min(Width, screen.Width);
+            Height = Math.Min(Height, screen.Height);
+            // Again, because WPF centers it before the size is limited, and with the scaling of the main screen
+            SetWindowPos(handle, IntPtr.Zero, (int)Math.Round((screen.X + (screen.Width - Width) / 2) * scale),
+                (int)Math.Round((screen.Y + (screen.Height - Height) / 2) * scale), 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
         }
 
         private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -75,5 +92,28 @@ namespace Untweak.Views
             WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
         private void BtnClose_Click(object sender, RoutedEventArgs e) => Close();
+
+        private const uint MONITOR_DEFAULTTONEAREST = 2;
+        private const uint SWP_NOSIZE = 1, SWP_NOZORDER = 4, SWP_NOACTIVATE = 16;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MonitorInfo
+        {
+            public int Size, Left, Top, Right, Bottom, WorkLeft, WorkTop, WorkRight, WorkBottom, Flags;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetMonitorInfoW(IntPtr monitor, ref MonitorInfo info);
+
+        [DllImport("shcore.dll")]
+        private static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint dpiX, out uint dpiY);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
     }
 }

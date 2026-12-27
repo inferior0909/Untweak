@@ -40,10 +40,10 @@ namespace Untweak.SystemCheck
             DetectFreshInstall(p);
             DetectDisplayRefresh(p);
             DetectRam(p);
-            DetectCpuAndPower(p);
+            string cpuName = DetectCpuAndPower(p);
             p.MouseAccelEnabled = WindowsTweaks.ReadCurrentValue(WindowsTweaks.IdMouseAccel) == "true";
             DetectStorageAndPagefile(p);
-            DetectGpuAndVrr(p);
+            DetectGpuAndVrr(p, cpuName);
             DetectRebar(p);
             DetectNetwork(p);
             DetectSecurity(p);
@@ -135,27 +135,97 @@ namespace Untweak.SystemCheck
             p.IsFreshInstall = dailySignals == 0;
         }
 
+        private static Dictionary<string, string> DisplayNames()
+        {
+            var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            const uint flags = NativeMethods.QDC_ONLY_ACTIVE_PATHS;
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                if (NativeMethods.GetDisplayConfigBufferSizes(flags, out uint count, out uint modes) != 0) break;
+                var paths = new NativeMethods.DisplayPath[count];
+                int result = NativeMethods.QueryDisplayConfig(flags, ref count, paths, ref modes, new NativeMethods.DisplayMode[modes], IntPtr.Zero);
+                if (result == 122) continue; // A hotplug can change the required buffer sizes.
+                if (result != 0) break;
+                for (int i = 0; i < count; i++)
+                {
+                    var path = paths[i];
+                    var source = new NativeMethods.SourceName { Header = new NativeMethods.DeviceHeader
+                        { Type = 1, Size = (uint)Marshal.SizeOf<NativeMethods.SourceName>(), Adapter = path.SourceAdapter, Id = path.SourceId } };
+                    var target = new NativeMethods.TargetName { Header = new NativeMethods.DeviceHeader
+                        { Type = 2, Size = (uint)Marshal.SizeOf<NativeMethods.TargetName>(), Adapter = path.TargetAdapter, Id = path.TargetId } };
+                    if (NativeMethods.DisplayConfigGetDeviceInfo(ref source) == 0 && !names.ContainsKey(source.DeviceName) &&
+                        NativeMethods.DisplayConfigGetDeviceInfo(ref target) == 0 && (target.Flags & 1) != 0)
+                        names[source.DeviceName] = target.FriendlyName.Trim();
+                }
+                break;
+            }
+            return names;
+        }
+
+        private static IEnumerable<NativeMethods.DISPLAY_DEVICEW> ActiveDisplays()
+        {
+            for (uint i = 0; ; i++)
+            {
+                var device = new NativeMethods.DISPLAY_DEVICEW { cb = (uint)Marshal.SizeOf<NativeMethods.DISPLAY_DEVICEW>() };
+                if (!NativeMethods.EnumDisplayDevicesW(null, i, ref device, 0)) yield break;
+                if ((device.StateFlags & NativeMethods.DISPLAY_DEVICE_ACTIVE) != 0) yield return device;
+            }
+        }
+
+        private static bool VirtualAdapter(string id) => id.StartsWith(@"ROOT\", StringComparison.OrdinalIgnoreCase)
+            || id.StartsWith(@"SWD\", StringComparison.OrdinalIgnoreCase);
+
         private static void DetectDisplayRefresh(SystemProfile p)
         {
-            var cur = new NativeMethods.DEVMODEW { dmSize = (ushort)Marshal.SizeOf<NativeMethods.DEVMODEW>() };
-            if (NativeMethods.EnumDisplaySettingsExW(null, NativeMethods.ENUM_CURRENT_SETTINGS, ref cur, 0))
+            var names = DisplayNames();
+            CollectDisplays(p, ActiveDisplays(), ReadMode);
+            foreach (var display in p.Displays)
+                if (names.TryGetValue(display.DeviceName, out var name)) display.Name = name;
+        }
+
+        internal static void CollectDisplays(SystemProfile p, IEnumerable<NativeMethods.DISPLAY_DEVICEW> devices, Func<string?, DisplayInfo?> read)
+        {
+            // Cloned outputs share one Windows desktop source.
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var device in devices)
             {
-                p.PrimaryCurrentHz = (int)cur.dmDisplayFrequency;
-                p.PrimaryWidth = (int)cur.dmPelsWidth;
-                p.PrimaryHeight = (int)cur.dmPelsHeight;
+                bool primary = (device.StateFlags & NativeMethods.DISPLAY_DEVICE_PRIMARY_DEVICE) != 0;
+                if (string.IsNullOrEmpty(device.DeviceName) || (!primary && VirtualAdapter(device.DeviceID)) || !seen.Add(device.DeviceName)) continue;
+                var display = read(device.DeviceName) ?? (primary ? read(null) ?? new DisplayInfo() : null);
+                if (display == null) continue;
+                display.DeviceName = device.DeviceName;
+                display.AdapterId = device.DeviceID;
+                display.IsPrimary = primary;
+                if (primary) p.Displays.Insert(0, display);
+                else p.Displays.Add(display);
             }
 
-            int maxHz = p.PrimaryCurrentHz;
-            var mode = new NativeMethods.DEVMODEW { dmSize = (ushort)Marshal.SizeOf<NativeMethods.DEVMODEW>() };
-            for (int i = 0; NativeMethods.EnumDisplaySettingsExW(null, i, ref mode, 0); i++)
+            var main = p.Displays.Find(d => d.IsPrimary) ?? read(null) ?? new DisplayInfo();
+            if (!main.IsPrimary && p.Displays.Count > 0)
+            {
+                main.IsPrimary = true;
+                p.Displays.Insert(0, main);
+            }
+            p.PrimaryWidth = main.Width;
+            p.PrimaryHeight = main.Height;
+            p.PrimaryCurrentHz = main.CurrentHz;
+            p.PrimaryMaxHz = main.MaxHz;
+        }
+
+        private static DisplayInfo? ReadMode(string? deviceName)
+        {
+            var cur = new NativeMethods.DEVMODEW { dmSize = (ushort)Marshal.SizeOf<NativeMethods.DEVMODEW>() };
+            if (!NativeMethods.EnumDisplaySettingsExW(deviceName, NativeMethods.ENUM_CURRENT_SETTINGS, ref cur, 0)) return null;
+            int maxHz = (int)cur.dmDisplayFrequency;
+            var mode = new NativeMethods.DEVMODEW { dmSize = cur.dmSize };
+            for (int i = 0; NativeMethods.EnumDisplaySettingsExW(deviceName, i, ref mode, 0); i++)
             {
                 if (mode.dmPelsWidth == cur.dmPelsWidth && mode.dmPelsHeight == cur.dmPelsHeight &&
                     mode.dmBitsPerPel == cur.dmBitsPerPel && mode.dmDisplayFrequency > maxHz)
-                {
                     maxHz = (int)mode.dmDisplayFrequency;
-                }
             }
-            p.PrimaryMaxHz = maxHz;
+            return new DisplayInfo { Width = (int)cur.dmPelsWidth, Height = (int)cur.dmPelsHeight,
+                CurrentHz = (int)cur.dmDisplayFrequency, MaxHz = maxHz };
         }
 
         private static void DetectRam(SystemProfile p)
@@ -183,7 +253,7 @@ namespace Untweak.SystemCheck
             p.RamSpeedMhz = maxSpeed;
         }
 
-        private static void DetectCpuAndPower(SystemProfile p)
+        private static string DetectCpuAndPower(SystemProfile p)
         {
             string cpuName = (RegistryHelper.ReadString(RegistryHive.LocalMachine, @"HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString") ?? "Unknown CPU").Trim();
             p.CpuShortName = ShortenCpuName(cpuName);
@@ -192,6 +262,7 @@ namespace Untweak.SystemCheck
 
             p.ActivePowerPlanGuid = WindowsTweaks.GetActivePowerSchemeGuid();
             p.ActivePowerPlanName = WindowsTweaks.GetPowerSchemeFriendlyName(p.ActivePowerPlanGuid);
+            return cpuName;
         }
 
         // 7945HX3D / 9955HX3D are the laptop versions
@@ -209,10 +280,22 @@ namespace Untweak.SystemCheck
                 ? Regex.Replace(raw.Substring(4), @"\(TM\)|( \w+[- ]Cores?)?( Processor)?( (with|w/) .*| Radeon .*)?$", "", RegexOptions.IgnoreCase).Trim()
                 : raw.Replace("Intel(R) Core(TM) ", "").Replace(" Processor", "").Trim();
 
-        private static string ShortenGpuName(string raw) =>
-            raw.Replace("NVIDIA GeForce ", "")
-               .Replace("AMD Radeon ", "")
-               .Trim();
+        private const string DiscreteArc = @"\bArc\b.*\b(A[3-7]|B[5-7])\d{1,2}(?!\d)";
+
+        private static string ShortenGpuName(string raw, string cpuName)
+        {
+            string name = Regex.Replace(raw, @"\((R|TM)\)", "", RegexOptions.IgnoreCase).Trim();
+            name = Regex.Replace(name, @"^(NVIDIA\s+|Intel\s+|AMD\s+)?(GeForce\s+|Radeon\s+(?=RX\b))?", "", RegexOptions.IgnoreCase);
+            name = Regex.Replace(name, @"\s+(Laptop\s+)?GPU(\s+\(.*\))?$", "", RegexOptions.IgnoreCase);
+            if (Regex.IsMatch(name, @"^(Arc|Radeon)\b", RegexOptions.IgnoreCase))
+                name = Regex.Replace(name, @"\s+Graphics$", "", RegexOptions.IgnoreCase);
+            if (name == "Radeon")
+            {
+                var model = Regex.Match(cpuName, @"\bRadeon\s+\d{3,4}[MS]\b", RegexOptions.IgnoreCase);
+                if (model.Success) return model.Value;
+            }
+            return name;
+        }
 
         private static void DetectStorageAndPagefile(SystemProfile p)
         {
@@ -252,7 +335,7 @@ namespace Untweak.SystemCheck
             return match.Success ? match.Groups[1].Value == "0" : null;
         }
 
-        private static void DetectGpuAndVrr(SystemProfile p)
+        private static void DetectGpuAndVrr(SystemProfile p, string cpuName)
         {
             p.HagsMode = RegistryHelper.ReadDword(RegistryHive.LocalMachine, WindowsTweaks.GraphicsDriversKey, WindowsTweaks.HagsVal) ?? -1;
 
@@ -263,7 +346,7 @@ namespace Untweak.SystemCheck
             {
                 using var s = new ManagementObjectSearcher("SELECT Name, AdapterCompatibility, PNPDeviceID FROM Win32_VideoController");
                 SelectGpu(p, s.Get().Cast<ManagementObject>().Select(mo =>
-                    (mo["Name"]?.ToString() ?? string.Empty, mo["AdapterCompatibility"]?.ToString() ?? string.Empty, mo["PNPDeviceID"]?.ToString() ?? string.Empty)));
+                    (mo["Name"]?.ToString() ?? string.Empty, mo["AdapterCompatibility"]?.ToString() ?? string.Empty, mo["PNPDeviceID"]?.ToString() ?? string.Empty)), cpuName);
             }
             catch { }
 
@@ -274,7 +357,9 @@ namespace Untweak.SystemCheck
                 {
                     p.NvapiAvailable = true;
                     p.GsyncConfigured = GpuTweaks.ReadNvidiaValue(drs, GpuTweaks.IdNvGsync) != "off";
-                    p.GsyncSupported = drs.IsAnyVrrSupported();
+                    foreach (var display in p.Displays)
+                        display.VrrSupported = drs.IsVrrSupported(display.DeviceName);
+                    p.GsyncSupported = p.Displays.Exists(d => d.VrrSupported == true);
                 }
             }
             else if (p.GpuVendor == GpuVendor.Amd)
@@ -283,15 +368,13 @@ namespace Untweak.SystemCheck
                 if (adlx != null)
                 {
                     p.AdlxAvailable = true;
-                    var displays = adlx.CaptureAllDisplayBackups();
-                    p.FreeSyncSupported = displays.Exists(d => d.FreeSyncSupported);
-                    p.FreeSyncEnabled = displays.Exists(d => d.FreeSyncEnabled);
+                    (p.FreeSyncSupportedCount, p.FreeSyncEnabledCount) = AmdAdlx.FreeSyncCounts(adlx.CaptureAllDisplayBackups());
                 }
             }
         }
 
         /// <summary>Picks the discrete card if there is one: integrated graphics often come first in the list.</summary>
-        internal static void SelectGpu(SystemProfile p, IEnumerable<(string Name, string Maker, string DeviceId)> adapters)
+        internal static void SelectGpu(SystemProfile p, IEnumerable<(string Name, string Maker, string DeviceId)> adapters, string cpuName = "")
         {
             int best = -1;
             foreach (var (name, maker, deviceId) in adapters)
@@ -302,26 +385,37 @@ namespace Untweak.SystemCheck
 
                 var vendor = MadeBy("NVIDIA") || Named("NVIDIA") || Named("GeForce") ? GpuVendor.Nvidia
                     : MadeBy("AMD") || Named("Radeon") ? GpuVendor.Amd
-                    : Named("Intel") ? GpuVendor.Intel : GpuVendor.Unknown;
-                bool discrete = vendor == GpuVendor.Nvidia || SupportsRebar(name) || Regex.IsMatch(name, @"\bRX\s*\d{3,4}", RegexOptions.IgnoreCase);
-                int rank = discrete ? 3 : vendor == GpuVendor.Amd ? 2 : vendor == GpuVendor.Intel ? 1 : 0;
+                    : MadeBy("Intel") || Named("Intel") ? GpuVendor.Intel : GpuVendor.Unknown;
+                bool integrated = vendor == GpuVendor.Intel ? !Regex.IsMatch(name, DiscreteArc, RegexOptions.IgnoreCase)
+                    : vendor == GpuVendor.Amd && Regex.IsMatch(name.Trim(), @"(Graphics|\b\d{3}M)$", RegexOptions.IgnoreCase);
+                string shortName = ShortenGpuName(name, cpuName);
+                if (integrated)
+                {
+                    string adapter = p.Displays.FirstOrDefault()?.AdapterId ?? string.Empty;
+                    bool connected = adapter.Length > 0 && !VirtualAdapter(adapter) && deviceId.StartsWith(adapter, StringComparison.OrdinalIgnoreCase);
+                    p.PrimaryOnIntegrated |= connected;
+                    if (p.IntegratedGpuName.Length == 0 || connected) p.IntegratedGpuName = shortName;
+                }
+                int rank = vendor == GpuVendor.Unknown ? 0 : !integrated ? 3 : vendor == GpuVendor.Amd ? 2 : 1;
                 if (rank <= best) continue;
 
                 best = rank;
                 p.GpuVendor = vendor;
-                p.GpuShortName = ShortenGpuName(name);
+                p.GpuIsIntegrated = integrated;
+                p.GpuShortName = shortName;
                 p.GpuDeviceId = deviceId;
             }
         }
 
         // RTX 30, RX 5000 and discrete Arc or newer. Older cards and integrated graphics have nothing to turn on in the BIOS
         internal static bool SupportsRebar(string gpuName) =>
-            Regex.IsMatch(gpuName, @"(?<!Quadro )\bRTX (PRO|A\d|[3-9]\d{3})|\bRX [5-9]\d{3}|\bArc\b.*\b(A[3-7]|B[5-7])\d0", RegexOptions.IgnoreCase);
+            Regex.IsMatch(gpuName, @"(?<!Quadro )\bRTX (PRO|A\d|[3-9]\d{3})|\bRX [5-9]\d{3}|" + DiscreteArc, RegexOptions.IgnoreCase);
 
         internal static void DetectRebar(SystemProfile p)
         {
             // Resizable BAR opens a discrete card's own memory to the CPU. Integrated graphics use the PC's memory, so the range they
             // map says nothing. NVIDIA has none of those, and its older cards can get the feature from a modified BIOS.
+            if (p.GpuIsIntegrated) return;
             bool expected = SupportsRebar(p.GpuShortName);
             if (!expected && p.GpuVendor != GpuVendor.Nvidia) return;
             if (!p.GpuDeviceId.StartsWith("PCI\\", StringComparison.OrdinalIgnoreCase)) return; // A virtual display: no BIOS setting to point to
@@ -412,6 +506,10 @@ namespace Untweak.SystemCheck
                 ValueText = p.IsDesktop ? (zh ? "台式机" : "Desktop") : (zh ? "笔记本" : "Laptop")
             });
 
+            // First, because a wrong cable costs more than anything below and the list keeps this order
+            if (p.IsDesktop && p.GpuVendor != GpuVendor.Unknown && !p.GpuIsIntegrated && p.PrimaryOnIntegrated)
+                p.Checks.Add(new CheckItem { Id = "display_port", TitleKey = "ChkDisplayPort", Severity = CheckSeverity.Warn, HelpKey = "ChkDisplayPortGuide" });
+
             p.Checks.Add(new CheckItem
             {
                 Id = "freshness",
@@ -431,6 +529,7 @@ namespace Untweak.SystemCheck
                 HelpKey = hzOk ? null : "ChkRefreshRateGuide"
             });
 
+            bool secondary = p.GsyncOnlyOnSecondary;
             bool vrrAny = p.GsyncEnabled || p.FreeSyncEnabled || p.VrrWindowsEnabled;
             // The driver reports no display that can do it, so there is nothing to ask the user for.
             bool vrrImpossible = !vrrAny && ((p.NvapiAvailable && !p.GsyncSupported) || (p.AdlxAvailable && !p.FreeSyncSupported));
@@ -438,10 +537,16 @@ namespace Untweak.SystemCheck
             {
                 Id = "vrr",
                 TitleKey = "ChkVrr",
-                Severity = vrrAny ? CheckSeverity.Ok : CheckSeverity.Neutral,
-                ValueText = p.GsyncEnabled ? (zh ? "G-SYNC 已开启" : "G-SYNC On") : (p.FreeSyncEnabled ? (zh ? "FreeSync 已开启" : "FreeSync On") : (p.VrrWindowsEnabled ? (zh ? "系统 VRR 已开启" : "Windows VRR On") : vrrImpossible ? (zh ? "显示器不支持或未打开" : "Unsupported or off on display") : (zh ? "未开启" : "Off"))),
-                ActionLabelKey = vrrAny || vrrImpossible ? null : "BtnViewSettings",
-                HelpKey = vrrAny || vrrImpossible ? null : p.GpuVendor switch { GpuVendor.Amd => "HomeVrrGuideAmd", GpuVendor.Nvidia => "HomeVrrGuideNv", _ => "HomeVrrGuideOther" }
+                Severity = secondary ? CheckSeverity.Warn : vrrAny ? CheckSeverity.Ok : CheckSeverity.Neutral,
+                ValueText = secondary ? (zh ? "仅副屏支持 G-SYNC" : "G-SYNC on secondary display only")
+                    : p.GsyncEnabled ? (zh ? "G-SYNC 已开启" : "G-SYNC On")
+                    : p.FreeSyncEnabled && p.FreeSyncEnabledCount < p.FreeSyncSupportedCount
+                        ? (zh ? $"FreeSync 部分开启（{p.FreeSyncEnabledCount}/{p.FreeSyncSupportedCount}）" : $"FreeSync on for {p.FreeSyncEnabledCount}/{p.FreeSyncSupportedCount}")
+                    : p.FreeSyncEnabled ? (zh ? "FreeSync 已开启" : "FreeSync On")
+                    : p.VrrWindowsEnabled ? (zh ? "系统 VRR 已开启" : "Windows VRR On")
+                    : vrrImpossible ? (zh ? "显示器不支持或未打开" : "Unsupported or off on display") : (zh ? "未开启" : "Off"),
+                ActionLabelKey = secondary ? "BtnOpenSettings" : vrrAny || vrrImpossible ? null : "BtnViewSettings",
+                HelpKey = secondary ? "HomeVrrGuideNvMain" : vrrAny || vrrImpossible ? null : p.GpuVendor switch { GpuVendor.Amd => "HomeVrrGuideAmd", GpuVendor.Nvidia => "HomeVrrGuideNv", _ => "HomeVrrGuideOther" }
             });
 
             p.Checks.Add(new CheckItem
@@ -498,7 +603,8 @@ namespace Untweak.SystemCheck
                 Id = "gpu",
                 TitleKey = "ChkGpu",
                 Severity = CheckSeverity.Ok,
-                ValueText = string.IsNullOrWhiteSpace(p.GpuShortName) ? (zh ? "未检测到" : "None") : p.GpuShortName
+                ValueText = p.GpuIsIntegrated && p.GpuShortName == "Radeon" ? (zh ? "Radeon 核显" : "Radeon integrated graphics")
+                    : string.IsNullOrWhiteSpace(p.GpuShortName) ? (zh ? "未检测到" : "None") : p.GpuShortName
             });
 
             p.Checks.Add(new CheckItem

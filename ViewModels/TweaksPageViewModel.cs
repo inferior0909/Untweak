@@ -20,6 +20,7 @@ namespace Untweak.ViewModels
         public List<TweakItemViewModel> Items { get; private set; } = new List<TweakItemViewModel>();
 
         public ICommand OpenHeaderLinkCommand { get; }
+        public ICommand OpenIntelAppCommand { get; }
         public ICommand ViewLogCommand { get; }
         public ICommand RestoreAllCommand { get; }
         public ICommand DiscardCommand { get; }
@@ -31,6 +32,7 @@ namespace Untweak.ViewModels
             Main = main;
             _isGpu = isGpu;
             OpenHeaderLinkCommand = new RelayCommand(OpenHeaderLink);
+            OpenIntelAppCommand = new RelayCommand(OpenIntelApp);
             ViewLogCommand = new RelayCommand(main.ShowLog);
             RestoreAllCommand = new AsyncRelayCommand(() => main.RestoreAllAsync(this));
             DiscardCommand = new RelayCommand(Discard);
@@ -53,8 +55,11 @@ namespace Untweak.ViewModels
         public string Title => Loc.Get(_isGpu ? "NavGpu" : "NavWindows");
         public bool HasItems => Tweaks.Count > 0;
         public bool IsEmptyGpu => _isGpu && !HasItems;
-        public string EmptyGpuTitle => Main.HasCheckResults ? Loc.Get("GpuNoDiscreteTitle") : Main.NoResultsTitle;
-        public string? EmptyGpuText => Main.HasCheckResults ? Loc.Get("GpuNoDiscreteDesc") : null;
+        public bool IsIntelGpu => IsEmptyGpu && Main.HasCheckResults && Main.Profile.GpuVendor == GpuVendor.Intel;
+        public string EmptyGpuTitle => IsIntelGpu ? Main.Profile.GpuShortName
+            : Main.HasCheckResults ? Loc.Get("GpuNoDiscreteTitle") : Main.NoResultsTitle;
+        public string? EmptyGpuText => !Main.HasCheckResults ? null : Loc.Get(!IsIntelGpu ? "GpuNoDiscreteDesc"
+            : Main.Profile.GpuIsIntegrated ? "GpuIntelIntegratedDesc" : "GpuIntelDiscreteDesc");
 
         public bool ShowHeaderLink => !_isGpu || (HasItems && Main.Profile.GpuVendor == GpuVendor.Nvidia);
         public string HeaderLinkText => Loc.Get(!_isGpu ? "BtnOpenDnd"
@@ -156,5 +161,9 @@ namespace Untweak.ViewModels
             : GpuTweaks.FindNvidiaAppExePath() ?? (Loc.IsZh
                 ? "https://www.nvidia.cn/software/nvidia-app/"
                 : "https://www.nvidia.com/en-us/software/nvidia-app/"));
+
+        private void OpenIntelApp() => Main.Dialogs.OpenUri(GpuTweaks.FindIntelGraphicsApp() ?? (Loc.IsZh
+            ? "https://www.intel.cn/content/www/cn/zh/support/detect.html"
+            : "https://www.intel.com/content/www/us/en/support/detect.html"));
     }
 }

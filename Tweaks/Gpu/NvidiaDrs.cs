@@ -292,35 +292,16 @@ namespace Untweak.Tweaks.Gpu
 
         public int Save() => _saveSettings?.Invoke(_session) ?? -1;
 
-        public bool IsAnyVrrSupported()
+        public bool? IsVrrSupported(string deviceName)
         {
-            if (!_initialized || _getDisplayIdByName == null || _getVrrInfo == null) return false;
+            if (!_initialized || _getDisplayIdByName == null || _getVrrInfo == null) return null;
             try
             {
-                uint cb = (uint)Marshal.SizeOf<NativeMethods.DISPLAY_DEVICEW>();
-                for (uint i = 0; ; i++)
-                {
-                    var dd = new NativeMethods.DISPLAY_DEVICEW { cb = cb };
-                    if (!NativeMethods.EnumDisplayDevicesW(null, i, ref dd, 0))
-                        break;
-                    if ((dd.StateFlags & NativeMethods.DISPLAY_DEVICE_ACTIVE) == 0)
-                        continue;
-                    if (string.IsNullOrEmpty(dd.DeviceName))
-                        continue;
-
-                    if (_getDisplayIdByName(dd.DeviceName, out uint did) != NVAPI_OK)
-                        continue;
-
-                    var info = NV_GET_VRR_INFO_V1.Create();
-                    if (_getVrrInfo(did, ref info) == NVAPI_OK && info.IsVRRPossible)
-                        return true;
-                }
+                if (_getDisplayIdByName(deviceName, out uint did) != NVAPI_OK) return null;
+                var info = NV_GET_VRR_INFO_V1.Create();
+                return _getVrrInfo(did, ref info) == NVAPI_OK ? info.IsVRRPossible : null;
             }
-            catch
-            {
-                return false;
-            }
-            return false;
+            catch { return null; }
         }
 
         public void Dispose()

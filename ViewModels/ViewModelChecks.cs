@@ -24,10 +24,11 @@ namespace Untweak.ViewModels
         private sealed class SilentDialogs : IDialogService
         {
             public string? LastError { get; private set; }
+            public string? LastUri { get; private set; }
             public bool Confirm(string title, string body, string confirmText) => false;
             public void ShowError(string title, string message) => LastError = message;
             public void ShowLog(IReadOnlyList<TweakOperationLog> logs) { }
-            public void OpenUri(string uri) { }
+            public void OpenUri(string uri) => LastUri = uri;
         }
 
         public static void Run(Action<string, bool, string> check)
@@ -35,6 +36,9 @@ namespace Untweak.ViewModels
             CheckTweaksPage(check);
             CheckMouseSpeed(check);
             CheckSystemPage(check);
+            CheckSeveralDisplays(check);
+            CheckMixedValues(check);
+            CheckGpuKinds(check);
             CheckVerifyPage(check);
             CheckOutdatedResults(check);
             CheckMessages(check);
@@ -237,6 +241,86 @@ namespace Untweak.ViewModels
             bool pickKept = picked.Detail.Position == null && picked.Parts[1].IsSelected;
             check("CheckPage.FirstCheck", headers && gpuHeaders && firstTodo && pickKept,
                 $"headers={headers} gpuHeaders={gpuHeaders} firstTodo={firstTodo} pickKept={pickKept}");
+        }
+
+        private static void CheckSeveralDisplays(Action<string, bool, string> check)
+        {
+            SystemProfile Connected(params int[] maxHz)
+            {
+                var p = new SystemProfile { GpuVendor = GpuVendor.Nvidia, PrimaryMaxHz = maxHz[0] };
+                p.Displays.AddRange(maxHz.Select(hz => new DisplayInfo { CurrentHz = hz - 1, MaxHz = hz }));
+                return p;
+            }
+            // Per number of displays: rows on the home page / each limit with the number of displays it is for
+            string Shown(SystemProfile p)
+            {
+                var cap = Tweak(GpuTweaks.IdNvMaxFps, TweakControlKind.FpsCap, "0", "", GpuTweaks.FpsCapOptions(p).Select(o => o.Value).ToArray());
+                var main = NewMain(p, new List<TweakDescriptor> { cap });
+                var tile = main.CheckPage.Parts.First(t => t.Key == "monitor");
+                tile.SelectCommand.Execute(null);
+                if (p.HasSeveralDisplays != (tile.Note.Length > 0) || p.HasSeveralDisplays != (main.VerifyPage.SameDisplayNote != null)) return "note";
+
+                var item = main.GpuPage.Items[0];
+                foreach (var option in item.Options.Where(o => o.Value != null))
+                {
+                    option.SelectCommand.Execute(null);
+                    if (item.Options.Count(o => o.IsSelected) != 1 || !option.IsSelected) return "selection";
+                }
+                return $"{main.CheckPage.Detail.Displays?.Count ?? 0}/" + string.Join(",", item.Options.Where(o => o.Value != null)
+                    .Select(o => $"{o.Value}:{o.Displays?.Split(new[] { Loc.Get("DisplaySeparator") }, StringSplitOptions.None).Length ?? 0}"));
+            }
+            string shown = string.Join(" ", new[] { Connected(240), Connected(240, 144), Connected(240, 144, 144, 60), Connected(240, 144, 144, 60, 75) }.Select(Shown));
+
+            var several = Connected(60, 144, 165);
+            bool rate = new DisplayRow(0, several.Displays[0]).MaxRate == null; // One below the maximum is only rounding
+            several.Displays[1].CurrentHz = 60;
+            rate &= new DisplayRow(1, several.Displays[1]).MaxRate != null;
+
+            several.Displays[0].VrrSupported = false;
+            several.Displays[2].VrrSupported = true;
+            several.Checks.Add(new CheckItem { Id = "vrr", TitleKey = "ChkVrr", Severity = CheckSeverity.Warn, ActionLabelKey = "BtnOpenSettings" });
+            var dialogs = new SilentDialogs();
+            var home = new MainViewModel(dialogs);
+            home.Load(several, new List<TweakDescriptor>(), new List<TweakDescriptor>(), new BackupSnapshot(), Array.Empty<TweakOperationLog>());
+            home.CheckPage.PrimaryCommand.Execute(null);
+            bool swap = home.CheckPage.PendingPage[0].Title == Loc.Get("HomeActionSwapMain") && dialogs.LastUri == "ms-settings:display";
+            check("Pages.SeveralDisplays", shown == "0/0:0,237:0 2/0:0,237:1,141:1 4/0:0,237:1,141:2,57:1 5/0:0,237:1,141:2,57:1,72:1" && rate && swap,
+                $"shown={shown} rate={rate} swapMain={swap}");
+        }
+
+        private static void CheckMixedValues(Action<string, bool, string> check)
+        {
+            var freeSync = Tweak(GpuTweaks.IdAmdFreeSync, TweakControlKind.Toggle, "mixed", "true");
+            freeSync.MixedDetail = "2/3";
+            var page = NewMain(new SystemProfile(), new List<TweakDescriptor>
+            {
+                freeSync, Tweak(GpuTweaks.IdAmdScaling, TweakControlKind.Select, "mixed", "", "0", "1", "2")
+            }).GpuPage;
+            bool shown = page.Items[0].DisplayValue == Loc.Get("OptMixedOnFmt") && page.Items[1].DisplayValue == Loc.Get("OptMixed") &&
+                page.Items[0].MixedNote == Loc.Get("MixedOnNoteFmt") && page.Items[1].MixedNote == Loc.Get("MixedNote");
+            bool open = page.DirtyCount == 0 && page.Items.All(i => i.Options.Count > 1 && i.Options.All(o => !o.IsSelected));
+            page.Items[0].Options[0].SelectCommand.Execute(null);
+            bool picked = page.DirtyCount == 1 && page.Items[0].Options[0].IsSelected && page.Items[0].CurrentText == Loc.Get("OptMixedOnFmt");
+            check("GpuPage.MixedValues", shown && open && picked, $"shown={shown} noneSelected={open} picked={picked}");
+        }
+
+        private static void CheckGpuKinds(Action<string, bool, string> check)
+        {
+            MainViewModel Pc(GpuVendor vendor, bool integrated)
+            {
+                var profile = new SystemProfile { GpuVendor = vendor, GpuShortName = "model", GpuIsIntegrated = integrated, IntegratedGpuName = "integrated" };
+                profile.Checks.Add(new CheckItem { Id = "gpu", TitleKey = "ChkGpu" });
+                var main = NewMain(profile, new List<TweakDescriptor>());
+                main.CheckPage.Parts[0].SelectCommand.Execute(null);
+                return main;
+            }
+            string Home(MainViewModel main) => $"{main.CheckPage.Parts[0].Title},{main.CheckPage.Detail.Title},{main.CheckPage.Detail.Rows.Count}";
+            MainViewModel igpu = Pc(GpuVendor.Intel, true), arc = Pc(GpuVendor.Intel, false), amd = Pc(GpuVendor.Amd, false);
+            bool titles = Home(igpu) == "HomePartIgpu,HomePartIgpu,2" && Home(arc) == "HomePartGpu,HomePartGpu,3";
+            bool pages = igpu.GpuPage is { IsIntelGpu: true, EmptyGpuTitle: "model", EmptyGpuText: "GpuIntelIntegratedDesc" } &&
+                arc.GpuPage is { IsIntelGpu: true, EmptyGpuText: "GpuIntelDiscreteDesc" } &&
+                amd.GpuPage is { IsIntelGpu: false, EmptyGpuText: "GpuNoDiscreteDesc" };
+            check("Pages.GpuKinds", titles && pages, $"integrated={Home(igpu)} discrete={Home(arc)} pages={pages}");
         }
 
         private static void CheckVerifyPage(Action<string, bool, string> check)

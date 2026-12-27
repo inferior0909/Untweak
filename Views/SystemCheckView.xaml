@@ -43,10 +43,21 @@
                 <Setter Property="TextTrimming" Value="CharacterEllipsis" />
             </Style>
 
+            <Style x:Key="PartCaption" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="16" />
+                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                <Setter Property="Foreground" Value="{DynamicResource mute}" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                        <Setter Property="Foreground" Value="{DynamicResource PartInvMute}" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+
             <!-- Hardware card. Its Tag is the drawing. -->
             <Style x:Key="PartTile" TargetType="Button" BasedOn="{StaticResource TileCardButton}">
                 <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
-                <Setter Property="AutomationProperties.HelpText" Value="{Binding Value}" />
+                <Setter Property="AutomationProperties.HelpText" Value="{Binding SpokenValue}" />
                 <Setter Property="Command" Value="{Binding SelectCommand}" />
                 <Setter Property="Margin" Value="4" />
                 <Setter Property="Content" Value="{Binding}" />
@@ -68,32 +79,25 @@
                                     </Viewbox.Style>
                                     <ContentPresenter Content="{Binding}" ContentTemplate="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}" />
                                 </Viewbox>
-                                <StackPanel HorizontalAlignment="Left">
-                                    <StackPanel.Style>
-                                        <Style TargetType="StackPanel">
-                                            <Setter Property="Margin" Value="20,18,8,0" />
+                                <!-- In a card too low for it, the note moves up beside the title -->
+                                <WrapPanel Orientation="Vertical" HorizontalAlignment="Left">
+                                    <WrapPanel.Style>
+                                        <Style TargetType="WrapPanel">
+                                            <Setter Property="Margin" Value="20,18,0,0" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding DataContext.Main.IsCompactLayout, ElementName=Root}" Value="True">
-                                                    <Setter Property="Margin" Value="14,12,8,0" />
+                                                    <Setter Property="Margin" Value="14,12,0,0" />
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
-                                    </StackPanel.Style>
-                                    <TextBlock Text="{Binding Title}" FontSize="16" TextTrimming="CharacterEllipsis" Margin="0,0,0,2">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="Foreground" Value="{DynamicResource mute}" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                        <Setter Property="Foreground" Value="{DynamicResource PartInvMute}" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                    <TextBlock Text="{Binding Value}" TextWrapping="Wrap" MaxWidth="250" MaxHeight="58" Style="{StaticResource PartValue}" />
-                                    <TextBlock Text="{Binding SecondLine}" Style="{StaticResource PartValue}" Visibility="{Binding SecondLine, Converter={StaticResource Show}}" />
-                                </StackPanel>
+                                    </WrapPanel.Style>
+                                    <StackPanel Margin="0,0,8,5">
+                                        <TextBlock Text="{Binding Title}" Style="{StaticResource PartCaption}" Margin="0,0,0,2" />
+                                        <TextBlock Text="{Binding Value}" TextWrapping="Wrap" MaxWidth="250" MaxHeight="58" Style="{StaticResource PartValue}" />
+                                        <TextBlock Text="{Binding SecondLine}" Style="{StaticResource PartValue}" Visibility="{Binding SecondLine, Converter={StaticResource Show}}" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding Note}" Style="{StaticResource PartCaption}" Visibility="{Binding Note, Converter={StaticResource Show}}" />
+                                </WrapPanel>
                             </Grid>
                         </DataTemplate>
                     </Setter.Value>
@@ -132,6 +136,15 @@
                     <TextBlock Grid.Column="1" Text="{Binding Value, Mode=OneWay}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource ink}"
                                TextWrapping="Wrap" TextAlignment="Right" />
                 </Grid>
+            </DataTemplate>
+
+            <DataTemplate x:Key="DisplayRow">
+                <Border Background="{DynamicResource well}" CornerRadius="12" MinHeight="56" Padding="14,8" Margin="0,0,0,6">
+                    <StackPanel TextBlock.FontSize="15" TextBlock.Foreground="{DynamicResource ink}">
+                        <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding Title, Mode=OneWay}" FontWeight="Bold" /><Run Text="&#x2002;" /><Run Text="{Binding Name, Mode=OneWay}" Foreground="{DynamicResource mute}" /></TextBlock>
+                        <TextBlock TextWrapping="Wrap"><Run Text="{Binding Resolution, Mode=OneWay}" /><Run Text="&#x2002;" /><Run Text="{Binding RefreshRate, Mode=OneWay}" FontWeight="Bold" /><Run Text="{Binding MaxRate, Mode=OneWay}" Foreground="{DynamicResource mute}" /></TextBlock>
+                    </StackPanel>
+                </Border>
             </DataTemplate>
         </ResourceDictionary>
     </UserControl.Resources>
@@ -188,7 +201,18 @@
                     <RowDefinition />
                     <RowDefinition />
                 </Grid.RowDefinitions>
-                <Button Grid.ColumnSpan="4" Style="{StaticResource PartTile}" DataContext="{Binding Parts[0]}" Tag="{StaticResource GpuArt}" />
+                <Button Grid.ColumnSpan="4" DataContext="{Binding Parts[0]}">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource PartTile}">
+                            <Setter Property="Tag" Value="{StaticResource GpuArt}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding DataContext.IsGpuIntegrated, ElementName=Root}" Value="True">
+                                    <Setter Property="Tag" Value="{StaticResource CpuArt}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
                 <Button Grid.Column="4" Grid.ColumnSpan="2" Style="{StaticResource PartTile}" DataContext="{Binding Parts[1]}" Tag="{StaticResource CpuArt}" />
                 <Button Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource PartTile}" DataContext="{Binding Parts[2]}" Tag="{StaticResource RamArt}" />
                 <Button Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="4" Style="{StaticResource PartTile}" DataContext="{Binding Parts[3]}" Tag="{StaticResource MonitorArt}" />
@@ -272,6 +296,27 @@
                                 </Style>
                             </ItemsControl.Style>
                         </ItemsControl>
+
+                        <!-- Room for four displays. Longer lists scroll, with the keyboard too, and the scroll bar goes beside the rows. -->
+                        <ScrollViewer MaxHeight="242" AutomationProperties.Name="{Binding Title}" PreviewMouseWheel="Displays_PreviewMouseWheel"
+                                      Visibility="{Binding Displays, Converter={StaticResource Show}}">
+                            <ScrollViewer.Style>
+                                <Style TargetType="ScrollViewer">
+                                    <Setter Property="Focusable" Value="False" />
+                                    <Setter Property="FocusVisualStyle" Value="{StaticResource UntweakFocusVisual}" />
+                                    <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+                                    <Setter Property="Margin" Value="0,10,-16,-6" />
+                                    <Setter Property="Padding" Value="0,0,16,0" />
+                                    <Style.Triggers>
+                                        <Trigger Property="ComputedVerticalScrollBarVisibility" Value="Visible">
+                                            <Setter Property="Focusable" Value="True" />
+                                            <Setter Property="Padding" Value="0,0,6,0" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ScrollViewer.Style>
+                            <ItemsControl ItemsSource="{Binding Displays}" ItemTemplate="{StaticResource DisplayRow}" Margin="0,0,0,-6" Focusable="False" />
+                        </ScrollViewer>
 
                         <StackPanel IsEnabled="{Binding DataContext.Main.IsIdle, ElementName=Root}">
                             <Button Style="{StaticResource PrimaryButton}" Content="{Binding PrimaryLabel}" Command="{Binding DataContext.PrimaryCommand, ElementName=Root}"

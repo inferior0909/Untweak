@@ -9,6 +9,7 @@ namespace Untweak.ViewModels
         private string _title = string.Empty;
         private string _value = string.Empty;
         private string _secondLine = string.Empty;
+        private string _note = string.Empty;
         private bool _isSelected;
         private bool _isDone;
 
@@ -24,9 +25,11 @@ namespace Untweak.ViewModels
         }
 
         public string Title { get => _title; set => SetProperty(ref _title, value); }
-        public string Value { get => _value; set => SetProperty(ref _value, value); }
+        public string Value { get => _value; set { if (SetProperty(ref _value, value)) OnPropertyChanged(nameof(SpokenValue)); } }
         public string SecondLine { get => _secondLine; set => SetProperty(ref _secondLine, value); }
+        public string Note { get => _note; set { if (SetProperty(ref _note, value)) OnPropertyChanged(nameof(SpokenValue)); } }
         public bool IsSelected { get => _isSelected; set => SetProperty(ref _isSelected, value); }
         public bool IsDone { get => _isDone; set => SetProperty(ref _isDone, value); }
+        public string SpokenValue => Note.Length == 0 ? Value : $"{Value}, {Note}";
     }
 }

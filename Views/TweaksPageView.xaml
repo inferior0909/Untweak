@@ -83,16 +83,8 @@
                         </Style.Triggers>
                     </Style>
                 </Button.Style>
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="{Binding Label}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="1" Text="{DynamicResource LabelNow}" FontSize="15" FontWeight="Normal" Margin="12,0,0,0" VerticalAlignment="Center"
-                               Visibility="{Binding IsCurrent, Converter={StaticResource Show}}" />
-                    <Label Grid.Column="2" Content="{DynamicResource LabelRecommended}" Margin="12,0,0,0"
+                <DockPanel>
+                    <Label DockPanel.Dock="Right" Content="{DynamicResource LabelRecommended}" Margin="12,0,0,0"
                            Visibility="{Binding IsRecommended, Converter={StaticResource Show}}">
                         <Label.Style>
                             <Style TargetType="Label" BasedOn="{StaticResource Pill}">
@@ -107,7 +99,24 @@
                             </Style>
                         </Label.Style>
                     </Label>
-                </Grid>
+                    <TextBlock DockPanel.Dock="Right" Text="{DynamicResource LabelNow}" FontSize="15" FontWeight="Normal" Margin="12,0,0,0" VerticalAlignment="Center"
+                               Visibility="{Binding IsCurrent, Converter={StaticResource Show}}" />
+                    <TextBlock Text="{Binding Label}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <!-- Last, so that it gets only the room the others leave -->
+                    <TextBlock Text="{Binding Displays}" FontSize="15" FontWeight="Normal" TextTrimming="CharacterEllipsis" Margin="12,0,0,0"
+                               HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="{Binding Displays, Converter={StaticResource Show}}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource mute}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource PartInvMute}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </DockPanel>
             </Button>
         </DataTemplate>
 
@@ -196,11 +205,22 @@
 
         <!-- No supported graphics card, or not checked yet -->
         <Border Background="{DynamicResource sheet}" CornerRadius="18" Padding="40" Visibility="{Binding IsEmptyGpu, Converter={StaticResource Show}}">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsIntelGpu}" Value="True">
+                            <Setter Property="Margin" Value="4,44,0,0" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="520">
                 <TextBlock Text="{Binding EmptyGpuTitle}" FontSize="25" FontWeight="Bold" Foreground="{DynamicResource ink}"
                            TextAlignment="Center" TextWrapping="Wrap" />
                 <TextBlock Text="{Binding EmptyGpuText}" FontSize="16" LineHeight="24" Foreground="{DynamicResource mute}"
                            TextAlignment="Center" TextWrapping="Wrap" Margin="0,12,0,0" Visibility="{Binding EmptyGpuText, Converter={StaticResource Show}}" />
+                <Button Style="{StaticResource PrimaryButton}" Content="{DynamicResource BtnOpenIntelApp}" Command="{Binding OpenIntelAppCommand}" Padding="24,0" Margin="0,26,0,0"
+                        HorizontalAlignment="Center" Visibility="{Binding IsIntelGpu, Converter={StaticResource Show}}" />
             </StackPanel>
         </Border>
 
@@ -324,6 +344,9 @@
                                         Margin="8,0,0,0" Visibility="{Binding HasBackup, Converter={StaticResource Show}}" />
                             </StackPanel>
                         </controls:TitlePanel>
+
+                        <TextBlock Text="{Binding MixedNote}" FontSize="16" Foreground="{DynamicResource mute}" TextWrapping="Wrap" Margin="0,18,0,-6"
+                                   Visibility="{Binding MixedNote, Converter={StaticResource Show}}" />
 
                         <ContentControl x:Name="DetailBody" Content="{Binding}" IsEnabled="{Binding IsEditable}" Margin="0,22,0,0" Focusable="False">
                             <ContentControl.RenderTransform>

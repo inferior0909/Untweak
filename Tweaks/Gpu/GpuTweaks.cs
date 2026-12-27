@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Untweak.Backup;
 using Untweak.Models;
 using static Untweak.Models.TweakOperationLog;
@@ -49,6 +50,24 @@ namespace Untweak.Tweaks.Gpu
 
         private static bool IsAnisotropicLevel(long level) => level is 2 or 4 or 8 or 16;
 
+        // Used on the id as well as the name, because the name is translated on a Chinese Windows
+        internal static bool IsIntelGraphicsApp(string nameOrId) =>
+            Regex.IsMatch(nameOrId, @"Intel(®|\(R\))?\s?(Graphics(?! Performance)|Arc)");
+
+        /// <summary>Something the shell can open, or null. Intel documents no install folder, so this searches the Start menu's apps, which takes about 0.3 s.</summary>
+        public static string? FindIntelGraphicsApp()
+        {
+            try
+            {
+                dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application"));
+                foreach (dynamic app in shell.NameSpace("shell:AppsFolder").Items())
+                    if (IsIntelGraphicsApp((string)app.Name) || IsIntelGraphicsApp((string)app.Path))
+                        return @"shell:AppsFolder\" + (string)app.Path;
+            }
+            catch { }
+            return null;
+        }
+
         public static string? FindNvidiaAppExePath()
         {
             try
@@ -64,18 +83,21 @@ namespace Untweak.Tweaks.Gpu
             }
         }
 
+        internal static string Cap(int hz) => hz is >= MinFpsCap + 3 and <= MaxFpsCap + 3
+            ? (hz - 3).ToString() : string.Empty;
+
         private static string ComputeAutoCap(SystemProfile profile) =>
-            profile.PrimaryMaxHz is >= MinFpsCap + 3 and <= MaxFpsCap + 3
-                ? (profile.PrimaryMaxHz - 3).ToString() : string.Empty;
+            Cap((profile.GsyncSecondary ?? profile.Displays.FirstOrDefault())?.MaxHz ?? profile.PrimaryMaxHz);
+
+        internal static SelectOption[] FpsCapOptions(SystemProfile profile) =>
+            new[] { new SelectOption("0", "OptOffShort") }
+                .Concat(new[] { ComputeAutoCap(profile) }.Concat(profile.Displays.Select(d => Cap(d.MaxHz)))
+                    .Where(v => v.Length != 0).Distinct().Take(4).Select(v => new SelectOption(v, string.Empty)))
+                .ToArray();
 
         public static List<TweakDescriptor> BuildDescriptors(SystemProfile profile)
         {
             var list = new List<TweakDescriptor>();
-            SelectOption[] fpsCapOptions =
-            {
-                new SelectOption("0", "OptOffShort"),
-                new SelectOption(ComputeAutoCap(profile), string.Empty)
-            };
             TweakDescriptor Item(string id) => list.Find(t => t.Id == id)!;
 
             if (profile.GpuVendor == GpuVendor.Nvidia && profile.NvapiAvailable)
@@ -120,7 +142,7 @@ namespace Untweak.Tweaks.Gpu
                     new SelectOption("adaptive_half", "OptNvVsyncAdaptiveHalf")));
 
                 list.Add(TweakDescriptor.Create(IdNvMaxFps, TweakControlKind.FpsCap, "GroupGpuSync", "TwNvMaxFpsTitle", "TwNvMaxFpsHelp",
-                    string.Empty, "0", fpsCapOptions));
+                    string.Empty, "0", FpsCapOptions(profile)));
 
                 list.Add(TweakDescriptor.Create(IdNvPreferredRefresh, TweakControlKind.Select, "GroupGpuSync", "TwNvPrefHzTitle", "TwNvPrefHzHelp",
                     "highest", "app",
@@ -238,83 +260,96 @@ namespace Untweak.Tweaks.Gpu
             }
             else if (profile.GpuVendor == GpuVendor.Amd && profile.AdlxAvailable)
             {
-                list.Add(TweakDescriptor.Create(IdAmdAntiLag, TweakControlKind.Toggle, "GroupGpuCore", "TwAmdAntiLagTitle", "TwAmdAntiLagHelp",
-                    "", "false"));
-                list.Add(TweakDescriptor.Create(IdAmdCleanup, TweakControlKind.Toggle, "GroupGpuCore", "TwAmdCleanupTitle", "TwAmdCleanupHelp",
-                    "true", ""));
-
-                list.Add(TweakDescriptor.Create(IdAmdFreeSync, TweakControlKind.Toggle, "GroupGpuSync", "TwAmdFreeSyncTitle", "TwAmdFreeSyncHelp",
-                    "true", ""));
-
-                list.Add(TweakDescriptor.Create(IdAmdVsync, TweakControlKind.Select, "GroupGpuSync", "TwAmdVsyncTitle", "TwAmdVsyncHelp",
-                    string.Empty, "1",
-                    new SelectOption("0", "OptAmdVsyncAlwaysOff"),
-                    new SelectOption("1", "OptAmdVsyncOffUnless"),
-                    new SelectOption("2", "OptAmdVsyncOnUnless"),
-                    new SelectOption("3", "OptAmdVsyncAlwaysOn")));
-
-                list.Add(TweakDescriptor.Create(IdAmdFrtc, TweakControlKind.FpsCap, "GroupGpuSync", "TwAmdFrtcTitle", "TwAmdFrtcHelp",
-                    string.Empty, "0", fpsCapOptions));
-
-                list.Add(TweakDescriptor.Create(IdAmdEnhancedSync, TweakControlKind.Toggle, "GroupGpuSync", "TwAmdEnhancedSyncTitle", "TwAmdEnhancedSyncHelp",
-                    "false", "false"));
-
-                list.Add(TweakDescriptor.Create(IdAmdScaling, TweakControlKind.Select, "GroupGpuQuality", "TwAmdScalingTitle", "TwAmdScalingHelp",
-                    "", "",
-                    new SelectOption("0", "OptAmdScalingAspect"),
-                    new SelectOption("1", "OptAmdScalingFull"),
-                    new SelectOption("2", "OptAmdScalingCenter")));
-
-                list.Add(TweakDescriptor.Create(IdAmdAnisotropic, TweakControlKind.Select, "GroupGpuQuality", "TwAmdAnisoTitle", "TwAmdAnisoHelp",
-                    "app", "app",
-                    new SelectOption("app", "OptUseApp"),
-                    new SelectOption("2", "", "2x"),
-                    new SelectOption("4", "", "4x"),
-                    new SelectOption("8", "", "8x"),
-                    new SelectOption("16", "", "16x")));
-
-                list.Add(TweakDescriptor.Create(IdAmdMlaa, TweakControlKind.Toggle, "GroupGpuQuality", "TwAmdMlaaTitle", "TwAmdMlaaHelp",
-                    "false", "false"));
-
-                list.Add(TweakDescriptor.Create(IdAmdTessellation, TweakControlKind.Select, "GroupGpuQuality", "TwAmdTessTitle", "TwAmdTessHelp",
-                    "0", "0",
-                    new SelectOption("0", "OptAmdTessOptimized"),
-                    new SelectOption("1", "OptUseApp"),
-                    new SelectOption("2", "OptAmdTessOverride")));
-
                 using var adlx = AmdAdlx.Open();
                 if (adlx != null)
-                {
-                    // Shows the first display / GPU that has the feature; an item none of them has is dropped.
-                    void SetOrRemove(string id, string? value)
-                    {
-                        if (value == null) list.RemoveAll(t => t.Id == id);
-                        else Item(id).CurrentValue = Item(id).SelectedValue = value.ToLowerInvariant();
-                    }
+                    return BuildAmdDescriptors(profile, adlx.CaptureAllDisplayBackups(), adlx.CaptureAllGpuGroups());
+            }
 
-                    var displays = adlx.CaptureAllDisplayBackups();
-                    SetOrRemove(IdAmdFreeSync, displays.Find(d => d.FreeSyncSupported)?.FreeSyncEnabled.ToString());
-                    SetOrRemove(IdAmdScaling, displays.Find(d => d.ScalingModeSupported)?.ScalingMode.ToString());
+            UpdateDynamicRecommendations(list, profile);
+            return list;
+        }
 
-                    var gpus = adlx.CaptureAllGpuGroups();
-                    var cleanup = gpus.FindAll(g => g.BoostSupported || g.RsrSupported || g.AfmfSupported);
-                    var frtc = gpus.Find(g => g.FrtcSupported);
-                    var af = gpus.Find(g => g.AfSupported);
-                    SetOrRemove(IdAmdAntiLag, gpus.Find(g => g.AntiLagSupported)?.AntiLagEnabled.ToString());
-                    SetOrRemove(IdAmdCleanup, cleanup.Count == 0 ? null : cleanup.TrueForAll(g => !g.BoostEnabled && !g.RsrEnabled && !g.AfmfEnabled).ToString());
-                    SetOrRemove(IdAmdVsync, gpus.Find(g => g.VsyncSupported)?.VsyncMode.ToString());
-                    SetOrRemove(IdAmdFrtc, frtc?.FrtcEnabled == false ? "0" : frtc?.FrtcFps.ToString());
-                    SetOrRemove(IdAmdEnhancedSync, gpus.Find(g => g.EnhancedSyncSupported)?.EnhancedSyncEnabled.ToString());
-                    SetOrRemove(IdAmdAnisotropic, af == null ? null
-                        : af.AfEnabled && IsAnisotropicLevel(af.AfLevel) ? af.AfLevel.ToString() : "app");
-                    SetOrRemove(IdAmdMlaa, gpus.Find(g => g.MlaaSupported)?.MlaaEnabled.ToString());
-                    SetOrRemove(IdAmdTessellation, gpus.Find(g => g.TessSupported)?.TessMode.ToString());
-                }
+        internal static List<TweakDescriptor> BuildAmdDescriptors(SystemProfile profile,
+            List<AmdDisplayBackup> displays, List<AmdAdlxGroupBackup> gpus)
+        {
+            var list = new List<TweakDescriptor>();
+            if (displays.Count == 0 && gpus.Count == 0) return list;
+
+            list.Add(TweakDescriptor.Create(IdAmdAntiLag, TweakControlKind.Toggle, "GroupGpuCore", "TwAmdAntiLagTitle", "TwAmdAntiLagHelp",
+                "", "false"));
+            list.Add(TweakDescriptor.Create(IdAmdCleanup, TweakControlKind.Toggle, "GroupGpuCore", "TwAmdCleanupTitle", "TwAmdCleanupHelp",
+                "true", ""));
+
+            list.Add(TweakDescriptor.Create(IdAmdFreeSync, TweakControlKind.Toggle, "GroupGpuSync", "TwAmdFreeSyncTitle", "TwAmdFreeSyncHelp",
+                "true", ""));
+
+            list.Add(TweakDescriptor.Create(IdAmdVsync, TweakControlKind.Select, "GroupGpuSync", "TwAmdVsyncTitle", "TwAmdVsyncHelp",
+                string.Empty, "1",
+                new SelectOption("0", "OptAmdVsyncAlwaysOff"),
+                new SelectOption("1", "OptAmdVsyncOffUnless"),
+                new SelectOption("2", "OptAmdVsyncOnUnless"),
+                new SelectOption("3", "OptAmdVsyncAlwaysOn")));
+
+            list.Add(TweakDescriptor.Create(IdAmdFrtc, TweakControlKind.FpsCap, "GroupGpuSync", "TwAmdFrtcTitle", "TwAmdFrtcHelp",
+                string.Empty, "0", FpsCapOptions(profile)));
+
+            list.Add(TweakDescriptor.Create(IdAmdEnhancedSync, TweakControlKind.Toggle, "GroupGpuSync", "TwAmdEnhancedSyncTitle", "TwAmdEnhancedSyncHelp",
+                "false", "false"));
+
+            list.Add(TweakDescriptor.Create(IdAmdScaling, TweakControlKind.Select, "GroupGpuQuality", "TwAmdScalingTitle", "TwAmdScalingHelp",
+                "", "",
+                new SelectOption("0", "OptAmdScalingAspect"),
+                new SelectOption("1", "OptAmdScalingFull"),
+                new SelectOption("2", "OptAmdScalingCenter")));
+
+            list.Add(TweakDescriptor.Create(IdAmdAnisotropic, TweakControlKind.Select, "GroupGpuQuality", "TwAmdAnisoTitle", "TwAmdAnisoHelp",
+                "app", "app",
+                new SelectOption("app", "OptUseApp"),
+                new SelectOption("2", "", "2x"),
+                new SelectOption("4", "", "4x"),
+                new SelectOption("8", "", "8x"),
+                new SelectOption("16", "", "16x")));
+
+            list.Add(TweakDescriptor.Create(IdAmdMlaa, TweakControlKind.Toggle, "GroupGpuQuality", "TwAmdMlaaTitle", "TwAmdMlaaHelp",
+                "false", "false"));
+
+            list.Add(TweakDescriptor.Create(IdAmdTessellation, TweakControlKind.Select, "GroupGpuQuality", "TwAmdTessTitle", "TwAmdTessHelp",
+                "0", "0",
+                new SelectOption("0", "OptAmdTessOptimized"),
+                new SelectOption("1", "OptUseApp"),
+                new SelectOption("2", "OptAmdTessOverride")));
+
+            void SetOrLock(string id, string? value)
+            {
+                var item = list.Find(t => t.Id == id)!;
+                if (value != null) item.CurrentValue = item.SelectedValue = value.ToLowerInvariant();
                 else
                 {
-                    list.Clear();
+                    item.IsLocked = true;
+                    item.RecommendedValue = string.Empty;
+                    item.LockReasonKey = id == IdAmdFreeSync ? "LockReasonNoFreeSyncDisplay" : "LockReasonAmdUnsupported";
                 }
             }
+
+            var (supported, enabled) = AmdAdlx.FreeSyncCounts(displays);
+            SetOrLock(IdAmdFreeSync, supported == 0 ? null : enabled == 0 ? "false" : enabled == supported ? "true" : "mixed");
+            if (enabled > 0 && enabled < supported)
+                list.Find(t => t.Id == IdAmdFreeSync)!.MixedDetail = $"{enabled}/{supported}";
+            var scaling = displays.Where(d => d.ScalingModeSupported).Select(d => d.ScalingMode).Distinct().ToList();
+            SetOrLock(IdAmdScaling, scaling.Count == 0 ? null : scaling.Count == 1 ? scaling[0].ToString() : "mixed");
+
+            var cleanup = gpus.FindAll(g => g.BoostSupported || g.RsrSupported || g.AfmfSupported);
+            var frtc = gpus.Find(g => g.FrtcSupported);
+            var af = gpus.Find(g => g.AfSupported);
+            SetOrLock(IdAmdAntiLag, gpus.Find(g => g.AntiLagSupported)?.AntiLagEnabled.ToString());
+            SetOrLock(IdAmdCleanup, cleanup.Count == 0 ? null : cleanup.TrueForAll(g => !g.BoostEnabled && !g.RsrEnabled && !g.AfmfEnabled).ToString());
+            SetOrLock(IdAmdVsync, gpus.Find(g => g.VsyncSupported)?.VsyncMode.ToString());
+            SetOrLock(IdAmdFrtc, frtc?.FrtcEnabled == false ? "0" : frtc?.FrtcFps.ToString());
+            SetOrLock(IdAmdEnhancedSync, gpus.Find(g => g.EnhancedSyncSupported)?.EnhancedSyncEnabled.ToString());
+            SetOrLock(IdAmdAnisotropic, af == null ? null
+                : af.AfEnabled && IsAnisotropicLevel(af.AfLevel) ? af.AfLevel.ToString() : "app");
+            SetOrLock(IdAmdMlaa, gpus.Find(g => g.MlaaSupported)?.MlaaEnabled.ToString());
+            SetOrLock(IdAmdTessellation, gpus.Find(g => g.TessSupported)?.TessMode.ToString());
 
             UpdateDynamicRecommendations(list, profile);
             return list;
@@ -324,13 +359,13 @@ namespace Untweak.Tweaks.Gpu
         {
             string autoCap = ComputeAutoCap(profile);
             TweakDescriptor? Find(string id) => gpuTweaks.Find(t => t.Id == id);
-            void Recommend(string id, string value) { if (Find(id) is { } item) item.RecommendedValue = value; }
+            void Recommend(string id, string value) { if (Find(id) is { IsLocked: false } item) item.RecommendedValue = value; }
 
             bool nvVrrOn = Find(IdNvGsync) is { } gsync ? gsync.SelectedValue is "fullscreen" or "windowed" : profile.GsyncEnabled;
             Recommend(IdNvVsync, nvVrrOn ? "on" : "app");
             Recommend(IdNvMaxFps, nvVrrOn ? autoCap : "0");
 
-            bool amdVrrOn = Find(IdAmdFreeSync) is { } freeSync ? freeSync.SelectedValue == "true" : profile.FreeSyncEnabled;
+            bool amdVrrOn = Find(IdAmdFreeSync) is { } freeSync ? freeSync.SelectedValue is "true" or "mixed" : profile.FreeSyncEnabled;
             Recommend(IdAmdVsync, amdVrrOn ? "3" : "1");
             Recommend(IdAmdFrtc, amdVrrOn ? autoCap : "0");
         }
@@ -439,6 +474,8 @@ namespace Untweak.Tweaks.Gpu
 
         public static TweakOperationLog Apply(string id, string targetValue, bool zh, string? backupPath = null)
         {
+            if (string.Equals(targetValue, "mixed", StringComparison.OrdinalIgnoreCase))
+                return Fail(id, "Mixed values cannot be applied.");
             if (IsNvidiaId(id))
                 return ApplyNvidia(id, targetValue, zh, backupPath);
             if (IsAmdId(id))

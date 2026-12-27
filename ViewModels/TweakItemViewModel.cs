@@ -37,7 +37,7 @@ namespace Untweak.ViewModels
             {
                 TweakControlKind.Slider => new List<string?>(),
                 TweakControlKind.Toggle => new List<string?> { "true", "false" },
-                TweakControlKind.FpsCap => new List<string?> { "0", AutoCap.Length > 0 ? AutoCap : null, null }.Distinct().ToList(),
+                TweakControlKind.FpsCap => tweak.Options.Select(o => (string?)o.Value).Append(null).ToList(),
                 _ => tweak.Options.Select(o => (string?)o.Value).ToList()
             };
             if (!values.SequenceEqual(Options.Select(o => o.Value)))
@@ -56,6 +56,8 @@ namespace Untweak.ViewModels
         public string Title => Loc.Get(_tweak.TitleKey);
         public HelpContent Help => DisplayText.FormatTweakHelp(_tweak);
         public string DisplayValue => DisplayText.FormatTweakListValue(_tweak);
+        public string? MixedNote => _tweak.CurrentValue != "mixed" ? null
+            : _tweak.MixedDetail.Length > 0 ? Loc.Format("MixedOnNoteFmt", _tweak.MixedDetail.Split('/')) : Loc.Get("MixedNote");
         public string CurrentText => LabelOf(_tweak.CurrentValue);
 
         public bool IsDirty => _tweak.IsDirty;
@@ -69,6 +71,9 @@ namespace Untweak.ViewModels
         public bool HasTwoOptions => ControlKind != TweakControlKind.FpsCap && Options.Count == 2;
 
         internal string LabelOf(string value) => DisplayText.FormatTweakOptionLabel(_tweak, value);
+
+        internal string? DisplaysOf(string? value) => ControlKind == TweakControlKind.FpsCap && value != null
+            ? DisplayText.DisplaysForCap(_page.Main.Profile, value) : null;
 
         public string SelectedValue
         {
@@ -109,10 +114,8 @@ namespace Untweak.ViewModels
 
         // --- Custom frame rate
 
-        private string AutoCap => _tweak.Options.Count > 1 ? _tweak.Options[1].Value : string.Empty;
-
         private bool IsCustomFps(string value) => ControlKind == TweakControlKind.FpsCap &&
-            !string.IsNullOrEmpty(value) && value != "0" && !Same(value, AutoCap);
+            !string.IsNullOrEmpty(value) && _tweak.Options.All(o => !Same(o.Value, value));
 
         public bool ShowCustomFps => _customFpsOpen || IsCustomFps(SelectedValue);
 
@@ -157,14 +160,16 @@ namespace Untweak.ViewModels
         }
 
         public string Label => Value == null ? Loc.Get("OptCustom") : _item.LabelOf(Value);
+        public string? Displays => _item.DisplaysOf(Value);
         public bool IsSelected => _item.IsOptionSelected(Value);
         public bool IsCurrent => _item.IsOptionCurrent(Value);
         public bool IsRecommended => _item.IsOptionRecommended(Value);
 
-        /// <summary>The label plus what sighted users see from the color and the tags. In the name, so that a change is announced.</summary>
+        /// <summary>The label plus what sighted users see beside it, from the color and in the tags. In the name, so that a change is announced.</summary>
         public string SpokenName => string.Join(", ", new[]
         {
             Label,
+            Displays,
             IsSelected ? Loc.Get("SpokenSelected") : null,
             IsCurrent ? Loc.Get("LabelNow") : null,
             IsRecommended ? Loc.Get("SpokenRecommended") : null

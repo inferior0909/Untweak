@@ -12,6 +12,26 @@ using Untweak.Tweaks.Windows;
 
 namespace Untweak.ViewModels
 {
+    /// <summary>One connected display in the card on the right.</summary>
+    public sealed class DisplayRow
+    {
+        public string Title { get; }
+        public string Name { get; }
+        public string Resolution { get; }
+        public string RefreshRate { get; }
+        public string? MaxRate { get; }
+
+        internal DisplayRow(int index, DisplayInfo display)
+        {
+            Title = DisplayText.DisplayName(index);
+            Name = display.Name;
+            Resolution = display.Width > 0 ? $"{display.Width}×{display.Height}" : "—";
+            RefreshRate = display.CurrentHz > 0 ? $"{display.CurrentHz} Hz" : "—";
+            // Same tolerance as the refresh_rate check: Windows lists 59.94 Hz as both 59 and 60
+            if (display.CurrentHz < display.MaxHz - 1) MaxRate = Loc.Format("HomeMaxHzFmt", display.MaxHz);
+        }
+    }
+
     /// <summary>What the card on the right shows for the selected to-do, hardware part or status row.</summary>
     public sealed class CheckDetail
     {
@@ -23,6 +43,7 @@ namespace Untweak.ViewModels
         public string? RecommendedValue { get; set; }
         public string? SingleValue { get; set; }
         public List<KeyValuePair<string, string>> Rows { get; } = new List<KeyValuePair<string, string>>();
+        public List<DisplayRow>? Displays { get; set; } // Only when there are several
         public string? PrimaryLabel { get; set; }
         public bool CanRunPrimary { get; set; } = true;
         public bool ShowRestoreLinks { get; set; }
@@ -94,6 +115,7 @@ namespace Untweak.ViewModels
         }
 
         private SystemProfile Profile => Main.Profile;
+        public bool IsGpuIntegrated => Profile.GpuIsIntegrated;
         public int PendingCount => _pending.Count;
         public bool HasSeveralPending => _pending.Count > 1;
         public string Header => _pending.Count > 0 ? Loc.Format("HomePendingTitle", _pending.Count)
@@ -163,6 +185,7 @@ namespace Untweak.ViewModels
             {
                 part.Title = GetPartLabel(part.Key);
                 (part.Value, part.SecondLine) = GetPartValue(part.Key);
+                part.Note = part.Key == "monitor" && Profile.HasSeveralDisplays ? Loc.Format("HomeMoreMonitorsFmt", Profile.Displays.Count - 1) : string.Empty;
                 part.IsSelected = _selectionKind == SelectionKind.Part && part.Key == _selectedPart;
             }
             foreach (var (tile, item) in BottomItems.Zip(GetBottomItems(), (tile, item) => (tile, item)))
@@ -221,6 +244,7 @@ namespace Untweak.ViewModels
             {
                 case "gpu":
                     d.AddRow("HomeDetailModel", GetCheckValue("gpu"));
+                    if (!Profile.GpuIsIntegrated && Profile.IntegratedGpuName.Length > 0) d.AddRow("HomePartIgpu", Profile.IntegratedGpuName);
                     d.AddRow("HomeDetailRebar", GetCheckValue("rebar"));
                     break;
 
@@ -232,6 +256,11 @@ namespace Untweak.ViewModels
                     d.AddRow("HomeDetailCapacity", Profile.TotalRamGb > 0 ? $"{Profile.TotalRamGb} GB" : "—");
                     if (Profile.RamModulesCount > 0) d.AddRow("HomeDetailModules", Profile.RamModulesCount.ToString());
                     if (Profile.RamSpeedMhz > 0) d.AddRow("HomeDetailSpeed", $"{Profile.RamSpeedMhz} MT/s");
+                    break;
+
+                case "monitor" when Profile.HasSeveralDisplays:
+                    d.Title = Loc.Get("HomeDetailMonitors");
+                    d.Displays = Profile.Displays.Select((display, i) => new DisplayRow(i, display)).ToList();
                     break;
 
                 case "monitor":
@@ -270,6 +299,14 @@ namespace Untweak.ViewModels
                         : _runningAction == RestorePointAction ? "BtnCreating" : "BtnCreateRestorePointShort");
                     d.CanRunPrimary = !_createdRestorePoint;
                     d.ShowRestoreLinks = true;
+                    break;
+                case "display_port":
+                    d.Compare(Loc.Get("HomePortMotherboard"), Loc.Get("HomePortGpu"));
+                    break;
+                case "vrr" when Profile.GsyncOnlyOnSecondary:
+                    d.Title = Loc.Get("HomeVrrTitle");
+                    d.Compare(Loc.Get("HomeMainNoGsync"),
+                        Loc.Format("HomeRecMainFmt", DisplayText.DisplayName(Profile.Displays.FindIndex(display => display.VrrSupported == true))));
                     break;
                 case "vrr":
                     d.Title = Loc.Get("HomeVrrTitle");
@@ -328,7 +365,7 @@ namespace Untweak.ViewModels
                     await RunWorkerActionAsync(TrimAction);
                     break;
                 case "vrr":
-                    Main.Dialogs.OpenUri("ms-settings:display-advancedgraphics");
+                    Main.Dialogs.OpenUri(Profile.GsyncOnlyOnSecondary ? "ms-settings:display" : "ms-settings:display-advancedgraphics");
                     break;
                 case "refresh_rate":
                     Main.Dialogs.OpenUri("ms-settings:display-advanced");
@@ -389,10 +426,10 @@ namespace Untweak.ViewModels
 
         private string GetPartLabel(string part) => Loc.Get(part switch
         {
-            "gpu" => "HomePartGpu",
+            "gpu" => Profile.GpuIsIntegrated ? "HomePartIgpu" : "HomePartGpu",
             "cpu" => "HomePartCpu",
             "ram" => "HomePartRam",
-            "monitor" => "HomePartMonitor",
+            "monitor" => Profile.HasSeveralDisplays ? "HomePartMainMonitor" : "HomePartMonitor",
             "disk" => "HomePartDisk",
             _ => Profile.IsWifiOnly ? "HomePartWifi" : "HomePartWired"
         });
@@ -419,7 +456,8 @@ namespace Untweak.ViewModels
         private string GetActionLabel(CheckItem item) => Loc.Get(item.Id switch
         {
             "freshness" => "HomeActionCreateRestore",
-            "vrr" => "HomeActionEnableVrr",
+            "display_port" => "HomeActionMoveCable",
+            "vrr" => Profile.GsyncOnlyOnSecondary ? "HomeActionSwapMain" : "HomeActionEnableVrr",
             "power_plan" => IsHybridWin10Prompt(item) ? "HomeActionUpgradeWin11" : "HomeActionChangePower",
             "refresh_rate" => "HomeActionRaiseHz",
             "rebar" => "HomeActionEnableRebar",
