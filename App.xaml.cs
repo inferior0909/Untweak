@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net.NetworkInformation;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -379,6 +380,26 @@ namespace Untweak
                 lines.Add($"[{(cond ? "PASS" : "FAIL")}] {name}: {detail}");
             }
 
+            SystemProfile Network(params (NetworkInterfaceType Type, bool Up, bool HasGateway, long SpeedBps)[] interfaces)
+            {
+                var p = new SystemProfile();
+                SystemChecker.SelectNetwork(p, interfaces);
+                return p;
+            }
+            var ppp = (NetworkInterfaceType.Ppp, true, true, 100_000_000L);
+            var gigabit = Network(ppp, (NetworkInterfaceType.Ethernet, true, false, 1_000_000_000L));
+            var slow = Network((NetworkInterfaceType.Ppp, true, true, 0), (NetworkInterfaceType.Ethernet, true, false, 100_000_000));
+            var pppOnly = Network((NetworkInterfaceType.Ppp, true, true, 500_000_000));
+            var wifi = Network((NetworkInterfaceType.Wireless80211, true, true, 866_000_000), ppp);
+            var offline = Network((NetworkInterfaceType.Ppp, false, true, 100_000_000));
+            Check("Network.Pppoe",
+                gigabit.IsEthernetActive && gigabit.LinkSpeedMbps == 1000 && !gigabit.IsSlowWired &&
+                slow.IsEthernetActive && slow.LinkSpeedMbps == 100 && slow.IsSlowWired &&
+                pppOnly.IsEthernetActive && pppOnly.LinkSpeedMbps == 500 &&
+                wifi.IsWifiActive && !wifi.IsEthernetActive && wifi.LinkSpeedMbps == 866 &&
+                !offline.IsEthernetActive && !offline.IsWifiActive && offline.LinkSpeedMbps == 0,
+                "gigabit, slow cable, PPP only, VPN over Wi-Fi, offline");
+
             int nvSize = NvidiaDrs.GetSettingStructSize();
             Check("NVDRS_SETTING_V1.Size", nvSize == 12320, $"actual={nvSize} expected=12320 (0x3020)");
             Check("NVDRS_SETTING_VER", NvidiaDrs.NVDRS_SETTING_VER == 0x00013020u, $"0x{NvidiaDrs.NVDRS_SETTING_VER:X8}");
@@ -419,6 +440,8 @@ namespace Untweak
                 PresentMonService.ShouldCleanupOldSession(11, 12, _ => false) &&
                 PresentMonService.IsValidSessionName("Untweak") && PresentMonService.IsValidSessionName("Untweak_11") &&
                 !PresentMonService.IsValidSessionName("Untweak_11 --other"), "PID and session name");
+            Check("PresentMon.CleanupFailure", !PresentMonService.TerminateSession(string.Empty, "Untweak_11"),
+                "Keep the session record if cleanup cannot start");
 
             using (var resStream = Assembly.GetExecutingAssembly().GetManifestResourceStream(PresentMonService.EmbeddedResourceName))
             {
@@ -832,10 +855,21 @@ namespace Untweak
                 "Amd RX 7800 XT", "Amd RX 7800 XT", "Intel Arc B580", "Intel Arc B580", "Intel Arc B580",
                 "Nvidia RTX 5060 Ti", "Intel UHD Graphics 770", "Amd Radeon", "Amd Radeon VII", "Intel Arc Pro B50", "Amd RX Vega 64", "Amd Radeon Pro W6800"
             }), string.Join(" | ", picks));
+            var radeon8060 = ("AMD Radeon(TM) 8060S", "AMD", "igpu1");
+            var rtx4070 = ("NVIDIA GeForce RTX 4070", "NVIDIA", "dgpu1");
+            foreach (var cards in new[] { new[] { radeon8060, rtx4070 }, new[] { rtx4070, radeon8060 } })
+            {
+                var sim = new SystemProfile();
+                SystemChecker.SelectGpu(sim, cards);
+                Check("Gpu.8060S", !sim.GpuIsIntegrated && sim.GpuShortName == "RTX 4070" && sim.IntegratedGpuName == "Radeon 8060S",
+                    $"first={cards[0].Item1}, primary={sim.GpuShortName}, integrated={sim.IntegratedGpuName}");
+            }
+            Check("Gpu.DiscreteS", Picked(amdIgpu, "AMD Radeon RX 7700S") == "Amd RX 7700S", "RX 7700S");
             foreach (var (name, cpu, expected) in new[] {
                 (intelIgpu, "", "UHD Graphics 770"), ("Intel(R) UHD Graphics", "", "UHD Graphics"),
                 ("Intel(R) Iris(R) Xe Graphics", "", "Iris Xe Graphics"), ("Intel(R) Arc(TM) 140V GPU (16GB)", "", "Arc 140V"),
                 ("AMD Radeon 780M Graphics", "", "Radeon 780M"), ("AMD Radeon(TM) 780M", "", "Radeon 780M"),
+                ("AMD Radeon(TM) 8060S Graphics", "", "Radeon 8060S"),
                 (amdIgpu, "AMD Ryzen 7 7840HS w/ Radeon 780M Graphics", "Radeon 780M"),
                 (amdIgpu, "AMD RYZEN AI MAX+ 395 w/ Radeon 8060S", "Radeon 8060S"), (amdIgpu, "AMD Ryzen 5 5600G with Radeon Graphics", "Radeon"), (amdIgpu, "AMD Ryzen 5 7600 6-Core Processor", "Radeon")
             })

@@ -168,7 +168,7 @@
                 </Grid.ColumnDefinitions>
                 <TextBlock Text="{DynamicResource SliderSlow}" Margin="0,2,16,0" />
                 <StackPanel Grid.Column="1">
-                    <Slider Style="{StaticResource MouseSpeedSlider}" Maximum="10" TickFrequency="1" IsSnapToTickEnabled="True"
+                    <Slider Style="{StaticResource MouseSpeedSlider}" Minimum="1" Maximum="11" TickFrequency="1" IsSnapToTickEnabled="True"
                             Value="{Binding NotchIndex}" AutomationProperties.Name="{Binding Title}" />
                     <!-- 10 equal cells put the 11 lines under the thumb centers: 8 is half a thumb, and each line is 2 wide -->
                     <UniformGrid Rows="1" Height="8" Margin="7,5,7,0">

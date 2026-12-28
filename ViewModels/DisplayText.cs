@@ -20,11 +20,11 @@ namespace Untweak.ViewModels
     {
         public static readonly int[] ClassicMouseSpeedNotches = { 1, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20 };
 
-        /// <summary>Counts from 0. A speed between two notches, as other apps can set, ends in .5 so that it never looks like a notch.</summary>
+        /// <summary>Counts from 1. A speed between two notches, as other apps can set, ends in .5 so that it never looks like a notch.</summary>
         public static double SpeedToNotchIndex(int speed)
         {
             int i = Array.BinarySearch(ClassicMouseSpeedNotches, speed);
-            return i >= 0 ? i : ~i - 0.5; // ~i is the next faster notch
+            return i >= 0 ? i + 1 : ~i + 0.5; // ~i is the array index of the next faster notch
         }
 
         /// <param name="index">In SystemProfile.Displays, where the main display comes first.</param>
@@ -58,7 +58,7 @@ namespace Untweak.ViewModels
             {
                 if (int.TryParse(value, out int spd))
                 {
-                    double notch = SpeedToNotchIndex(spd) + 1;
+                    double notch = SpeedToNotchIndex(spd);
                     return Loc.Format("LabelMouseNotchFmt", notch);
                 }
                 return string.Empty;

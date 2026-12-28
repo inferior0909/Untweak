@@ -327,12 +327,14 @@ namespace Untweak.Verify
                 int workerPid = worker.Id;
                 string sessionName = BuildSessionName(workerPid);
                 string sessionPath = Path.Combine(baseDir, "last_verify_session.txt");
+                Process? proc = null;
+                bool deleteSessionRecord = true;
 
                 try
                 {
                     UpdateSessionFile(sessionPath, exePath, workerPid, sessionName, starting: true);
                     string args = $"--process_id {pid} --timed {CaptureDurationSeconds} --terminate_after_timed --output_file \"{csvPath}\" --no_console_stats --session_name {sessionName} --stop_existing_session";
-                    using var proc = Process.Start(new ProcessStartInfo
+                    proc = Process.Start(new ProcessStartInfo
                     {
                         FileName = exePath,
                         Arguments = args,
@@ -357,7 +359,7 @@ namespace Untweak.Verify
                     Task finished = Task.WhenAny(pipeTask, procExitTask, timeout).GetAwaiter().GetResult();
                     if (finished != procExitTask)
                     {
-                        StopPresentMonProcess(proc, exePath, sessionName);
+                        deleteSessionRecord = StopPresentMonProcess(proc, exePath, sessionName);
                         if (finished == timeout)
                         {
                             SafeWriteLine(writer, "ERROR:PresentMon capture timed out.");
@@ -368,6 +370,7 @@ namespace Untweak.Verify
 
                     if (proc.ExitCode != 0)
                     {
+                        deleteSessionRecord = TerminateSession(exePath, sessionName);
                         SafeWriteLine(writer, $"ERROR:PresentMon exited with code {proc.ExitCode}.");
                         return 3;
                     }
@@ -397,13 +400,16 @@ namespace Untweak.Verify
                 }
                 catch (Exception ex)
                 {
+                    deleteSessionRecord = proc != null ? StopPresentMonProcess(proc, exePath, sessionName)
+                                                       : TerminateSession(exePath, sessionName);
                     SafeWriteLine(writer, "ERROR:" + SanitizeSingleLine(ex.Message));
                     return 3;
                 }
                 finally
                 {
+                    proc?.Dispose();
                     JsonFile.TryDelete(csvPath);
-                    try { UpdateSessionFile(sessionPath, exePath, workerPid, sessionName, starting: false); }
+                    try { if (deleteSessionRecord) UpdateSessionFile(sessionPath, exePath, workerPid, sessionName, starting: false); }
                     catch { }
                 }
             }
@@ -456,7 +462,7 @@ namespace Untweak.Verify
             catch (ArgumentException) { return false; }
         }
 
-        private static void StopPresentMonProcess(Process proc, string exePath, string sessionName)
+        private static bool StopPresentMonProcess(Process proc, string exePath, string sessionName)
         {
             try
             {
@@ -467,10 +473,10 @@ namespace Untweak.Verify
                 }
             }
             catch { }
-            TerminateSession(exePath, sessionName);
+            return TerminateSession(exePath, sessionName);
         }
 
-        private static void TerminateSession(string exePath, string sessionName)
+        internal static bool TerminateSession(string exePath, string sessionName)
         {
             try
             {
@@ -482,9 +488,12 @@ namespace Untweak.Verify
                     CreateNoWindow = true,
                     WindowStyle = ProcessWindowStyle.Hidden
                 });
-                if (cleanup?.WaitForExit(5000) == false) cleanup.Kill();
+                if (cleanup == null) return false;
+                if (cleanup.WaitForExit(5000)) return cleanup.ExitCode == 0;
+                cleanup.Kill();
             }
             catch { }
+            return false;
         }
 
         internal static string GetAdminBaseDirectory() =>

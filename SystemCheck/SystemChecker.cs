@@ -395,7 +395,7 @@ namespace Untweak.SystemCheck
                     : MadeBy("AMD") || Named("Radeon") ? GpuVendor.Amd
                     : MadeBy("Intel") || Named("Intel") ? GpuVendor.Intel : GpuVendor.Unknown;
                 bool integrated = vendor == GpuVendor.Intel ? !Regex.IsMatch(name, DiscreteArc, RegexOptions.IgnoreCase)
-                    : vendor == GpuVendor.Amd && Regex.IsMatch(name.Trim(), @"(Graphics|\b\d{3}M)$", RegexOptions.IgnoreCase);
+                    : vendor == GpuVendor.Amd && Regex.IsMatch(name.Trim(), @"(Graphics|\b\d{3}M|\b80[4-6]0S)$", RegexOptions.IgnoreCase);
                 string shortName = ShortenGpuName(name, cpuName);
                 if (integrated)
                 {
@@ -471,29 +471,48 @@ namespace Untweak.SystemCheck
         {
             try
             {
-                long ethMbps = 0;
-                long wifiMbps = 0;
-                foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
-                {
-                    if (ni.OperationalStatus != OperationalStatus.Up) continue;
-                    if (ni.NetworkInterfaceType == NetworkInterfaceType.Loopback || ni.NetworkInterfaceType == NetworkInterfaceType.Tunnel) continue;
-                    if (ni.GetIPProperties().GatewayAddresses.Count == 0) continue;
-
-                    long mbps = ni.Speed / 1_000_000L;
-                    if (ni.NetworkInterfaceType == NetworkInterfaceType.Ethernet || ni.NetworkInterfaceType == NetworkInterfaceType.GigabitEthernet)
-                    {
-                        p.IsEthernetActive = true;
-                        ethMbps = Math.Max(ethMbps, mbps);
-                    }
-                    else if (ni.NetworkInterfaceType == NetworkInterfaceType.Wireless80211)
-                    {
-                        p.IsWifiActive = true;
-                        wifiMbps = Math.Max(wifiMbps, mbps);
-                    }
-                }
-                p.LinkSpeedMbps = p.IsEthernetActive ? ethMbps : wifiMbps;
+                SelectNetwork(p, NetworkInterface.GetAllNetworkInterfaces().Select(ni =>
+                    (ni.NetworkInterfaceType, ni.OperationalStatus == OperationalStatus.Up,
+                     ni.GetIPProperties().GatewayAddresses.Count > 0, ni.Speed)));
             }
             catch { }
+        }
+
+        internal static void SelectNetwork(SystemProfile p,
+            IEnumerable<(NetworkInterfaceType Type, bool Up, bool HasGateway, long SpeedBps)> interfaces)
+        {
+            long ethMbps = 0, ethUpMbps = 0, wifiMbps = 0, pppMbps = 0;
+            bool pppActive = false;
+            foreach (var (type, up, hasGateway, speedBps) in interfaces)
+            {
+                if (!up || type == NetworkInterfaceType.Loopback || type == NetworkInterfaceType.Tunnel) continue;
+                long mbps = speedBps > 0 ? speedBps / 1_000_000L : 0;
+                if (type == NetworkInterfaceType.Ethernet || type == NetworkInterfaceType.GigabitEthernet)
+                {
+                    ethUpMbps = Math.Max(ethUpMbps, mbps);
+                    if (!hasGateway) continue;
+                    p.IsEthernetActive = true;
+                    ethMbps = Math.Max(ethMbps, mbps);
+                }
+                else if (hasGateway && type == NetworkInterfaceType.Wireless80211)
+                {
+                    p.IsWifiActive = true;
+                    wifiMbps = Math.Max(wifiMbps, mbps);
+                }
+                else if (hasGateway && type == NetworkInterfaceType.Ppp)
+                {
+                    pppActive = true;
+                    pppMbps = Math.Max(pppMbps, mbps);
+                }
+            }
+
+            // PPP may be a VPN over another gateway, and PPPoE can underreport the physical link speed.
+            if (!p.IsEthernetActive && !p.IsWifiActive && pppActive)
+            {
+                p.IsEthernetActive = true;
+                ethMbps = ethUpMbps > 0 ? ethUpMbps : pppMbps;
+            }
+            p.LinkSpeedMbps = p.IsEthernetActive ? ethMbps : wifiMbps;
         }
 
         private static void DetectSecurity(SystemProfile p)

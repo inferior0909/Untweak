@@ -226,21 +226,21 @@ namespace Untweak.ViewModels
         private static void CheckMouseSpeed(Action<string, bool, string> check)
         {
             bool distinct = Enumerable.Range(1, 20).Select(DisplayText.SpeedToNotchIndex).Distinct().Count() == 20 &&
-                DisplayText.ClassicMouseSpeedNotches.Select(DisplayText.SpeedToNotchIndex).SequenceEqual(Enumerable.Range(0, 11).Select(i => (double)i));
+                DisplayText.ClassicMouseSpeedNotches.Select(DisplayText.SpeedToNotchIndex).SequenceEqual(Enumerable.Range(1, 11).Select(i => (double)i));
 
             var main = NewMain(new SystemProfile(), new List<TweakDescriptor>());
             void Read() => main.Load(main.Profile, new List<TweakDescriptor> { Tweak(WindowsTweaks.IdMouseSpeed, TweakControlKind.Slider, "11", "10") },
                 new List<TweakDescriptor>(), new BackupSnapshot(), Array.Empty<TweakOperationLog>());
             Read();
             var speed = main.WindowsPage.Items[0];
-            bool Untouched() => speed.NotchIndex == 5.5 && speed.SelectedValue == "11" && !speed.IsDirty;
+            bool Untouched() => speed.NotchIndex == 6.5 && speed.SelectedValue == "11" && !speed.IsDirty;
             bool kept = Untouched();
             Read();
-            speed.NotchIndex = 5.5; // The slider reporting back what it was given
+            speed.NotchIndex = 6.5; // The slider reporting back what it was given
             kept &= Untouched();
 
-            speed.NotchIndex = 5;
-            bool picked = speed.SelectedValue == "10" && speed.IsDirty && speed.NotchIndex == 5;
+            speed.NotchIndex = 6;
+            bool picked = speed.SelectedValue == "10" && speed.IsDirty && speed.NotchIndex == 6;
             main.WindowsPage.Discard();
             bool discarded = Untouched();
             check("TweaksPage.MouseSpeedBetweenNotches", distinct && kept && picked && discarded,
@@ -533,6 +533,8 @@ namespace Untweak.ViewModels
             svcHost.RequiresReboot = true;
             var main = NewMain(new SystemProfile(), new List<TweakDescriptor>());
             main.Load(main.Profile, new List<TweakDescriptor> { power, svcHost }, new List<TweakDescriptor>(), new BackupSnapshot(), Array.Empty<TweakOperationLog>());
+            var rows = main.WindowsPage.Items;
+            check("TweaksPage.OnlyTogglesSideBySide", !rows[0].HasTwoOptions && rows[1].HasTwoOptions, $"select={rows[0].HasTwoOptions} toggle={rows[1].HasTwoOptions}");
             bool Reminds(string doneKey, bool svcHostOk) => main.OutcomeText(doneKey, new List<TweakOperationLog>
                 { Log(power.Id, !svcHostOk), Log(svcHost.Id, svcHostOk) }).EndsWith(Loc.Get("StatusNeedsReboot"), StringComparison.Ordinal);
             bool reboot = Reminds("StatusDoneOk", true) && Reminds("StatusRestoredOk", true) && !Reminds("StatusRestoredOk", false);

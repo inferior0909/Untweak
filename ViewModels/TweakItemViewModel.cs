@@ -79,7 +79,7 @@ namespace Untweak.ViewModels
         public bool CanTurnOff => _tweak.CanTurnOff;
 
         public TweakControlKind ControlKind => _tweak.ControlKind;
-        public bool HasTwoOptions => ControlKind != TweakControlKind.FpsCap && Options.Count == 2;
+        public bool HasTwoOptions => ControlKind == TweakControlKind.Toggle;
 
         internal string LabelOf(string value) => DisplayText.FormatTweakOptionLabel(_tweak, value);
 
@@ -102,7 +102,12 @@ namespace Untweak.ViewModels
         public double NotchIndex
         {
             get => DisplayText.SpeedToNotchIndex(int.TryParse(SelectedValue, out int speed) ? speed : 10);
-            set { if (value != NotchIndex) SelectedValue = DisplayText.ClassicMouseSpeedNotches[(int)Math.Round(value)].ToString(); }
+            set
+            {
+                if (value == NotchIndex) return;
+                int idx = Math.Max(0, Math.Min(DisplayText.ClassicMouseSpeedNotches.Length - 1, (int)Math.Round(value) - 1));
+                SelectedValue = DisplayText.ClassicMouseSpeedNotches[idx].ToString();
+            }
         }
 
         // --- Options. A null value stands for the custom frame rate.
