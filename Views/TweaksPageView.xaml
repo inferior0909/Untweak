@@ -140,6 +140,7 @@
                                  Text="{Binding CustomFpsText, UpdateSourceTrigger=PropertyChanged}"
                                  AutomationProperties.Name="{DynamicResource OptCustom}"
                                  MaxLength="4"
+                                 IsVisibleChanged="FpsBox_IsVisibleChanged"
                                  PreviewTextInput="FpsBox_PreviewTextInput"
                                  DataObject.Pasting="FpsBox_Pasting" />
                         <TextBlock Grid.Column="1" Text="{Binding CustomFpsUnit}" FontSize="17" Margin="12,0,0,0" VerticalAlignment="Center">

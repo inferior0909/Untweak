@@ -214,14 +214,13 @@ namespace Untweak.Tweaks.Gpu
                 bool ok = true;
                 if (tweakId == GpuTweaks.IdAmdFreeSync)
                 {
-                    if (b.FreeSyncSupported) ok &= SetBoolIfSupported(dispSvc, 9, disp, b.FreeSyncEnabled);
+                    ok &= SetBoolIfSupported(dispSvc, 9, disp, b.FreeSyncEnabled);
                 }
                 else
                 {
                     if (b.GpuScalingSupported && b.GpuScalingEnabled)
                         ok &= SetBoolIfSupported(dispSvc, 11, disp, true);
-                    if (b.ScalingModeSupported)
-                        ok &= SetIntIfSupported(dispSvc, 12, disp, 5, b.ScalingMode);
+                    ok &= SetIntIfSupported(dispSvc, 12, disp, 5, b.ScalingMode);
                     if (b.GpuScalingSupported && !b.GpuScalingEnabled)
                         ok &= SetBoolIfSupported(dispSvc, 11, disp, false);
                 }
@@ -371,6 +370,9 @@ namespace Untweak.Tweaks.Gpu
 
         internal static bool HasSetting(AmdDisplayBackup b, string tweakId) =>
             tweakId == GpuTweaks.IdAmdFreeSync ? b.FreeSyncSupported : b.ScalingModeSupported;
+
+        internal static (bool? Rsr, bool? Afmf) CleanupGlobals(List<AmdAdlxGroupBackup> groups) =>
+            (groups.Find(g => g.RsrSupported)?.RsrEnabled, groups.Find(g => g.AfmfSupported)?.AfmfEnabled);
 
         internal static bool HasSetting(AmdAdlxGroupBackup b, string tweakId) =>
             tweakId switch

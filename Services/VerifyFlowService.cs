@@ -41,6 +41,7 @@ namespace Untweak.Services
 
         /// <summary>Only for the self-check, to stand in for the UAC prompt.</summary>
         internal Func<ProcessStartInfo, Process?>? StartWorker { get; set; }
+        internal Func<bool, bool>? TestHotkey { get; set; }
 
         public VerifyFlowService()
         {
@@ -52,7 +53,9 @@ namespace Untweak.Services
             };
         }
 
-        public async Task StartAsync()
+        public Task StartAsync() => StartAsync(null);
+
+        internal async Task StartAsync(Func<string, Task<int>>? testWorker)
         {
             if (Phase != TestPhase.Idle) return;
 
@@ -69,7 +72,7 @@ namespace Untweak.Services
 
             try
             {
-                var result = await session.StartAndWaitReadyAsync();
+                var result = await session.StartAndWaitReadyAsync(testWorker);
                 if (!ReferenceEquals(_session, session)) return; // Canceled meanwhile
                 if (result == StartWaitResult.UacCanceled)
                 {
@@ -156,12 +159,14 @@ namespace Untweak.Services
             Changed?.Invoke();
         }
 
-        private bool TryRegisterHotkey() => _hotkeyRegistered = WindowHandle != IntPtr.Zero &&
-            NativeMethods.RegisterHotKey(WindowHandle, HotkeyId, NativeMethods.MOD_NOREPEAT, NativeMethods.VK_F11);
+        private bool TryRegisterHotkey() => _hotkeyRegistered = TestHotkey?.Invoke(true) ??
+            (WindowHandle != IntPtr.Zero && NativeMethods.RegisterHotKey(WindowHandle, HotkeyId, NativeMethods.MOD_NOREPEAT, NativeMethods.VK_F11));
 
         private void UnregisterHotkey()
         {
-            if (_hotkeyRegistered) NativeMethods.UnregisterHotKey(WindowHandle, HotkeyId);
+            if (!_hotkeyRegistered) return;
+            if (TestHotkey != null) TestHotkey(false);
+            else NativeMethods.UnregisterHotKey(WindowHandle, HotkeyId);
             _hotkeyRegistered = false;
         }
     }

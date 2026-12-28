@@ -2,16 +2,20 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Pipes;
 using System.Linq;
 using System.Net.NetworkInformation;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Threading;
 using Untweak.Backup;
 using Untweak.Localization;
 using Untweak.Models;
+using Untweak.Services;
 using Untweak.SystemCheck;
 using Untweak.Tweaks.Gpu;
 using Untweak.Tweaks.Windows;
@@ -79,23 +83,88 @@ namespace Untweak
 
         private static void BringExistingInstanceToFront()
         {
+            using var current = Process.GetCurrentProcess();
+            // The first instance can own the mutex before its window exists.
+            var elapsed = Stopwatch.StartNew();
+            while (!TryActivateInstance(current.Id) && elapsed.ElapsedMilliseconds < 1000)
+                Thread.Sleep(100);
+        }
+
+        private static bool IsInstanceWindow(string title, string processName) =>
+            title == "Untweak" && !string.Equals(processName, "explorer", StringComparison.OrdinalIgnoreCase);
+
+        private static bool TryActivateInstance(int currentPid)
+        {
+            Process[] processes;
+            try { processes = Process.GetProcesses(); }
+            catch { return false; }
             try
             {
-                int currentPid = Process.GetCurrentProcess().Id;
-                // By window title, because either copy may have been renamed, e.g. "Untweak (1).exe".
-                // A File Explorer window showing a folder named Untweak has the same title.
-                foreach (var proc in Process.GetProcesses())
+                foreach (var proc in processes)
                 {
-                    if (proc.Id != currentPid && proc.MainWindowTitle == "Untweak" && proc.ProcessName != "explorer")
+                    try
                     {
-                        if (NativeMethods.IsIconic(proc.MainWindowHandle)) // Restoring a maximized window would shrink it
-                            NativeMethods.ShowWindow(proc.MainWindowHandle, NativeMethods.SW_RESTORE);
-                        NativeMethods.SetForegroundWindow(proc.MainWindowHandle);
-                        break;
+                        if (proc.Id == currentPid) continue;
+                        var handle = proc.MainWindowHandle;
+                        if (handle == IntPtr.Zero || !IsInstanceWindow(proc.MainWindowTitle, proc.ProcessName)) continue;
+                        if (NativeMethods.IsIconic(handle)) // Restoring a maximized window would shrink it
+                            NativeMethods.ShowWindow(handle, NativeMethods.SW_RESTORE);
+                        if (NativeMethods.SetForegroundWindow(handle)) return true;
                     }
+                    catch { } // A process can exit or deny access during enumeration.
                 }
+                return false;
             }
-            catch { }
+            finally { foreach (var proc in processes) proc.Dispose(); }
+        }
+
+        private static bool CheckWorkerExitBeforeF11()
+        {
+            static void WaitFor(Task task)
+            {
+                var frame = new DispatcherFrame();
+                Task.WhenAny(task, Task.Delay(5000)).ContinueWith(_ => frame.Continue = false);
+                Dispatcher.PushFrame(frame);
+            }
+
+            bool registered = false;
+            var flow = new VerifyFlowService { TestHotkey = enable => registered = enable };
+            var failed = new TaskCompletionSource<string>();
+            int failures = 0;
+            flow.Failed += error => { failures++; failed.TrySetResult(error); };
+            TaskCompletionSource<int> Start(bool waitForCancel = false)
+            {
+                var exit = new TaskCompletionSource<int>();
+                WaitFor(flow.StartAsync(async name =>
+                {
+                    using var client = new NamedPipeClientStream(".", name, PipeDirection.InOut);
+                    client.Connect(1000);
+                    byte[] ready = Encoding.ASCII.GetBytes("READY\n");
+                    await client.WriteAsync(ready, 0, ready.Length).ConfigureAwait(false);
+                    if (waitForCancel)
+                        await client.ReadAsync(new byte[32], 0, 32).ConfigureAwait(false);
+                    return await exit.Task.ConfigureAwait(false);
+                }));
+                return exit;
+            }
+
+            var first = Start();
+            bool waiting = registered && flow.Phase == TestPhase.WaitingKey;
+            first.SetResult(42);
+            WaitFor(failed.Task);
+            bool cleaned = !registered && flow.Phase == TestPhase.Idle &&
+                failed.Task.IsCompleted && failed.Task.Result.Contains("42");
+
+            // Queue a failure, then replace its session before the UI handles it.
+            var old = Start();
+            Task.Run(() => old.SetResult(43)).Wait();
+            flow.Cancel();
+            var next = Start(waitForCancel: true);
+            WaitFor(Dispatcher.CurrentDispatcher.InvokeAsync(() => { }).Task);
+            bool unaffected = registered && flow.Phase == TestPhase.WaitingKey && failures == 1;
+            flow.Cancel();
+            next.SetResult(0);
+            return waiting && cleaned && unaffected && !registered;
         }
 
         private static void CheckDisplays(Action<string, bool, string> check)
@@ -280,6 +349,19 @@ namespace Untweak
             displays.ForEach(d => d.FreeSyncEnabled = false);
             items = GpuTweaks.BuildAmdDescriptors(p, displays, groups);
             check("Amd.Uniform", uniform && Item(GpuTweaks.IdAmdFreeSync).CurrentValue == "false", "all on, all off and identical scaling");
+
+            displays.RemoveAll(d => !d.ScalingModeSupported);
+            displays.ForEach(d => { d.GpuScalingSupported = true; d.GpuScalingEnabled = false; d.ScalingMode = 0; });
+            items = GpuTweaks.BuildAmdDescriptors(p, displays, groups);
+            scaling = Item(GpuTweaks.IdAmdScaling);
+            check("Amd.ScalingOff", scaling.CurrentValue == "off" && scaling.SelectedValue == "off" && !scaling.IsDirty &&
+                !ElevationWorker.Accepts(scaling, "off") &&
+                GpuTweaks.Apply(scaling.Id, "off", false).Message == "Invalid AMD scaling mode: off", "off is read-only");
+            scaling.SelectedValue = "0";
+            check("Amd.EnableScaling", scaling.IsDirty && ElevationWorker.Accepts(scaling, "0"), "enable with the stored mode");
+            displays[0].GpuScalingEnabled = true;
+            items = GpuTweaks.BuildAmdDescriptors(p, displays, groups);
+            check("Amd.ScalingMixed", Item(GpuTweaks.IdAmdScaling).CurrentValue == "mixed", "same mode, different switches");
             displays.Clear();
             check("Amd.UnsupportedCodes", AmdAdlx.IsUnsupported(6) && AmdAdlx.IsUnsupported(12) &&
                 !AmdAdlx.IsUnsupported(3), "unknown interface and unsupported feature are distinct from failure");
@@ -369,6 +451,58 @@ namespace Untweak
             public override Task<string?> ReadLineAsync() => read;
         }
 
+        private static void CheckSessionRecords(Action<string, bool, string> check)
+        {
+            string path = Path.Combine(Path.GetTempPath(), $"untweak_sessions_{Guid.NewGuid():N}.json");
+            var terminated = new List<string>();
+            void Update(int pid, bool starting, bool success = true) =>
+                PresentMonService.UpdateSessionRecords(path, pid, PresentMonService.BuildSessionName(pid), starting,
+                    oldPid => oldPid != 11, () => 5000, (name, _) => { terminated.Add(name); return success; });
+            bool Has(params string[] names) =>
+                JsonFile.Read<string[][]>(path)?.Select(pair => pair[1]).SequenceEqual(names) == true;
+            try
+            {
+                JsonFile.SaveAtomic(path, new[] { "11", "Untweak" });
+                Update(12, true, success: false);
+                check("PresentMon.LegacyRetry", terminated.SequenceEqual(new[] { "Untweak" }) && Has("Untweak", "Untweak_12"),
+                    "keep the legacy record after failed cleanup");
+                Update(12, false);
+                check("PresentMon.PendingAfterExit", Has("Untweak"), "keep failed cleanup after the new worker exits");
+                Update(12, true, success: false);
+                Update(13, true);
+                check("PresentMon.RetrySucceeded", terminated.SequenceEqual(new[] { "Untweak", "Untweak", "Untweak" }) &&
+                    Has("Untweak_12", "Untweak_13"), "retry only the stopped worker");
+                Update(12, false);
+                check("PresentMon.OlderExitsFirst", Has("Untweak_13"), "keep the newer worker");
+                Update(14, true);
+                Update(14, false);
+                check("PresentMon.NewerExitsFirst", Has("Untweak_13") && terminated.Count == 3, "keep the older worker");
+                Update(13, false);
+                check("PresentMon.LastExit", !File.Exists(path), "delete only when empty");
+
+                File.WriteAllText(path, @"[null,42,[""11"",""Untweak_99""],[""12"",""Untweak_12""]]");
+                Update(13, true);
+                Update(13, true);
+                check("PresentMon.InvalidRecords", Has("Untweak_12", "Untweak_13") && terminated.Count == 3,
+                    "ignore malformed entries and avoid duplicate workers");
+
+                int budget = 5000;
+                terminated.Clear();
+                PresentMonService.UpdateSessionRecords(path, 14, "Untweak_14", true, _ => false, () => budget,
+                    (name, ms) => { terminated.Add(name); budget -= ms; return false; });
+                check("PresentMon.CleanupTimeout", terminated.SequenceEqual(new[] { "Untweak_12" }) &&
+                    Has("Untweak_12", "Untweak_13", "Untweak_14"), "keep timed-out and unattempted sessions for next time");
+                const string missing = "warning: ignoring options\r\nerror: no existing sessions found: Untweak_12\r\n";
+                check("PresentMon.MissingSession",
+                    PresentMonService.SessionCleared(7, missing) &&
+                    PresentMonService.SessionCleared(7, Encoding.UTF8.GetString(Encoding.Unicode.GetBytes(missing))) &&
+                    !PresentMonService.SessionCleared(7, "error: failed to terminate existing session (5)"),
+                    "only a confirmed missing session counts as success for exit code 7");
+            }
+            catch (Exception ex) { check("PresentMon.SessionRecords", false, ex.Message); }
+            finally { JsonFile.TryDelete(path); }
+        }
+
         private static int RunSelfCheck(string? outPath)
         {
             var lines = new List<string>();
@@ -443,19 +577,23 @@ namespace Untweak
             Check("PresentMon.CleanupFailure", !PresentMonService.TerminateSession(string.Empty, "Untweak_11"),
                 "Keep the session record if cleanup cannot start");
 
-            bool LicenseContains(string name, string text)
+            CheckSessionRecords(Check);
+
+            bool LicenseContains(string name, params string[] texts)
             {
                 var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(name);
                 if (stream == null) return false;
                 using var reader = new StreamReader(stream);
-                return reader.ReadToEnd().Contains(text);
+                string license = reader.ReadToEnd();
+                return texts.All(license.Contains);
             }
 
             try
             {
                 using var icon = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/Icon/Untweak.ico"))?.Stream;
                 bool gpl = LicenseContains("Untweak.LICENSE", "GNU GENERAL PUBLIC LICENSE");
-                bool mit = LicenseContains("Untweak.Assets.PresentMon-LICENSE.txt", "MIT");
+                bool mit = LicenseContains("Untweak.Assets.PresentMon-LICENSE.txt", "Intel Corporation",
+                    "Permission is hereby granted, free of charge");
                 Check("Resources.IconAndLicenses", icon?.Length > 0 && gpl && mit,
                     $"icon={icon?.Length ?? 0} bytes, GPL={gpl}, MIT={mit}");
             }
@@ -584,6 +722,39 @@ namespace Untweak
                 bool KeptSync(bool all) => BackupStore.GetRecord(GpuTweaks.IdAmdVsync, tmpJson, all)?.AmdGroups.Single().EnhancedSyncEnabled == true;
                 Check("Amd.SyncOriginal", KeptSync(false) && KeptSync(true), "VSync keeps the original Enhanced Sync state");
 
+                const string cleanupId = GpuTweaks.IdAmdCleanup;
+                AmdAdlxGroupBackup Card(int uid, bool? globals, bool boost) => new AmdAdlxGroupBackup
+                {
+                    GpuUniqueId = uid, BoostSupported = true, BoostEnabled = boost, BoostResolution = 75,
+                    RsrSupported = globals.HasValue, RsrEnabled = globals == true,
+                    AfmfSupported = globals.HasValue, AfmfEnabled = globals == true
+                };
+                TweakBackupRecord Cleanup(params AmdAdlxGroupBackup[] cards) =>
+                    new TweakBackupRecord { TweakId = cleanupId, AmdGroups = cards.ToList() };
+                BackupStore.EnsureSaved(cleanupId, () => Cleanup(Card(2, true, true)), tmpJson);
+                BackupStore.EnsureSaved(cleanupId, () => Cleanup(Card(2, false, false), Card(1, false, false)), tmpJson);
+                var restored = Cleanup(Card(1, true, false), Card(2, true, true));
+                bool MatchesCleanup(TweakBackupRecord record) => record.AmdGroups.Count == 2 &&
+                    record.AmdGroups.All(g => g.RsrEnabled && g.AfmfEnabled) &&
+                    GpuTweaks.AmdRestoreMatches(cleanupId, record, restored);
+                var added = BackupStore.LoadStrict(tmpJson);
+                Check("Amd.NewGpuGlobals", MatchesCleanup(added.InitialRecords[cleanupId]) && MatchesCleanup(added.Records[cleanupId]),
+                    "a second GPU inherits the original driver switches and keeps its own Boost");
+                var upgraded = Cleanup(Card(2, null, true), Card(1, true, false));
+                Check("Amd.NewGlobalSupport", GpuTweaks.AddMissingDevices(upgraded, Cleanup(Card(2, false, false))) &&
+                    MatchesCleanup(upgraded), "the first GPU gains support after another GPU saved the switches");
+                added.InitialRecords[cleanupId] = Cleanup(Card(2, true, true), Card(1, false, false));
+                added.Records[cleanupId] = Cleanup(Card(2, false, true), Card(1, true, false));
+                BackupStore.Save(added, tmpJson);
+                var legacyCleanup = BackupStore.LoadStrict(tmpJson);
+                Check("Amd.LegacyGlobals", MatchesCleanup(legacyCleanup.InitialRecords[cleanupId]) &&
+                    legacyCleanup.Records[cleanupId].AmdGroups.All(g => !g.RsrEnabled && !g.AfmfEnabled) &&
+                    GpuTweaks.AmdRestoreMatches(cleanupId, legacyCleanup.Records[cleanupId], Cleanup(Card(2, false, true), Card(1, false, false))),
+                    "each backup uses its own first supported values");
+                restored.AmdGroups[1].BoostResolution = 80;
+                Check("Amd.PerGpuBoost", !GpuTweaks.AmdRestoreMatches(cleanupId, legacyCleanup.InitialRecords[cleanupId], restored),
+                    "Boost resolution still has to match on the original GPU");
+
                 const string scaling = GpuTweaks.IdAmdScaling;
                 TweakBackupRecord Scaling(int mode, bool supported, bool enabled) => new TweakBackupRecord
                 {
@@ -622,7 +793,23 @@ namespace Untweak
 
                 var nvBackup = new TweakBackupRecord { NvSettings = {
                     new NvDrsBackupEntry { SettingId = NvidiaDrs.SET_VSYNC_MODE },
-                    new NvDrsBackupEntry { SettingId = NvidiaDrs.SET_VSYNC_TEAR_CONTROL } } };
+                    new NvDrsBackupEntry { SettingId = NvidiaDrs.SET_VSYNC_TEAR_CONTROL, Found = true, U32Value = 1 } } };
+                bool VerifyRestore(Func<uint, NvDrsBackupEntry> read, bool expected)
+                {
+                    const string id = GpuTweaks.IdNvVsync;
+                    BackupStore.EnsureSaved(id, () => nvBackup, tmpJson);
+                    var result = GpuTweaks.VerifyNvidiaRestore(id, nvBackup, false, tmpJson, read);
+                    return result.Success == expected && (BackupStore.GetRecord(id, tmpJson) == null) == expected &&
+                        BackupStore.GetRecord(id, tmpJson, restoreAll: true)?.NvSettings[1].U32Value == 1;
+                }
+                Check("Nvidia.VerifyRestore",
+                    VerifyRestore(_ => throw new InvalidOperationException("read failed"), false) &&
+                    VerifyRestore(key => new NvDrsBackupEntry { Found = key == NvidiaDrs.SET_VSYNC_TEAR_CONTROL }, false) &&
+                    VerifyRestore(_ => new NvDrsBackupEntry { Found = true, U32Value = 1 }, false) &&
+                    VerifyRestore(key => nvBackup.NvSettings.First(s => s.SettingId == key), true) &&
+                    VerifyRestore(key => key == NvidiaDrs.SET_VSYNC_MODE
+                        ? new NvDrsBackupEntry { Found = true, WasPredefined = true } : nvBackup.NvSettings[1], true),
+                    "keep failed restores, accept deleted or default settings and preserve the baseline");
                 bool validNv = GpuTweaks.HasOriginal(GpuTweaks.IdNvVsync, nvBackup);
                 nvBackup.NvSettings[1].SettingId = NvidiaDrs.SET_VSYNC_MODE;
                 Check("Restore.NvidiaSettingIds", validNv && !GpuTweaks.HasOriginal(GpuTweaks.IdNvVsync, nvBackup) &&
@@ -786,10 +973,10 @@ namespace Untweak
             try
             {
                 var request = new WorkerRequest { Action = "apply", Language = "zh-CN", BackupFilePath = @"C:\Temp\Untweak\backup_snapshot.json" };
-                byte[] bytes = ElevationWorker.SerializeBytes(request);
+                byte[] bytes = JsonFile.ToBytes(request);
                 string hash = ElevationWorker.ComputeSha256Hex(bytes);
                 JsonFile.SaveBytesAtomic(requestFile, bytes);
-                var decoded = ElevationWorker.DeserializeBytes<WorkerRequest>(bytes);
+                var decoded = JsonFile.FromBytes<WorkerRequest>(bytes);
                 Check("Worker.Hash", decoded?.Action == request.Action && decoded.BackupFilePath == request.BackupFilePath &&
                     ElevationWorker.RunWorkerMain(requestFile, responseFile, hash.ToUpperInvariant()) == 0 &&
                     JsonFile.Read<WorkerResponse>(responseFile)?.Success == true, "accept matching bytes and restore request");
@@ -953,6 +1140,10 @@ namespace Untweak
             Check("Gpu.RefreshRateLimits", CapsMatch(50, "47") && CapsMatch(59, "56") && CapsMatch(33, "30") &&
                 CapsMatch(30, "") && CapsMatch(0, "") && CapsMatch(1004, ""), "skip unavailable caps");
             CheckDisplays(Check);
+            Check("Instance.Window", IsInstanceWindow("Untweak", "Untweak (1)") &&
+                !IsInstanceWindow("Untweak", "Explorer") && !IsInstanceWindow("Other", "Untweak"),
+                "allow renamed copies and exclude File Explorer");
+            Check("PresentMon.ExitBeforeF11", CheckWorkerExitBeforeF11(), "release F11 and ignore stale failures");
             Check("Gpu.IntelApp", new[] { "Intel® Graphics Software", "Intel® Arc™ Control", "AppUp.IntelGraphicsExperience_8j3eq9eme6ctt!App",
                     @"{6D809377}\Intel\Intel Graphics Software\IntelGraphicsSoftware.exe" }.All(GpuTweaks.IsIntelGraphicsApp) &&
                 !new[] { "Intel® Driver & Support Assistant", "IntelliJ IDEA", "Intel® Graphics Performance Analyzers", "NVIDIA App" }.Any(GpuTweaks.IsIntelGraphicsApp),

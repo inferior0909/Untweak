@@ -195,6 +195,15 @@ namespace Untweak.ViewModels
             OnCountsChanged();
         }
 
+        /// <summary>Whether a request may run now. A running test is reported to the user.</summary>
+        private bool CanRunWorker()
+        {
+            if (IsBusy) return false;
+            if (!VerifyPage.IsTestActive) return true;
+            Dialogs.ShowError(Loc.Get("NavVerify"), Loc.Get("VerifyTestInProgress"));
+            return false;
+        }
+
         /// <summary>
         /// Runs one request with the pages locked and keeps its log for viewing, unless <see cref="RecordLogs"/> holds on to
         /// earlier failures. Returns null if another one is running or the user refused the UAC prompt. With a
@@ -203,12 +212,7 @@ namespace Untweak.ViewModels
         /// </summary>
         internal async Task<WorkerResponse?> RunWorkerAsync(WorkerRequest req, string? doneKey = null, TweaksPageViewModel? page = null)
         {
-            if (IsBusy) return null;
-            if (VerifyPage.IsTestActive)
-            {
-                Dialogs.ShowError(Loc.Get("NavVerify"), Loc.Get("VerifyTestInProgress"));
-                return null;
-            }
+            if (!CanRunWorker()) return null;
             IsBusy = true;
             try
             {
@@ -298,7 +302,7 @@ namespace Untweak.ViewModels
 
         internal async Task RestoreAllAsync(TweaksPageViewModel? page)
         {
-            if (IsBusy) return;
+            if (!CanRunWorker()) return; // Before the question, so that it is not answered for nothing
             if (Dialogs.Confirm(Loc.Get("ConfirmRestoreTitle"), Loc.Get("ConfirmRestoreBody"), Loc.Get("BtnRestoreAll")))
                 await RunWorkerAsync(new WorkerRequest { Action = "restore_all" }, "StatusRestoredOk", page);
         }

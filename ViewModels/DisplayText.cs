@@ -71,6 +71,10 @@ namespace Untweak.ViewModels
                 return $"{value} {Loc.Get("LabelFpsUnit")}";
             }
 
+            // Not one of the options: picking a mode is what turns GPU scaling on
+            if (t.Id == GpuTweaks.IdAmdScaling && string.Equals(value, "off", StringComparison.OrdinalIgnoreCase))
+                return Loc.Get("OptAmdGpuScalingOff");
+
             // The system can be set to something the page does not offer, such as the Power saver plan
             var opt = t.Options.FirstOrDefault(o => string.Equals(o.Value, value, StringComparison.OrdinalIgnoreCase));
             return opt == null ? Loc.Get("OptOther") : opt.LiteralLabel ?? Loc.Get(opt.LabelKey);

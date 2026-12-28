@@ -30,6 +30,7 @@
     <sys:String x:Key="BtnOpenSysProtection">系统保护</sys:String>
     <sys:String x:Key="BtnOpenBackupFolder">备份目录</sys:String>
     <sys:String x:Key="BtnOpenDnd">请勿打扰设置</sys:String>
+    <sys:String x:Key="BtnOpenDndWin10">专注助手设置</sys:String>
     <sys:String x:Key="BtnOpenNvidiaApp">打开 NVIDIA App</sys:String>
     <sys:String x:Key="BtnDownloadNvidiaApp">下载 NVIDIA App</sys:String>
     <sys:String x:Key="BtnOpenIntelApp">打开 Intel 显卡软件</sys:String>
@@ -117,10 +118,16 @@
     <sys:String x:Key="HomeDetailSpeed">频率</sys:String>
     <sys:String x:Key="HomeDetailSecureBoot">安全启动</sys:String>
     <sys:String x:Key="HomeDetailHvci">内存完整性</sys:String>
+    <sys:String x:Key="HomeHvciConfiguredOn">已配置开启</sys:String>
+    <sys:String x:Key="HomeHvciConfiguredOff">已配置关闭</sys:String>
     <sys:String x:Key="HomeSecurityBothOn">都已开启</sys:String>
     <sys:String x:Key="HomeSecuritySbOff">安全启动未开</sys:String>
     <sys:String x:Key="HomeSecurityHvciOff">内存完整性未开</sys:String>
     <sys:String x:Key="HomeSecurityBothOff">都未开启</sys:String>
+    <sys:String x:Key="HomeDetailModel">型号</sys:String>
+    <sys:String x:Key="HomeRamOneModule">1 根内存</sys:String>
+    <sys:String x:Key="HomePrevItem">上一项</sys:String>
+    <sys:String x:Key="HomeNextItem">下一项</sys:String>
 
     <!-- Home Part Tiles -->
     <sys:String x:Key="HomePartGpu">显卡</sys:String>
@@ -157,13 +164,6 @@
     <sys:String x:Key="ChkDisplayPort">显示器接口</sys:String>
     <sys:String x:Key="ChkDisplayPortGuide" xml:space="preserve">主显示器的线插在主板上，画面要先绕经核显，可能掉帧，也可能用不了可变刷新率。&#10;1. 关掉电脑&#10;2. 把线从主板接口拔下，插到独立显卡的接口上&#10;3. 开机后点「重新检测」</sys:String>
     <sys:String x:Key="HomeVrrGuideNvMain" xml:space="preserve">只有副屏支持 G-SYNC，NVIDIA 要求把它设为主屏才能用。&#10;1. 点「打开设置」，选中支持 G-SYNC 的那块屏幕&#10;2. 在「多显示器」里勾选「设为主显示器」</sys:String>
-
-    <!-- AMD Lock Reasons (GPU page) -->
-    <sys:String x:Key="LockReasonAmdUnsupported">这块显卡或当前驱动不支持这项设置。</sys:String>
-    <sys:String x:Key="LockReasonAmdReadFailed">这次没能读到这项设置。请更新 AMD Software，重启电脑后再试。</sys:String>
-    <sys:String x:Key="LockReasonNoFreeSyncDisplay">没有检测到支持 FreeSync 的显示器。先在显示器菜单里打开 FreeSync 或 Adaptive-Sync，再点「重新检测」。</sys:String>
-
-    <!-- More Home Pending Guides & Values -->
     <sys:String x:Key="HomeVrrGuideNv" xml:space="preserve">显示器不支持就不用管。&#10;1. 在显示器菜单里打开 FreeSync 或 Adaptive-Sync&#10;2. 点「查看设置」，在「高级图形设置」里打开「可变刷新率」&#10;3. 在「显卡设置」里打开 G-SYNC</sys:String>
     <sys:String x:Key="HomeVrrGuideAmd" xml:space="preserve">显示器不支持就不用管。&#10;1. 在显示器菜单里打开 FreeSync 或 Adaptive-Sync&#10;2. 点「查看设置」，在「高级图形设置」里打开「可变刷新率」&#10;3. 在「显卡设置」里打开 FreeSync</sys:String>
     <sys:String x:Key="HomeVrrGuideOther" xml:space="preserve">显示器不支持就不用管。&#10;1. 在显示器菜单里打开 FreeSync 或 Adaptive-Sync&#10;2. 点「查看设置」，在「高级图形设置」里打开「可变刷新率」</sys:String>
@@ -189,12 +189,6 @@
     <sys:String x:Key="DisplayMain">主屏</sys:String>
     <sys:String x:Key="DisplaySecondaryFmt">副屏 {0}</sys:String>
     <sys:String x:Key="DisplaySeparator" xml:space="preserve">、</sys:String>
-
-    <!-- More Home Labels & Values -->
-    <sys:String x:Key="HomeDetailModel">型号</sys:String>
-    <sys:String x:Key="HomeRamOneModule">1 根内存</sys:String>
-    <sys:String x:Key="HomePrevItem">上一项</sys:String>
-    <sys:String x:Key="HomeNextItem">下一项</sys:String>
 
     <!-- Check Titles -->
     <sys:String x:Key="ChkFormFactor">设备形态</sys:String>
@@ -244,7 +238,6 @@
     <sys:String x:Key="OptNvScalingNone">无缩放</sys:String>
     <sys:String x:Key="OptNvScalingFull">全屏幕</sys:String>
     <sys:String x:Key="OptNvScalingInteger">整数缩放</sys:String>
-    <sys:String x:Key="OptNvScalingDevGpu">GPU</sys:String>
     <sys:String x:Key="OptNvScalingDevDisplay">显示器</sys:String>
     <sys:String x:Key="OptAmdScalingAspect">保持纵横比</sys:String>
     <sys:String x:Key="OptAmdScalingFull">全屏</sys:String>
@@ -324,14 +317,17 @@
     <sys:String x:Key="LockReasonNoWsearch">未安装 Windows 搜索服务，或暂时无法读取服务状态。</sys:String>
     <sys:String x:Key="LockReasonNvLlmDriver">当前 NVIDIA 驱动未向第三方开放同步接口，请在 NVIDIA App「图形 → 全局设置」中修改，也可在 NVIDIA 控制面板「管理 3D 设置 → 全局设置」中设置。</sys:String>
     <sys:String x:Key="LockReasonNvScalingDriver">目前 NVIDIA 驱动未向第三方开放缩放接口，请在 NVIDIA App「系统 → 显示器 → 缩放」中调整，也可在 NVIDIA 控制面板「显示 → 调整桌面尺寸和位置」中设置。</sys:String>
+    <sys:String x:Key="LockReasonAmdUnsupported">这块显卡或当前驱动不支持这项设置。</sys:String>
+    <sys:String x:Key="LockReasonAmdReadFailed">这次没能读到这项设置。请更新 AMD Software，重启电脑后再试。</sys:String>
+    <sys:String x:Key="LockReasonNoFreeSyncDisplay">没有检测到支持 FreeSync 的显示器。先在显示器菜单里打开 FreeSync 或 Adaptive-Sync，再点「重新检测」。</sys:String>
 
     <!-- Tab 3: GPU Settings -->
     <sys:String x:Key="GroupGpuCompat">兼容</sys:String>
     <sys:String x:Key="GroupGpuCore">响应与功耗</sys:String>
     <sys:String x:Key="GroupGpuSync">同步与帧率</sys:String>
     <sys:String x:Key="GroupGpuQuality">画质与呈现</sys:String>
-    <sys:String x:Key="GpuNoDiscreteTitle">未检测到受支持的独立显卡驱动</sys:String>
-    <sys:String x:Key="GpuNoDiscreteDesc">仅支持通过官方驱动接口调整 NVIDIA 或 AMD 独立显卡全局设置。</sys:String>
+    <sys:String x:Key="GpuNoDiscreteTitle">未检测到受支持的显卡驱动</sys:String>
+    <sys:String x:Key="GpuNoDiscreteDesc">仅支持通过官方驱动接口调整 NVIDIA 或 AMD 显卡的全局设置。</sys:String>
     <sys:String x:Key="GpuAmdFailedTitle">读不到 {0} 的设置</sys:String>
     <sys:String x:Key="GpuAmdNoDriverDesc" xml:space="preserve">电脑里没有 AMD 驱动自带的设置接口（amdadlx64.dll）。&#10;请到 AMD 官网安装完整的 AMD Software，重启电脑后再试。</sys:String>
     <sys:String x:Key="GpuAmdFailedDesc" xml:space="preserve">AMD 驱动没有正常回应。请更新 AMD Software，重启电脑后再试。&#10;还是不行的话，反馈时请附上：{0}</sys:String>
@@ -344,8 +340,6 @@
     <sys:String x:Key="OptNvCacheDisabled">已禁用</sys:String>
     <sys:String x:Key="OptNvCacheDefault">驱动程序默认值</sys:String>
     <sys:String x:Key="OptNvCacheDefaultApprox">约 16 GB</sys:String>
-    <sys:String x:Key="OptNvCache10g">10 GB</sys:String>
-    <sys:String x:Key="OptNvCache100g">100 GB</sys:String>
     <sys:String x:Key="OptNvCacheUnlimited">无限制</sys:String>
     <sys:String x:Key="OptNvVsyncApp">使用 3D 应用程序设置</sys:String>
     <sys:String x:Key="OptNvVsyncFast">快（Fast Sync）</sys:String>
@@ -408,6 +402,7 @@
     <sys:String x:Key="OptAmdVsyncAlwaysOn">始终开启</sys:String>
     <sys:String x:Key="OptAmdTessOptimized">AMD 优化</sys:String>
     <sys:String x:Key="OptAmdTessOverride">覆盖应用程序设置</sys:String>
+    <sys:String x:Key="OptAmdGpuScalingOff">显卡缩放已关闭</sys:String>
 
     <sys:String x:Key="TwAmdAntiLagTitle">Radeon Anti-Lag</sys:String>
     <sys:String x:Key="TwAmdAntiLagHelp">缩短操作到画面的延迟，属于安全的标准驱动功能，不影响反作弊。</sys:String>
@@ -448,7 +443,6 @@
     <sys:String x:Key="VerifyBeforeLine1">选一个你觉得合适的方式来测帧率。</sys:String>
     <sys:String x:Key="VerifyBeforeLine2Pre" xml:space="preserve">点 </sys:String>
     <sys:String x:Key="VerifyBeforeLine2Mid" xml:space="preserve">，进游戏后按 </sys:String>
-    <sys:String x:Key="VerifyBeforeLine2Bold2">F11</sys:String>
     <sys:String x:Key="VerifyBeforeLine2Post">。</sys:String>
     <sys:String x:Key="VerifyLine3">60 秒后会响一声，就测完了。</sys:String>
     <sys:String x:Key="VerifyAfterTitle">再测一次，看看变化</sys:String>

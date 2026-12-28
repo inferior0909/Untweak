@@ -55,6 +55,16 @@ namespace Untweak.Backup
                     if (record.RegistryEntries.Contains(null!) || record.Services.Contains(null!) ||
                         record.NvSettings.Contains(null!) || record.AmdGroups.Contains(null!) || record.AmdDisplays?.Contains(null!) == true)
                         throw new IOException($"备份中存在空记录 / Empty backup entry: {pair.Key}");
+                    if (pair.Key == GpuTweaks.IdAmdCleanup)
+                    {
+                        // RSR and AFMF are driver-wide, so GPUs added later may have saved values we already changed.
+                        var globals = AmdAdlx.CleanupGlobals(record.AmdGroups);
+                        foreach (var group in record.AmdGroups)
+                        {
+                            if (group.RsrSupported) group.RsrEnabled = globals.Rsr!.Value;
+                            if (group.AfmfSupported) group.AfmfEnabled = globals.Afmf!.Value;
+                        }
+                    }
                 }
                 return loaded;
             }

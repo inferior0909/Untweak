@@ -30,6 +30,7 @@
     <sys:String x:Key="BtnOpenSysProtection">System Protection</sys:String>
     <sys:String x:Key="BtnOpenBackupFolder">Backup Folder</sys:String>
     <sys:String x:Key="BtnOpenDnd">Do Not Disturb</sys:String>
+    <sys:String x:Key="BtnOpenDndWin10">Focus Assist Settings</sys:String>
     <sys:String x:Key="BtnOpenNvidiaApp">Open NVIDIA App</sys:String>
     <sys:String x:Key="BtnDownloadNvidiaApp">Get NVIDIA App</sys:String>
     <sys:String x:Key="BtnOpenIntelApp">Open Intel Graphics App</sys:String>
@@ -117,10 +118,16 @@
     <sys:String x:Key="HomeDetailSpeed">Speed</sys:String>
     <sys:String x:Key="HomeDetailSecureBoot">Secure Boot</sys:String>
     <sys:String x:Key="HomeDetailHvci">Memory integrity</sys:String>
+    <sys:String x:Key="HomeHvciConfiguredOn">Configured On</sys:String>
+    <sys:String x:Key="HomeHvciConfiguredOff">Configured Off</sys:String>
     <sys:String x:Key="HomeSecurityBothOn">Both on</sys:String>
     <sys:String x:Key="HomeSecuritySbOff">Secure Boot off</sys:String>
     <sys:String x:Key="HomeSecurityHvciOff">Memory integrity off</sys:String>
     <sys:String x:Key="HomeSecurityBothOff">Both off</sys:String>
+    <sys:String x:Key="HomeDetailModel">Model</sys:String>
+    <sys:String x:Key="HomeRamOneModule">1 module</sys:String>
+    <sys:String x:Key="HomePrevItem">Previous</sys:String>
+    <sys:String x:Key="HomeNextItem">Next</sys:String>
 
     <!-- Home Part Tiles -->
     <sys:String x:Key="HomePartGpu">GPU</sys:String>
@@ -157,13 +164,6 @@
     <sys:String x:Key="ChkDisplayPort">Display Connection</sys:String>
     <sys:String x:Key="ChkDisplayPortGuide" xml:space="preserve">The main display is plugged into the motherboard, so every frame passes through the integrated graphics. That can cost FPS and may block variable refresh rate.&#10;1. Shut down the PC&#10;2. Move the cable from the motherboard to the graphics card&#10;3. Start the PC and click "Recheck"</sys:String>
     <sys:String x:Key="HomeVrrGuideNvMain" xml:space="preserve">Only a secondary display supports G-SYNC, and NVIDIA requires it to be the main display.&#10;1. Click "Open Settings" and select the display that supports G-SYNC&#10;2. Under "Multiple displays", check "Make this my main display"</sys:String>
-
-    <!-- AMD Lock Reasons (GPU page) -->
-    <sys:String x:Key="LockReasonAmdUnsupported">This graphics card or its current driver doesn't support this setting.</sys:String>
-    <sys:String x:Key="LockReasonAmdReadFailed">Couldn't read this setting. Update AMD Software, restart the PC and try again.</sys:String>
-    <sys:String x:Key="LockReasonNoFreeSyncDisplay">No display with FreeSync was found. Turn on FreeSync or Adaptive-Sync in the display's own menu, then click "Recheck".</sys:String>
-
-    <!-- More Home Pending Guides & Values -->
     <sys:String x:Key="HomeVrrGuideNv" xml:space="preserve">Ignore if your monitor does not support it.&#10;1. Turn on FreeSync or Adaptive-Sync in your monitor menu&#10;2. Click "View Settings" and turn on "Variable refresh rate" under Advanced graphics settings&#10;3. Turn on G-SYNC in GPU settings</sys:String>
     <sys:String x:Key="HomeVrrGuideAmd" xml:space="preserve">Ignore if your monitor does not support it.&#10;1. Turn on FreeSync or Adaptive-Sync in your monitor menu&#10;2. Click "View Settings" and turn on "Variable refresh rate" under Advanced graphics settings&#10;3. Turn on FreeSync in GPU settings</sys:String>
     <sys:String x:Key="HomeVrrGuideOther" xml:space="preserve">Ignore if your monitor does not support it.&#10;1. Turn on FreeSync or Adaptive-Sync in your monitor menu&#10;2. Click "View Settings" and turn on "Variable refresh rate" under Advanced graphics settings</sys:String>
@@ -189,12 +189,6 @@
     <sys:String x:Key="DisplayMain">Main</sys:String>
     <sys:String x:Key="DisplaySecondaryFmt">Secondary {0}</sys:String>
     <sys:String x:Key="DisplaySeparator" xml:space="preserve">, </sys:String>
-
-    <!-- More Home Labels & Values -->
-    <sys:String x:Key="HomeDetailModel">Model</sys:String>
-    <sys:String x:Key="HomeRamOneModule">1 module</sys:String>
-    <sys:String x:Key="HomePrevItem">Previous</sys:String>
-    <sys:String x:Key="HomeNextItem">Next</sys:String>
 
     <!-- Check Titles -->
     <sys:String x:Key="ChkFormFactor">Device Type</sys:String>
@@ -244,7 +238,6 @@
     <sys:String x:Key="OptNvScalingNone">No Scaling</sys:String>
     <sys:String x:Key="OptNvScalingFull">Full-screen</sys:String>
     <sys:String x:Key="OptNvScalingInteger">Integer Scaling</sys:String>
-    <sys:String x:Key="OptNvScalingDevGpu">GPU</sys:String>
     <sys:String x:Key="OptNvScalingDevDisplay">Display</sys:String>
     <sys:String x:Key="OptAmdScalingAspect">Preserve aspect ratio</sys:String>
     <sys:String x:Key="OptAmdScalingFull">Full panel</sys:String>
@@ -324,14 +317,17 @@
     <sys:String x:Key="LockReasonNoWsearch">Windows Search is missing or its status is currently unavailable.</sys:String>
     <sys:String x:Key="LockReasonNvLlmDriver">Current NVIDIA driver blocks third-party sync for this setting. Change it in NVIDIA App (Graphics → Global Settings) or NVIDIA Control Panel (Manage 3D Settings → Global Settings).</sys:String>
     <sys:String x:Key="LockReasonNvScalingDriver">NVIDIA drivers do not expose display scaling to third-party tools. Adjust it in NVIDIA App (System → Displays → Scaling) or NVIDIA Control Panel (Display → Adjust desktop size and position).</sys:String>
+    <sys:String x:Key="LockReasonAmdUnsupported">This graphics card or its current driver doesn't support this setting.</sys:String>
+    <sys:String x:Key="LockReasonAmdReadFailed">Couldn't read this setting. Update AMD Software, restart the PC and try again.</sys:String>
+    <sys:String x:Key="LockReasonNoFreeSyncDisplay">No display with FreeSync was found. Turn on FreeSync or Adaptive-Sync in the display's own menu, then click "Recheck".</sys:String>
 
     <!-- Tab 3: GPU Settings -->
     <sys:String x:Key="GroupGpuCompat">Compatibility</sys:String>
     <sys:String x:Key="GroupGpuCore">Latency &amp; Power</sys:String>
     <sys:String x:Key="GroupGpuSync">Sync &amp; Frame Rate</sys:String>
     <sys:String x:Key="GroupGpuQuality">Quality &amp; Presentation</sys:String>
-    <sys:String x:Key="GpuNoDiscreteTitle">No supported discrete GPU driver detected</sys:String>
-    <sys:String x:Key="GpuNoDiscreteDesc">Only NVIDIA or AMD discrete GPU global settings can be changed, through the official driver interfaces.</sys:String>
+    <sys:String x:Key="GpuNoDiscreteTitle">No supported GPU driver detected</sys:String>
+    <sys:String x:Key="GpuNoDiscreteDesc">Only NVIDIA or AMD GPU global settings can be changed through the official driver interfaces.</sys:String>
     <sys:String x:Key="GpuAmdFailedTitle">Can't read {0} settings</sys:String>
     <sys:String x:Key="GpuAmdNoDriverDesc" xml:space="preserve">The settings interface that comes with AMD's driver (amdadlx64.dll) is missing.&#10;Please install the full AMD Software from AMD's website, restart the PC and try again.</sys:String>
     <sys:String x:Key="GpuAmdFailedDesc" xml:space="preserve">The AMD driver did not respond as expected. Please update AMD Software, restart the PC and try again.&#10;If that doesn't help, include this in your report: {0}</sys:String>
@@ -344,8 +340,6 @@
     <sys:String x:Key="OptNvCacheDisabled">Disabled</sys:String>
     <sys:String x:Key="OptNvCacheDefault">Driver Default</sys:String>
     <sys:String x:Key="OptNvCacheDefaultApprox">~16 GB</sys:String>
-    <sys:String x:Key="OptNvCache10g">10 GB</sys:String>
-    <sys:String x:Key="OptNvCache100g">100 GB</sys:String>
     <sys:String x:Key="OptNvCacheUnlimited">Unlimited</sys:String>
     <sys:String x:Key="OptNvVsyncApp">Use the 3D application setting</sys:String>
     <sys:String x:Key="OptNvVsyncFast">Fast (Fast Sync)</sys:String>
@@ -408,6 +402,7 @@
     <sys:String x:Key="OptAmdVsyncAlwaysOn">Always On</sys:String>
     <sys:String x:Key="OptAmdTessOptimized">AMD Optimized</sys:String>
     <sys:String x:Key="OptAmdTessOverride">Override application settings</sys:String>
+    <sys:String x:Key="OptAmdGpuScalingOff">GPU Scaling Off</sys:String>
 
     <sys:String x:Key="TwAmdAntiLagTitle">Radeon Anti-Lag</sys:String>
     <sys:String x:Key="TwAmdAntiLagHelp">Cuts input-to-display latency; a safe standard driver feature that does not affect anti-cheat.</sys:String>
@@ -448,7 +443,6 @@
     <sys:String x:Key="VerifyBeforeLine1">Test your frame rate any way you like.</sys:String>
     <sys:String x:Key="VerifyBeforeLine2Pre" xml:space="preserve">Click </sys:String>
     <sys:String x:Key="VerifyBeforeLine2Mid" xml:space="preserve">, then press </sys:String>
-    <sys:String x:Key="VerifyBeforeLine2Bold2">F11</sys:String>
     <sys:String x:Key="VerifyBeforeLine2Post" xml:space="preserve"> in the game.</sys:String>
     <sys:String x:Key="VerifyLine3">After 60 seconds, a sound tells you it is done.</sys:String>
     <sys:String x:Key="VerifyAfterTitle">Measure again to compare</sys:String>

@@ -23,7 +23,7 @@ Untweak takes the opposite approach:
 
 - **Read-only checks first, no surprise changes**: Starts with standard user rights, reads your hardware, power, storage, network, and security status, and saves a local copy of your initial settings without changing a single system setting. It requests admin permission as needed to apply or restore system-wide or GPU settings, create restore points, enable SSD TRIM, or capture frame data.
 - **Back up before changing settings**: Untweak saves the settings it can read on first launch. **Restore** undoes a single setting. **Restore All** returns recorded settings to their earliest saved values, including settings later changed in other apps. You can also create a Windows System Restore Point in one click.
-- **Backed by sources, not guesswork**: Every recommendation references official Microsoft docs, hardware reviews, or GPU driver documentation (see [Rationale & Evidence (ZH)](docs/DESIGN_AND_EVIDENCE.md)), and never crosses safety red lines.
+- **Backed by sources, not guesswork**: Every recommendation explains its rationale, and most reference official Microsoft docs, hardware reviews, or GPU driver documentation (see [Rationale & Evidence (ZH)](docs/DESIGN_AND_EVIDENCE.md)), while never crossing safety red lines.
 - **Built-in before/after measurements**: Bundles Intel's open-source [PresentMon v2.6.1](https://github.com/GameTechDev/PresentMon) for a controlled `Before → Apply → After` comparison, so you can see real numbers for average FPS, 1% Low, frame times, and latency.
 - **Single portable file, zero extra dependencies**: Written in 64-bit C# + WPF targeting Windows' built-in `.NET Framework 4.8`. No third-party UI libraries, no kernel drivers, and no temporary scripts—just one `.exe`.
 
@@ -31,13 +31,13 @@ Untweak takes the opposite approach:
 
 ## Screenshots
 
-| System Check (Light · ZH) | Windows Tweaks (Light · ZH) |
+| System Check (Light · ZH) | Windows Settings (Light · ZH) |
 | :---: | :---: |
-| ![System Check](docs/screenshots/checkup.png) | ![Windows Tweaks](docs/screenshots/windows_tweaks.png) |
+| ![System Check](docs/screenshots/checkup.png) | ![Windows Settings](docs/screenshots/windows_tweaks.png) |
 | **GPU Settings (Dark · ZH · NVIDIA)** | **Verification (Light · ZH)** |
 | ![GPU Settings](docs/screenshots/gpu_nvidia.png) | ![Verification](docs/screenshots/verify.png) |
 
-> You can switch between **Light / Dark themes** and **English / 简体中文** from the bottom-left corner at any time. On first launch, Untweak follows your Windows settings automatically.
+> You can switch between **Light / Dark themes** and **English / 简体中文** from the bottom-left corner at any time. On first launch, Untweak follows your Windows settings automatically. Click the **About (`ⓘ`)** button in the top-right corner to view the version and license & third-party notices.
 
 ---
 
@@ -58,7 +58,7 @@ Runs with standard user rights and inspects 16 items relevant to gaming. Anythin
 - Memory capacity, module count, and clock speed. Module count alone cannot confirm dual-channel operation.
 - Active power plan & CPU architecture detection (prompts Intel hybrid P+E CPUs on Windows 10 to upgrade to Windows 11, and enables automatic protections for AMD dual-CCD X3D CPUs on the Windows page)
 - CPU model
-- Graphics card & integrated graphics model (also checks in the background whether the official driver interface is available). When your PC has a dedicated graphics card, the home page shows it and expands to show your integrated graphics model and Resizable BAR status; if you only have integrated graphics, that model is shown directly.
+- Graphics card & integrated graphics model (also checks in the background whether the official driver interface is available). When your PC has a dedicated graphics card, the home page shows it and expands to show your integrated graphics model (if present) and Resizable BAR status; if you only have integrated graphics, that model is shown directly.
 - Mouse acceleration (Enhance Pointer Precision)
 - SSD TRIM status
 - System drive free space
@@ -70,7 +70,7 @@ On a desktop with a dedicated graphics card, the home page also warns you—even
 
 </details>
 
-### 2. Windows Optimizations (16 Items)
+### 2. Windows Settings (16 Items)
 Untweak sticks to native Windows APIs and per-user settings wherever possible instead of Group Policies or risky system overrides; options that do not apply to your Windows build or CPU are automatically locked.
 
 <details>
@@ -88,9 +88,9 @@ Untweak sticks to native Windows APIs and per-user settings wherever possible in
 Detects your graphics card and integrated graphics, reading and writing settings through the vendor's official public API for NVIDIA and AMD (including AMD integrated graphics) so you don't have to dig through multiple menus. For Intel (both integrated graphics and Arc graphics cards), Untweak only shows the model and can't change settings; instead, it gives you a button to open Intel's own graphics software, or Intel's website if it isn't installed. If no supported graphics driver is detected, the page shows a notice instead of editable settings.
 
 - **NVIDIA (`nvapi64.dll` · up to 14 items)**: Includes an **Open / Get NVIDIA App** shortcut and brief guide at the top. Changing G-SYNC automatically updates the recommended values for Vertical Sync and Max Frame Rate. Settings that NVIDIA does not expose for third-party changes (Scaling Mode, Scaling Device, and Low Latency Mode on some newer drivers) are locked with instructions on where to change them.
-- **AMD (`amdadlx64.dll` · 10 items · Experimental)**: Supported settings on AMD integrated graphics work the same way. Changing FreeSync automatically updates the recommended values for Wait for Vertical Refresh and Frame Rate Target Control (FRTC). If Radeon Boost, RSR (Radeon Super Resolution), and AFMF (AMD Fluid Motion Frames) were already all off with no restorable backup, **Disable Side-Effect Features** disables the **Off** option and directs you to AMD Software. If the AMD driver interface is missing or fails to respond, the page prompts you to install or update AMD Software (with an error detail when available); settings that are unsupported, could not be read this time, or lack a FreeSync display are marked "Locked" with a reason.
+- **AMD (`amdadlx64.dll` · 10 items · Experimental)**: Supported settings on AMD integrated graphics work the same way. Changing FreeSync automatically updates the recommended values for Wait for Vertical Refresh and Frame Rate Target Control (FRTC). If the AMD driver interface is missing or fails to respond, the page prompts you to install or update AMD Software (with an error detail when available); see the FAQ below for when individual settings are locked.
   > **Note**: The developer does not currently have a physical AMD discrete GPU for testing, so AMD support is marked **experimental**. Feedback and Issue reports from AMD users are welcome.
-- **Multiple displays**: Works with any number of displays. A frame cap applies to the whole graphics card and takes a single value, so Untweak recommends your main display's highest refresh rate minus 3 (or that of the G-SYNC secondary display if only a secondary display supports G-SYNC) and lists presets for your other displays too (up to 4 total). On AMD, FreeSync and Scaling Mode are set per display: Untweak shows when they differ, changes all displays at once, and restores each one to its own original value. If only a secondary display supports G-SYNC, the home page suggests making it your main display.
+- **Multiple displays**: Works with any number of displays. A frame cap applies to the whole graphics card and takes a single value, so with G-SYNC or FreeSync on, Untweak recommends your main display's highest refresh rate minus 3 (or that of the G-SYNC secondary display if only a secondary display supports G-SYNC); otherwise it recommends Off. It also lists presets for your other displays (up to 4 total). On AMD, FreeSync and Scaling Mode are set per display: Untweak shows when they differ, changes all displays at once, and restores each one to its own original value. If only a secondary display supports G-SYNC, the home page suggests making it your main display.
 
 <details>
 <summary>Show full NVIDIA & AMD setting lists</summary>
@@ -103,9 +103,9 @@ Detects your graphics card and integrated graphics, reading and writing settings
 ### 4. Verification (Built-in PresentMon v2.6.1)
 Bundles Intel's open-source [PresentMon v2.6.1](https://github.com/GameTechDev/PresentMon) (MIT license). After elevation, it extracts to the admin-protected `%ProgramData%\Untweak\bin` folder and checks its SHA-256 hash before running.
 
-Three simple steps: **① Before → ② Apply Changes → ③ After**. Press `F11` inside your game to record 60 seconds (a chime plays when it finishes), then compare **Average FPS, 1% Low, P99 frame time, Display latency, GPU frame time, and CPU frame time**. If you use multiple displays, run both the Before and After tests on the same display for accurate results—Untweak will remind you.
+Three simple steps: **① Before → ② Apply Changes → ③ After**. Click **Start Test**, then press `F11` inside your game to record 60 seconds (a chime plays when it finishes), and compare **Average FPS, 1% Low, P99 frame time, Display latency, GPU frame time, and CPU frame time**. If you use multiple displays, run both the Before and After tests on the same display for accurate results—Untweak will remind you.
 
-PresentMon must exit successfully. At least 100 valid frame intervals from one swap chain must cover 59 seconds or more, allowing one second for the first and last frames. If the run falls short, Untweak skips saving the result. Please repeat the test.
+Keep the game running during the test. If the capture is interrupted, covers less than 59 seconds, or has too few valid frames (fewer than about 100), Untweak doesn't save the result. Please test again.
 
 ---
 
@@ -132,7 +132,7 @@ PresentMon must exit successfully. At least 100 valid frame intervals from one s
 2. **Restore All** uses the Windows and graphics settings saved at first launch in `%LocalAppData%\Untweak\backup_snapshot.json`. Upgrades preserve values in existing backups, and new fields (such as the battery power mode) or temporarily unavailable settings are added when they can first be read. Restoring keeps this initial snapshot.
 3. **Restore** returns one setting to its value before the first change in the current round. For example, restoring Optimizations for Windowed Games preserves later changes to Variable Refresh Rate. The next edit after a restore starts a new undo record.
 
-If Untweak cannot back up a registry value in full, it skips that setting and reports the reason; if required original values for a setting are missing, Untweak preserves the file and stops changes and restores that depend on it. New backups record both the Windows Search startup type and whether the service was running, and restoring an older backup without the running state starts the service unless it was disabled.
+If Untweak cannot back up a registry value in full, it skips that setting and reports the reason; if required original values for a setting are missing, Untweak preserves the file and stops changes and restores that depend on it.
 
 | Original State | Restore Behavior |
 | :--- | :--- |
@@ -153,7 +153,7 @@ After downloading the checksum file (`SHA256SUMS.txt`), you can verify the file 
 Get-FileHash .\Untweak.exe -Algorithm SHA256
 ```
 
-If the output matches the checksum file, you are good to go.
+If the output matches the checksum file (ignoring letter case), you are good to go.
 
 ### Build from Source
 
@@ -203,7 +203,7 @@ Options are locked with an explanation when changing them wouldn't work or would
 <details>
 <summary><b>How do I undo everything and remove Untweak?</b></summary>
 
-1. Open Untweak and click **Restore All** on either the **Windows** or **GPU** page.
+1. Open Untweak and click **Restore All** on either the **Windows** or **GPU** page (this does not undo **Enable TRIM** from the home page, which is enabled by default in Windows).
 2. Restart your PC if you previously changed any item tagged **Restart**.
 3. Delete `Untweak.exe` and `%LocalAppData%\Untweak` (and optionally `%ProgramData%\Untweak` as admin if you used Verification).
 

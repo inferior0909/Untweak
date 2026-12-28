@@ -21,7 +21,7 @@ namespace Untweak.Views
         {
             InitializeComponent();
             Icon = AppIcon.GetFrame(32);
-            Logo.Source = AppIcon.GetFrame(32);
+            UpdateLogoFrame(VisualTreeHelper.GetDpi(this));
             DataContext = _vm;
             _ = new FocusKeeper(this, _vm); // Kept alive by the events it listens to
             double layoutWidth = MinWidth, layoutHeight = MinHeight;
@@ -46,20 +46,34 @@ namespace Untweak.Views
             _vm.VerifyPage.Flow.WindowHandle = new WindowInteropHelper(this).Handle;
             HwndSource.FromHwnd(_vm.VerifyPage.Flow.WindowHandle)?.AddHook(WndProc);
             FitToScreen(_vm.VerifyPage.Flow.WindowHandle);
+            UpdateLogoFrame(VisualTreeHelper.GetDpi(this));
+        }
+
+        protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+        {
+            base.OnDpiChanged(oldDpi, newDpi);
+            UpdateLogoFrame(newDpi);
+        }
+
+        /// <summary>Enlarging a small picture on a scaled screen would blur the logo.</summary>
+        private void UpdateLogoFrame(DpiScale dpi) => Logo.Source = AppIcon.GetFrame((int)Math.Ceiling(Logo.Width * dpi.DpiScaleX));
+
+        /// <summary>The part of the window's screen that the taskbar leaves free. That screen can be another size and scaling than the main one.</summary>
+        internal static Rect WorkAreaOf(Window window, out double scale)
+        {
+            var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+            IntPtr monitor = MonitorFromWindow(new WindowInteropHelper(window).Handle, MONITOR_DEFAULTTONEAREST);
+            uint dpi = 0;
+            bool known = GetMonitorInfoW(monitor, ref info) && GetDpiForMonitor(monitor, 0, out dpi, out _) == 0 && dpi > 0;
+            scale = known ? dpi / 96.0 : VisualTreeHelper.GetDpi(window).DpiScaleX;
+            return !known ? SystemParameters.WorkArea : new Rect(info.WorkLeft / scale, info.WorkTop / scale,
+                (info.WorkRight - info.WorkLeft) / scale, (info.WorkBottom - info.WorkTop) / scale);
         }
 
         /// <summary>On a small or strongly scaled screen, the full size would push the title buttons off the top.</summary>
         private void FitToScreen(IntPtr handle)
         {
-            // By now the window is on the screen with the mouse, which can be another size and scaling than the main one
-            var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
-            IntPtr monitor = MonitorFromWindow(handle, MONITOR_DEFAULTTONEAREST);
-            uint dpi = 0;
-            bool known = GetMonitorInfoW(monitor, ref info) && GetDpiForMonitor(monitor, 0, out dpi, out _) == 0 && dpi > 0;
-            double scale = known ? dpi / 96.0 : VisualTreeHelper.GetDpi(this).DpiScaleX;
-            var screen = !known ? SystemParameters.WorkArea : new Rect(info.WorkLeft / scale, info.WorkTop / scale,
-                (info.WorkRight - info.WorkLeft) / scale, (info.WorkBottom - info.WorkTop) / scale);
-
+            var screen = WorkAreaOf(this, out double scale); // By now the window is on the screen with the mouse
             MinWidth = Math.Min(MinWidth, screen.Width);
             MinHeight = Math.Min(MinHeight, screen.Height);
             Width = Math.Min(Width, screen.Width);

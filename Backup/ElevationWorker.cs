@@ -83,10 +83,6 @@ namespace Untweak.Backup
 
         internal static bool IsValidSha256Hex(string? s) => s is { Length: 64 } && s.All(Uri.IsHexDigit);
 
-        internal static byte[] SerializeBytes<T>(T obj) => JsonFile.ToBytes(obj);
-
-        internal static T? DeserializeBytes<T>(byte[] data) where T : class => JsonFile.FromBytes<T>(data);
-
         private static WorkerResponse RunElevated(WorkerRequest req, out bool canceledUac)
         {
             canceledUac = false;
@@ -95,7 +91,7 @@ namespace Untweak.Backup
 
             try
             {
-                byte[] reqBytes = SerializeBytes(req);
+                byte[] reqBytes = JsonFile.ToBytes(req);
                 string reqHash = ComputeSha256Hex(reqBytes);
                 JsonFile.SaveBytesAtomic(reqPath, reqBytes);
                 string exePath = Process.GetCurrentProcess().MainModule?.FileName ?? string.Empty;
@@ -157,7 +153,7 @@ namespace Untweak.Backup
                 byte[] rawBytes = File.ReadAllBytes(reqPath);
                 if (!string.Equals(ComputeSha256Hex(rawBytes), expectedHash, StringComparison.OrdinalIgnoreCase)) return 2;
                 // Reopening the file would let a replacement bypass the hash check.
-                var req = DeserializeBytes<WorkerRequest>(rawBytes);
+                var req = JsonFile.FromBytes<WorkerRequest>(rawBytes);
                 if (req == null || !ValidBackupPath(req.BackupFilePath)) return 2;
                 var resp = ExecuteInProcess(req);
                 JsonFile.SaveAtomic(resPath, resp);

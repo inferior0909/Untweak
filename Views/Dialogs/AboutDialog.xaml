@@ -8,50 +8,52 @@
         SizeToContent="Height"
         ResizeMode="NoResize">
     <Grid>
-        <StackPanel Margin="28,24">
-            <Image x:Name="Logo" Width="72" Height="72" RenderOptions.BitmapScalingMode="HighQuality" />
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,10">
-                <TextBlock Text="Untweak" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource ink}" VerticalAlignment="Center" />
-                <Border Background="{DynamicResource well}" CornerRadius="8" Padding="8,2" Margin="10,3,0,0" VerticalAlignment="Center">
-                    <TextBlock x:Name="VersionText" FontSize="14" Foreground="{DynamicResource mute}" />
-                </Border>
-            </StackPanel>
-            <TextBlock Text="{DynamicResource AboutIntro}" FontSize="14" LineHeight="22" Foreground="{DynamicResource mute}"
-                       TextWrapping="Wrap" TextAlignment="Center" />
-
-            <Border Background="{DynamicResource well}" CornerRadius="14" Padding="20,16" Margin="0,20">
-                <StackPanel>
-                    <TextBlock Text="{DynamicResource AboutWhyTitle}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ink}" TextWrapping="Wrap" />
-                    <TextBlock Text="{DynamicResource AboutWhyBody}" FontSize="13.5" LineHeight="21" Foreground="{DynamicResource mute}" TextWrapping="Wrap" Margin="0,8,0,0" />
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel Margin="28,24">
+                <Image x:Name="Logo" Width="72" Height="72" RenderOptions.BitmapScalingMode="HighQuality" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,10,0,10">
+                    <TextBlock Text="Untweak" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource ink}" VerticalAlignment="Center" />
+                    <Border Background="{DynamicResource well}" CornerRadius="8" Padding="8,2" Margin="10,3,0,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="VersionText" FontSize="14" Foreground="{DynamicResource mute}" />
+                    </Border>
                 </StackPanel>
-            </Border>
+                <TextBlock Text="{DynamicResource AboutIntro}" FontSize="14" LineHeight="22" Foreground="{DynamicResource mute}"
+                           TextWrapping="Wrap" TextAlignment="Center" />
 
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                <Button Style="{StaticResource SecondaryOnCardButton}" FontSize="14" Padding="16,0" Content="{DynamicResource BtnProjectHome}" Click="ProjectHome_Click" />
-                <Button Style="{StaticResource SecondaryOnCardButton}" FontSize="14" Padding="16,0" Margin="8,0" Content="{DynamicResource BtnReportIssue}" Click="ReportIssue_Click" />
-                <Button Style="{StaticResource PrimaryButton}" FontSize="14" Padding="16,0" Height="44" Content="{DynamicResource BtnSponsor}" Click="Sponsor_Click" />
+                <Border Background="{DynamicResource well}" CornerRadius="14" Padding="20,16" Margin="0,20">
+                    <StackPanel>
+                        <TextBlock Text="{DynamicResource AboutWhyTitle}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource ink}" TextWrapping="Wrap" />
+                        <TextBlock Text="{DynamicResource AboutWhyBody}" FontSize="13.5" LineHeight="21" Foreground="{DynamicResource mute}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                    <Button Style="{StaticResource SecondaryOnCardButton}" FontSize="14" Padding="16,0" Content="{DynamicResource BtnProjectHome}" Click="ProjectHome_Click" />
+                    <Button Style="{StaticResource SecondaryOnCardButton}" FontSize="14" Padding="16,0" Margin="8,0" Content="{DynamicResource BtnReportIssue}" Click="ReportIssue_Click" />
+                    <Button Style="{StaticResource PrimaryButton}" FontSize="14" Padding="16,0" Height="44" Content="{DynamicResource BtnSponsor}" Click="Sponsor_Click" />
+                </StackPanel>
+
+                <Button Content="{DynamicResource LicenseTitle}" FontSize="14" Foreground="{DynamicResource warn}" Cursor="Hand" HorizontalAlignment="Center"
+                        Margin="0,16,0,0" FocusVisualStyle="{StaticResource UntweakFocusVisual}" Click="License_Click">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <TextBlock x:Name="LinkText" Text="{TemplateBinding Content}" Padding="6,4" Background="Transparent" />
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="LinkText" Property="TextDecorations" Value="Underline" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
             </StackPanel>
-
-            <Button Content="{DynamicResource LicenseTitle}" FontSize="14" Foreground="{DynamicResource warn}" Cursor="Hand" HorizontalAlignment="Center"
-                    Margin="0,16,0,0" FocusVisualStyle="{StaticResource UntweakFocusVisual}" Click="License_Click">
-                <Button.Template>
-                    <ControlTemplate TargetType="Button">
-                        <TextBlock x:Name="LinkText" Text="{TemplateBinding Content}" Padding="6,4" Background="Transparent" />
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="LinkText" Property="TextDecorations" Value="Underline" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Button.Template>
-            </Button>
-        </StackPanel>
+        </ScrollViewer>
 
         <!-- The top of a dialog drags the window, except where a control asks for the mouse itself -->
         <Button Style="{StaticResource WindowCaptionButton}" HorizontalAlignment="Right" VerticalAlignment="Top" IsCancel="True"
                 AutomationProperties.Name="{DynamicResource WindowClose}" shell:WindowChrome.IsHitTestVisibleInChrome="True">
             <Canvas Width="10" Height="10">
-                <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1" />
+                <Path Style="{StaticResource CaptionCloseIcon}" />
             </Canvas>
         </Button>
     </Grid>

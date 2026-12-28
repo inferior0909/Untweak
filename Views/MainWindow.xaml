@@ -126,13 +126,13 @@
                             ToolTip="{DynamicResource NavAbout}">
                         <!-- The circle is 13 wide, so that the "i" in its middle falls on whole pixels -->
                         <Canvas Width="14" Height="14">
-                            <Ellipse Width="13" Height="13" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1" />
-                            <Path Data="M6.5,3 V4 M6.5,6 V10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1" />
+                            <Ellipse Style="{StaticResource CaptionIcon}" Width="13" Height="13" />
+                            <Path Style="{StaticResource CaptionIcon}" Data="M6.5,3 V4 M6.5,6 V10" />
                         </Canvas>
                     </Button>
                     <Button Style="{StaticResource WindowCaptionButton}" Click="BtnMinimize_Click" AutomationProperties.Name="{DynamicResource WindowMinimize}">
                         <Canvas Width="10" Height="10">
-                            <Line X1="0" Y1="5" X2="10" Y2="5" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1" />
+                            <Line Style="{StaticResource CaptionIcon}" X1="0" Y1="5" X2="10" Y2="5" />
                         </Canvas>
                     </Button>
                     <Button Click="BtnMaximize_Click">
@@ -146,9 +146,9 @@
                                 </Style.Triggers>
                             </Style>
                         </Button.Style>
-                        <Path StrokeThickness="1" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}">
+                        <Path>
                             <Path.Style>
-                                <Style TargetType="Path">
+                                <Style TargetType="Path" BasedOn="{StaticResource CaptionIcon}">
                                     <Setter Property="Data" Value="M0.5,0.5 H9.5 V9.5 H0.5 Z" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized">
@@ -161,8 +161,7 @@
                     </Button>
                     <Button Style="{StaticResource WindowCaptionButton}" Click="BtnClose_Click" AutomationProperties.Name="{DynamicResource WindowClose}">
                         <Canvas Width="10" Height="10">
-                            <Line X1="0" Y1="0" X2="10" Y2="10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1" />
-                            <Line X1="10" Y1="0" X2="0" Y2="10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1" />
+                            <Path Style="{StaticResource CaptionCloseIcon}" />
                         </Canvas>
                     </Button>
                 </StackPanel>

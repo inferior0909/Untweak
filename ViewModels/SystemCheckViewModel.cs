@@ -25,8 +25,8 @@ namespace Untweak.ViewModels
         {
             Title = DisplayText.DisplayName(index);
             Name = display.Name;
-            Resolution = display.Width > 0 ? $"{display.Width}×{display.Height}" : "—";
-            RefreshRate = display.CurrentHz > 0 ? $"{display.CurrentHz} Hz" : "—";
+            Resolution = SystemCheckViewModel.FormatResolution(display.Width, display.Height);
+            RefreshRate = SystemCheckViewModel.FormatHz(display.CurrentHz);
             // Same tolerance as the refresh_rate check: Windows lists 59.94 Hz as both 59 and 60
             if (display.CurrentHz < display.MaxHz - 1) MaxRate = Loc.Format("HomeMaxHzFmt", display.MaxHz);
         }
@@ -228,7 +228,8 @@ namespace Untweak.ViewModels
             if (item.Id == "security")
             {
                 d.AddRow("HomeDetailSecureBoot", Loc.Get(Profile.SecureBootEnabled ? "OptOn" : "OptOffShort"));
-                d.AddRow("HomeDetailHvci", Loc.Get(Profile.HvciEnabled ? "OptOn" : "OptOffShort"));
+                // "Configured", because only the setting is read, not whether it is running
+                d.AddRow("HomeDetailHvci", Loc.Get(Profile.HvciEnabled ? "HomeHvciConfiguredOn" : "HomeHvciConfiguredOff"));
             }
             else
             {
@@ -264,8 +265,8 @@ namespace Untweak.ViewModels
                     break;
 
                 case "monitor":
-                    d.AddRow("HomeDetailResolution", Profile.PrimaryWidth > 0 ? $"{Profile.PrimaryWidth}×{Profile.PrimaryHeight}" : "—");
-                    d.AddRow("HomeDetailRefreshRate", Profile.PrimaryCurrentHz > 0 ? $"{Profile.PrimaryCurrentHz} Hz" : "—");
+                    d.AddRow("HomeDetailResolution", FormatResolution(Profile.PrimaryWidth, Profile.PrimaryHeight));
+                    d.AddRow("HomeDetailRefreshRate", FormatHz(Profile.PrimaryCurrentHz));
                     if (!IsPending("vrr")) d.AddRow("HomeDetailVrr", GetCheckValue("vrr"));
                     break;
 
@@ -306,6 +307,7 @@ namespace Untweak.ViewModels
                         Loc.Format("HomeRecMainFmt", DisplayText.DisplayName(Profile.Displays.FindIndex(display => display.VrrSupported == true))));
                     break;
                 case "vrr":
+                case "rebar":
                     d.Compare(Loc.Get("HomeStateOff"), Loc.Get("HomeRecOn"));
                     break;
                 case "power_plan" when IsHybridWin10Prompt(item):
@@ -316,9 +318,6 @@ namespace Untweak.ViewModels
                     break;
                 case "refresh_rate":
                     d.Compare($"{Profile.PrimaryCurrentHz} Hz", $"{Profile.PrimaryMaxHz} Hz");
-                    break;
-                case "rebar":
-                    d.Compare(Loc.Get("HomeStateOff"), Loc.Get("HomeRecOn"));
                     break;
                 case "ram":
                     d.Compare(Loc.Get("HomeRamOneModule"), Loc.Get("HomeRecDualChannel"));
@@ -437,7 +436,7 @@ namespace Untweak.ViewModels
                     return (Profile.TotalRamGb > 0 ? $"{Profile.TotalRamGb} GB" : "—", "");
                 case "monitor":
                     return Profile.PrimaryWidth > 0 && Profile.PrimaryHeight > 0
-                        ? ($"{Profile.PrimaryWidth}×{Profile.PrimaryHeight}", Profile.PrimaryCurrentHz > 0 ? $"{Profile.PrimaryCurrentHz} Hz" : "—") : ("—", "");
+                        ? (FormatResolution(Profile.PrimaryWidth, Profile.PrimaryHeight), FormatHz(Profile.PrimaryCurrentHz)) : ("—", "");
                 case "disk":
                     return (Profile.SystemDriveKnown ? Loc.Format("HomeDiskFreeFmt", $"{Profile.SystemDriveFreeGb:F0}") : "—", "");
                 case "net":
@@ -447,6 +446,10 @@ namespace Untweak.ViewModels
                     return (GetCheckValue(part), "");
             }
         }
+
+        internal static string FormatResolution(int width, int height) => width > 0 ? $"{width}×{height}" : "—";
+
+        internal static string FormatHz(int hz) => hz > 0 ? $"{hz} Hz" : "—";
 
         private string GetCheckValue(string id) => Profile.Checks.FirstOrDefault(c => c.Id == id)?.ValueText ?? "—";
 

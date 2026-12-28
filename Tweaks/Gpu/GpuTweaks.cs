@@ -117,8 +117,8 @@ namespace Untweak.Tweaks.Gpu
                 var cacheItem = TweakDescriptor.Create(IdNvShaderCache, TweakControlKind.Select, "GroupGpuCore", "TwNvCacheTitle", "TwNvCacheHelp",
                     profile.SystemDriveFreeGb >= 50.0 ? "unlimited" : "default", "default",
                     new SelectOption("default", "OptNvCacheDefault"),
-                    new SelectOption("10g", "OptNvCache10g"),
-                    new SelectOption("100g", "OptNvCache100g"),
+                    new SelectOption("10g", "", "10 GB"),
+                    new SelectOption("100g", "", "100 GB"),
                     new SelectOption("unlimited", "OptNvCacheUnlimited"));
                 cacheItem.DefaultDisplayKey = "OptNvCacheDefaultApprox";
                 list.Add(cacheItem);
@@ -159,7 +159,7 @@ namespace Untweak.Tweaks.Gpu
                 list.Add(TweakDescriptor.Create(IdNvScalingDevice, TweakControlKind.Select, "GroupGpuQuality",
                     "TwNvScalingDeviceTitle", "TwNvScalingDeviceHelp",
                     "gpu", "",
-                    new SelectOption("gpu", "OptNvScalingDevGpu"),
+                    new SelectOption("gpu", "", "GPU"),
                     new SelectOption("display", "OptNvScalingDevDisplay")));
                 foreach (string id in new[] { IdNvScaling, IdNvScalingDevice })
                 {
@@ -346,8 +346,10 @@ namespace Untweak.Tweaks.Gpu
             SetOrLock(IdAmdFreeSync, supported == 0 ? null : enabled == 0 ? "false" : enabled == supported ? "true" : "mixed");
             if (enabled > 0 && enabled < supported)
                 list.Find(t => t.Id == IdAmdFreeSync)!.MixedDetail = $"{enabled}/{supported}";
-            var scaling = displays.Where(d => d.ScalingModeSupported).Select(d => d.ScalingMode).Distinct().ToList();
-            SetOrLock(IdAmdScaling, scaling.Count == 0 ? null : scaling.Count == 1 ? scaling[0].ToString() : "mixed");
+            var scaling = displays.Where(d => d.ScalingModeSupported)
+                .Select(d => d.GpuScalingSupported && !d.GpuScalingEnabled ? "off" : d.ScalingMode.ToString())
+                .Distinct().ToList();
+            SetOrLock(IdAmdScaling, scaling.Count == 0 ? null : scaling.Count == 1 ? scaling[0] : "mixed");
 
             var cleanup = gpus.FindAll(g => AmdAdlx.HasSetting(g, IdAmdCleanup));
             var frtc = gpus.Find(g => g.FrtcSupported);
@@ -487,6 +489,8 @@ namespace Untweak.Tweaks.Gpu
         {
             if (string.Equals(targetValue, "mixed", StringComparison.OrdinalIgnoreCase))
                 return Fail(id, "Mixed values cannot be applied.");
+            if (id == IdAmdScaling && targetValue is not ("0" or "1" or "2"))
+                return Fail(id, "Invalid AMD scaling mode: " + targetValue);
             if (IsNvidiaId(id))
                 return ApplyNvidia(id, targetValue, zh, backupPath);
             if (IsAmdId(id))
@@ -511,8 +515,10 @@ namespace Untweak.Tweaks.Gpu
                 if (rc == NvidiaDrs.NVAPI_OK) rc = drs.Save();
                 if (rc != NvidiaDrs.NVAPI_OK)
                     return Fail(id, zh ? $"还原 NVIDIA 设置失败（错误码 {rc}），原始备份已保留。" : $"NVIDIA restore failed (code {rc}); the original backup was kept.");
-                BackupStore.RemoveRecord(id, backupPath);
-                return Ok(id, zh ? "已还原 NVIDIA 设置。" : "NVIDIA setting restored.");
+                using var verifyDrs = NvidiaDrs.Open();
+                if (verifyDrs == null)
+                    return Fail(id, zh ? "无法重新读取 NVIDIA 设置，原始备份已保留。" : "Cannot reopen NVIDIA settings. The original backup was kept.");
+                return VerifyNvidiaRestore(id, rec, zh, backupPath, verifyDrs.CaptureSetting);
             }
 
             if (IsAmdId(id))
@@ -621,6 +627,7 @@ namespace Untweak.Tweaks.Gpu
             }
             else
             {
+                var globals = id == IdAmdCleanup ? AmdAdlx.CleanupGlobals(saved.AmdGroups) : default;
                 foreach (var g in current.AmdGroups)
                 {
                     var s = saved.AmdGroups.Find(b => b.GpuUniqueId == g.GpuUniqueId);
@@ -655,13 +662,13 @@ namespace Untweak.Tweaks.Gpu
                     if (id == IdAmdCleanup && !s.RsrSupported && g.RsrSupported)
                     {
                         s.RsrSupported = true;
-                        s.RsrEnabled = g.RsrEnabled;
+                        s.RsrEnabled = globals.Rsr ??= g.RsrEnabled;
                         changed = true;
                     }
                     if (id == IdAmdCleanup && !s.AfmfSupported && g.AfmfSupported)
                     {
                         s.AfmfSupported = true;
-                        s.AfmfEnabled = g.AfmfEnabled;
+                        s.AfmfEnabled = globals.Afmf ??= g.AfmfEnabled;
                         changed = true;
                     }
                     if (id == IdAmdVsync && !s.VsyncSupported && g.VsyncSupported)
@@ -864,6 +871,31 @@ namespace Untweak.Tweaks.Gpu
             return Ok(id, zh ? "已保存到 NVIDIA 驱动配置。" : "Saved to NVIDIA driver settings.");
         }
 
+        internal static TweakOperationLog VerifyNvidiaRestore(string id, TweakBackupRecord rec, bool zh,
+            string? backupPath, Func<uint, NvDrsBackupEntry> read)
+        {
+            foreach (var original in rec.NvSettings)
+            {
+                NvDrsBackupEntry current;
+                try { current = read(original.SettingId); }
+                catch (Exception ex)
+                {
+                    return Fail(id, (zh ? "无法核对 NVIDIA 还原结果，原始备份已保留。" :
+                        "Cannot verify NVIDIA restore. The original backup was kept. ") + ex.Message);
+                }
+
+                bool restored = original.Found
+                    ? current.Found && current.U32Value == original.U32Value && current.WasPredefined == original.WasPredefined
+                    : !current.Found || current.WasPredefined;
+                if (!restored)
+                    return Fail(id, zh ? $"NVIDIA 设置 {original.SettingId:X8} 未还原，原始备份已保留。"
+                        : $"NVIDIA setting {original.SettingId:X8} was not restored. The original backup was kept.");
+            }
+
+            BackupStore.RemoveRecord(id, backupPath);
+            return Ok(id, zh ? "已还原 NVIDIA 设置。" : "NVIDIA setting restored.");
+        }
+
         private static bool HasCleanupBackup(TweakBackupRecord rec) =>
             rec.AmdGroups.Exists(g => g.BoostSupported && g.BoostEnabled || g.RsrSupported && g.RsrEnabled || g.AfmfSupported && g.AfmfEnabled);
 
@@ -1023,7 +1055,7 @@ namespace Untweak.Tweaks.Gpu
             bool ok = id switch
             {
                 IdAmdFreeSync => adlx.ApplyFreeSync(on),
-                IdAmdScaling => isNumber && number <= 2 && adlx.ApplyScalingMode(number),
+                IdAmdScaling => adlx.ApplyScalingMode(number),
                 IdAmdAntiLag => adlx.ApplyAntiLag(on),
                 IdAmdCleanup => adlx.ApplyCleanup(),
                 IdAmdVsync => isNumber && adlx.ApplyVsyncMode(number),

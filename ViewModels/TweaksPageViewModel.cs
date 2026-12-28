@@ -82,7 +82,7 @@ namespace Untweak.ViewModels
         }
 
         public bool ShowHeaderLink => !_isGpu || (HasItems && Main.Profile.GpuVendor == GpuVendor.Nvidia);
-        public string HeaderLinkText => Loc.Get(!_isGpu ? "BtnOpenDnd"
+        public string HeaderLinkText => Loc.Get(!_isGpu ? (Main.Profile.IsWindows11 ? "BtnOpenDnd" : "BtnOpenDndWin10")
             : GpuTweaks.FindNvidiaAppExePath() != null ? "BtnOpenNvidiaApp" : "BtnDownloadNvidiaApp");
         public HelpContent HeaderHelp => DisplayText.ParagraphHelp(
             _isGpu ? "TipNvidiaAppGuide" : Main.Profile.IsWindows11 ? "TipDndGuide" : "TipDndGuideWin10");

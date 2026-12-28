@@ -421,35 +421,52 @@ namespace Untweak.Verify
 
         private static void UpdateSessionFile(string path, string exePath, int pid, string sessionName, bool starting)
         {
+            // Leave time for PresentMon to start within the parent's ten-second wait.
+            var timer = Stopwatch.StartNew();
+            int RemainingMs() => 5000 - (int)timer.ElapsedMilliseconds;
             // Keep the ownership check and replacement/deletion together across workers.
             using var gate = new Mutex(false, @"Global\Untweak_VerifySessionFile");
             try
             {
-                if (!gate.WaitOne(10000)) throw new TimeoutException("Verify session file is busy.");
+                if (!gate.WaitOne(starting ? 5000 : 10000)) throw new TimeoutException("Verify session file is busy.");
             }
             catch (AbandonedMutexException) { }
             try
             {
-                EnsureNotReparsePointIfExists(path);
-                string[]? previous = null;
-                try { previous = JsonFile.Read<string[]>(path); }
-                catch (System.Runtime.Serialization.SerializationException) { }
-                if (previous?.Length == 2 && int.TryParse(previous[0], NumberStyles.None, CultureInfo.InvariantCulture, out int oldPid))
-                {
-                    if (!starting && oldPid == pid)
-                        JsonFile.TryDelete(path);
-                    if (starting && IsValidSessionName(previous[1]) &&
-                        (previous[1] == "Untweak" || previous[1] == BuildSessionName(oldPid)) &&
-                        ShouldCleanupOldSession(oldPid, pid, IsAlive))
-                        TerminateSession(exePath, previous[1]);
-                }
-                if (starting)
-                {
-                    EnsureNotReparsePointIfExists(path);
-                    JsonFile.SaveAtomic(path, new[] { pid.ToString(CultureInfo.InvariantCulture), sessionName });
-                }
+                UpdateSessionRecords(path, pid, sessionName, starting, IsAlive, RemainingMs,
+                    (name, ms) => TerminateSession(exePath, name, ms));
             }
             finally { gate.ReleaseMutex(); }
+        }
+
+        internal static void UpdateSessionRecords(string path, int pid, string sessionName, bool starting,
+            Func<int, bool> isAlive, Func<int> remainingMs, Func<string, int, bool> terminate)
+        {
+            EnsureNotReparsePointIfExists(path);
+            object[] records;
+            try { records = JsonFile.Read<object[]>(path) ?? Array.Empty<object>(); }
+            catch (System.Runtime.Serialization.SerializationException) { records = Array.Empty<object>(); }
+
+            // Older versions stored one [pid, name] pair without an outer array.
+            if (records.Length == 2 && records[0] is string && records[1] is string) records = new object[] { records };
+            var remaining = new List<string[]>();
+            foreach (var record in records)
+            {
+                if (record is not object[] pair || pair.Length != 2 ||
+                    pair[0] is not string id || pair[1] is not string name ||
+                    !int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out int oldPid) ||
+                    oldPid <= 0 || oldPid == pid || !IsValidSessionName(name) ||
+                    (name != "Untweak" && name != BuildSessionName(oldPid))) continue;
+
+                if (starting && remainingMs() is > 0 and var ms &&
+                    ShouldCleanupOldSession(oldPid, pid, isAlive) && terminate(name, ms)) continue;
+                remaining.Add(new[] { id, name });
+            }
+            if (starting) remaining.Add(new[] { pid.ToString(CultureInfo.InvariantCulture), sessionName });
+
+            EnsureNotReparsePointIfExists(path);
+            if (remaining.Count == 0) JsonFile.TryDelete(path);
+            else JsonFile.SaveAtomic(path, remaining);
         }
 
         private static bool IsAlive(int pid)
@@ -476,7 +493,11 @@ namespace Untweak.Verify
             return TerminateSession(exePath, sessionName);
         }
 
-        internal static bool TerminateSession(string exePath, string sessionName)
+        internal static bool SessionCleared(int exitCode, string error) =>
+            // Redirected output can be single-byte or UTF-16LE without a BOM, with warnings before the error.
+            exitCode == 0 || exitCode == 7 && error.Replace("\0", "").Contains("no existing sessions found");
+
+        internal static bool TerminateSession(string exePath, string sessionName, int timeoutMs = 5000)
         {
             try
             {
@@ -484,12 +505,15 @@ namespace Untweak.Verify
                 {
                     FileName = exePath,
                     Arguments = $"--terminate_existing_session --session_name {sessionName}",
+                    RedirectStandardError = true,
+                    StandardErrorEncoding = Encoding.UTF8,
                     UseShellExecute = false,
                     CreateNoWindow = true,
                     WindowStyle = ProcessWindowStyle.Hidden
                 });
                 if (cleanup == null) return false;
-                if (cleanup.WaitForExit(5000)) return cleanup.ExitCode == 0;
+                if (cleanup.WaitForExit(timeoutMs))
+                    return SessionCleared(cleanup.ExitCode, cleanup.StandardError.ReadToEnd());
                 cleanup.Kill();
             }
             catch { }
@@ -569,7 +593,7 @@ namespace Untweak.Verify
         private StreamReader? _reader;
         private StreamWriter? _writer;
         private Process? _workerProcess;
-        private Task<int>? _inProcessTask;
+        private bool _targetSent;
         private CancellationTokenSource? _cts;
         private bool _canceledOrDisposed;
         private bool _terminalRaised;
@@ -583,7 +607,9 @@ namespace Untweak.Verify
         /// <param name="startWorker">Only for the self-check, to stand in for the UAC prompt.</param>
         public VerifySessionController(Func<ProcessStartInfo, Process?>? startWorker = null) => _startWorker = startWorker;
 
-        public async Task<StartWaitResult> StartAndWaitReadyAsync()
+        public Task<StartWaitResult> StartAndWaitReadyAsync() => StartAndWaitReadyAsync(null);
+
+        internal async Task<StartWaitResult> StartAndWaitReadyAsync(Func<string, Task<int>>? testWorker)
         {
             string pipeName = $"Untweak_Verify_{Guid.NewGuid():N}";
             var pipeSecurity = new PipeSecurity();
@@ -632,12 +658,15 @@ namespace Untweak.Verify
             }
 
             Task connectTask = pipe.WaitForConnectionAsync(cts.Token);
+            Task<int> worker;
 
             try
             {
-                if (_startWorker == null && SystemChecker.IsProcessElevated())
+                if (testWorker != null)
+                    worker = testWorker(pipeName);
+                else if (_startWorker == null && SystemChecker.IsProcessElevated())
                 {
-                    _inProcessTask = Task.Factory.StartNew(() =>
+                    worker = Task.Factory.StartNew(() =>
                     {
                         // Closing the app must not cut this off before PresentMon is stopped and its file deleted.
                         Thread.CurrentThread.IsBackground = false;
@@ -674,6 +703,11 @@ namespace Untweak.Verify
                         }
                         _workerProcess = proc;
                     }
+                    worker = Task.Run(() =>
+                    {
+                        proc.WaitForExit();
+                        return proc.ExitCode;
+                    });
                 }
             }
             catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
@@ -689,7 +723,7 @@ namespace Untweak.Verify
                 return StartWaitResult.Failed;
             }
 
-            if (!await WaitForConnectionOrExitAsync(connectTask).ConfigureAwait(false))
+            if (!await WaitForConnectionOrExitAsync(connectTask, worker).ConfigureAwait(false))
             {
                 CancelAndCleanup();
                 return StartWaitResult.Failed;
@@ -710,8 +744,17 @@ namespace Untweak.Verify
                 _writer = writer;
             }
 
-            return await ExpectAsync(reader, "READY", 20).ConfigureAwait(false)
-                ? StartWaitResult.Ready : StartWaitResult.Failed;
+            if (!await ExpectAsync(reader, "READY", 20).ConfigureAwait(false)) return StartWaitResult.Failed;
+            _ = WatchWorkerExitAsync(worker);
+            return StartWaitResult.Ready;
+        }
+
+        private async Task WatchWorkerExitAsync(Task<int> worker)
+        {
+            string error;
+            try { error = $"Verify worker exited before F11 (code {await worker.ConfigureAwait(false)})."; }
+            catch (Exception ex) { error = $"Verify worker failed before F11: {ex.Message}"; }
+            RaiseFaultedIfActive(error, beforeTargetOnly: true);
         }
 
         private async Task<bool> ExpectAsync(TextReader reader, string expected, int seconds)
@@ -735,16 +778,8 @@ namespace Untweak.Verify
         }
 
         /// <summary>Waits for whichever comes first: the worker connects (or canceling ends the wait), the worker ends, or 20 seconds pass.</summary>
-        private async Task<bool> WaitForConnectionOrExitAsync(Task connectTask)
+        private async Task<bool> WaitForConnectionOrExitAsync(Task connectTask, Task<int> worker)
         {
-            Process? proc;
-            lock (_sync) proc = _workerProcess;
-            Task<int> worker = _inProcessTask ?? Task.Run(() =>
-            {
-                proc!.WaitForExit();
-                return proc.ExitCode;
-            });
-
             await Task.WhenAny(connectTask, worker, Task.Delay(20000)).ConfigureAwait(false);
             if (connectTask.Status == TaskStatus.RanToCompletion)
                 return true;
@@ -768,11 +803,14 @@ namespace Untweak.Verify
             CancellationToken ct;
             lock (_sync)
             {
+                if (_terminalRaised || _targetSent) return false;
                 if (_canceledOrDisposed || _pipe == null || !_pipe.IsConnected || _writer == null || _reader == null)
                 {
                     LastError = "Verify session is not connected.";
                     return false;
                 }
+                // From here the STARTED and result readers own disconnect handling.
+                _targetSent = true;
                 writer = _writer;
                 reader = _reader;
                 ct = _cts?.Token ?? CancellationToken.None;
@@ -849,11 +887,11 @@ namespace Untweak.Verify
             Completed?.Invoke(metrics);
         }
 
-        private void RaiseFaultedIfActive(string error)
+        private void RaiseFaultedIfActive(string error, bool beforeTargetOnly = false)
         {
             lock (_sync)
             {
-                if (_canceledOrDisposed || _terminalRaised)
+                if (_canceledOrDisposed || _terminalRaised || (beforeTargetOnly && _targetSent))
                     return;
                 _terminalRaised = true;
                 LastError = error;

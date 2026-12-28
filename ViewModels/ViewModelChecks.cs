@@ -30,7 +30,12 @@ namespace Untweak.ViewModels
             public string? LastError { get; private set; }
             public string? LastUri { get; private set; }
             public IReadOnlyList<TweakOperationLog> LastLogs { get; private set; } = Array.Empty<TweakOperationLog>();
-            public bool Confirm(string title, string body, string confirmText) => false;
+            public int ConfirmCount { get; private set; }
+            public bool Confirm(string title, string body, string confirmText)
+            {
+                ConfirmCount++;
+                return false;
+            }
             public void ShowError(string title, string message) => LastError = message;
             public void ShowLog(IReadOnlyList<TweakOperationLog> logs) => LastLogs = logs;
             public int AboutCount { get; private set; }
@@ -47,6 +52,7 @@ namespace Untweak.ViewModels
             CheckMixedValues(check);
             CheckGpuKinds(check);
             CheckAmdCleanup(check);
+            CheckAmdScalingOff(check);
             CheckVerifyPage(check);
             CheckOutdatedResults(check);
             CheckMessages(check);
@@ -54,12 +60,60 @@ namespace Untweak.ViewModels
             CheckFeedback(check);
             CheckInsufficientData(check);
             CheckCancelWhileStarting(check);
+            CheckRestoreDuringTest(check);
             CheckTestFailure(check);
             CheckReadFailure(check);
             CheckFocusTarget(check);
             CheckStatusRowLayout(check);
             CheckPendingTileFits(check);
+            CheckNavLabelFits(check);
+            CheckStateWording(check);
             CheckAbout(check);
+        }
+
+        private static void CheckNavLabelFits(Action<string, bool, string> check)
+        {
+            // The longest label, in bold and with a two-digit badge
+            double WidthOf(bool compact)
+            {
+                var button = new RadioButton
+                {
+                    DataContext = new MainViewModel(new SilentDialogs()) { IsCompactLayout = compact },
+                    Style = (Style)Application.Current.Resources["SidebarNavButton"],
+                    FontFamily = (FontFamily)Application.Current.Resources["AppFont"], // This and the formatting mode come from the window
+                    Content = Text("zh-CN", "NavWindows"),
+                    Tag = "88",
+                    IsChecked = true
+                };
+                TextOptions.SetTextFormattingMode(button, TextFormattingMode.Display);
+                button.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                return button.DesiredSize.Width;
+            }
+            // Narrowest sidebar minus its side margins: the smallest window, and a window just above the compact limit
+            double compactWidth = WidthOf(true), standardWidth = WidthOf(false);
+            check("Window.NavLabelFits", compactWidth <= 142 && standardWidth <= 145, $"compact={compactWidth}/142 standard={standardWidth}/145");
+        }
+
+        private static void CheckStateWording(Action<string, bool, string> check)
+        {
+            string DndLink(int build) => NewMain(new SystemProfile { OsBuild = build }, new List<TweakDescriptor>()).WindowsPage.HeaderLinkText;
+            string Hvci(bool enabled)
+            {
+                var profile = new SystemProfile { HvciEnabled = enabled };
+                profile.Checks.Add(new CheckItem { Id = "security" });
+                var page = NewMain(profile, new List<TweakDescriptor>()).CheckPage;
+                page.BottomItems.Single().SelectCommand.Execute(null);
+                return page.Detail.Rows.Single(row => row.Key == Loc.Get("HomeDetailHvci")).Value;
+            }
+            bool InBothLanguages(params string[] keys) =>
+                new[] { "zh-CN", "en-US" }.All(language => keys.All(key => !string.IsNullOrEmpty(Text(language, key))));
+
+            string win10 = DndLink(19045), win11 = DndLink(SystemProfile.Windows11Build);
+            check("TweaksPage.DndLinkText", win10 == Loc.Get("BtnOpenDndWin10") && win11 == Loc.Get("BtnOpenDnd") &&
+                InBothLanguages("BtnOpenDnd", "BtnOpenDndWin10"), $"win10={win10} win11={win11}");
+            string on = Hvci(true), off = Hvci(false);
+            check("CheckPage.HvciConfigured", on == Loc.Get("HomeHvciConfiguredOn") && off == Loc.Get("HomeHvciConfiguredOff") &&
+                InBothLanguages("HomeHvciConfiguredOn", "HomeHvciConfiguredOff"), $"on={on} off={off}");
         }
 
         private static void CheckAbout(Action<string, bool, string> check)
@@ -470,6 +524,24 @@ namespace Untweak.ViewModels
             check("GpuPage.AmdCleanupOff", blocked && allowed && kept && dropped, $"blocked={blocked} allowed={allowed} kept={kept} dropped={dropped}");
         }
 
+        private static void CheckAmdScalingOff(Action<string, bool, string> check)
+        {
+            var main = NewMain(new SystemProfile(), new List<TweakDescriptor> { Tweak(GpuTweaks.IdAmdScaling, TweakControlKind.Select, "off", "", "0", "1", "2") });
+            var page = main.GpuPage;
+            var item = page.Items[0];
+            string off = Loc.Get("OptAmdGpuScalingOff");
+            bool Untouched() => item.SelectedValue == "off" && item.DisplayValue == off && !item.IsDirty && page.DirtyCount == 0 && main.GpuBadge == null &&
+                item.Options.Count == 3 && item.Options.All(o => !o.IsSelected);
+
+            bool shown = Untouched() && new[] { "zh-CN", "en-US" }.All(language => !string.IsNullOrEmpty(Text(language, "OptAmdGpuScalingOff")));
+            item.Options[0].SelectCommand.Execute(null);
+            bool picked = item.SelectedValue == "0" && item.IsDirty && item.Options[0].IsSelected && item.CurrentText == off &&
+                page.DirtyCount == 1 && main.GpuBadge == "1";
+            page.DiscardCommand.Execute(null);
+            bool discarded = Untouched();
+            check("GpuPage.AmdScalingOff", shown && picked && discarded, $"shown={shown} picked={picked} discarded={discarded}");
+        }
+
         private static void CheckVerifyPage(Action<string, bool, string> check)
         {
             var store = new VerifyStoreState();
@@ -672,6 +744,28 @@ namespace Untweak.ViewModels
             WaitFor(page.Flow.StartAsync());
             bool told = page.Warning == Loc.Get("VerifyUacCanceledWarn") && page.CanStart;
             check("VerifyPage.UacCanceled", told, $"told={told}");
+        }
+
+        private static void CheckRestoreDuringTest(Action<string, bool, string> check)
+        {
+            var main = NewMain(new SystemProfile(), new List<TweakDescriptor>());
+            var dialogs = (SilentDialogs)main.Dialogs;
+            var flow = main.VerifyPage.Flow;
+            using var answer = new ManualResetEventSlim();
+            flow.StartWorker = _ =>
+            {
+                answer.Wait(5000);
+                throw new Win32Exception(1223);
+            };
+            var start = flow.StartAsync();
+            WaitFor(main.RestoreAllAsync(page: null));
+            bool blocked = main.VerifyPage.IsTestActive && dialogs.ConfirmCount == 0 && dialogs.LastError == Loc.Get("VerifyTestInProgress");
+            flow.Cancel();
+            WaitFor(main.RestoreAllAsync(page: null)); // The question is answered with No, so nothing is restored
+            bool asked = dialogs.ConfirmCount == 1;
+            answer.Set();
+            WaitFor(start);
+            check("Pages.RestoreDuringTest", blocked && asked, $"blockedWithoutQuestion={blocked} askedAfterCancel={asked}");
         }
 
         private static void CheckTestFailure(Action<string, bool, string> check)

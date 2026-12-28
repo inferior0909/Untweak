@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Style="{StaticResource DialogWindow}"
         Title="{DynamicResource LicenseTitle}"
-        Width="600" Height="460"
+        Width="640" Height="460"
         MinWidth="400" MinHeight="320"
         ResizeMode="CanResize">
     <DockPanel Margin="20">

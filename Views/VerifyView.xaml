@@ -124,7 +124,7 @@
                             <TextBlock Text="{Binding OutdatedNote}" Visibility="{Binding OutdatedNote, Converter={StaticResource Show}}" />
                             <TextBlock Visibility="{Binding ShowChangedWarning, Converter={StaticResource Show}}"><Run Text="{Binding ChangedWarningStart, Mode=OneWay}" /><Run Text="{DynamicResource BtnRestoreAll}" FontWeight="Bold" /><Run Text="{DynamicResource VerifyChangedWarnPost}" /></TextBlock>
                             <TextBlock Text="{Binding FirstLine}" />
-                            <TextBlock><Run Text="{DynamicResource VerifyBeforeLine2Pre}" /><Run Text="{DynamicResource BtnStartTest}" FontWeight="Bold" /><Run Text="{DynamicResource VerifyBeforeLine2Mid}" /><Run Text="{DynamicResource VerifyBeforeLine2Bold2}" FontWeight="Bold" /><Run Text="{DynamicResource VerifyBeforeLine2Post}" /></TextBlock>
+                            <TextBlock><Run Text="{DynamicResource VerifyBeforeLine2Pre}" /><Run Text="{DynamicResource BtnStartTest}" FontWeight="Bold" /><Run Text="{DynamicResource VerifyBeforeLine2Mid}" /><Run Text="F11" FontWeight="Bold" /><Run Text="{DynamicResource VerifyBeforeLine2Post}" /></TextBlock>
                             <TextBlock Text="{DynamicResource VerifyLine3}" />
                             <TextBlock Text="{Binding SameDisplayNote}" FontSize="17" LineHeight="26" Foreground="{DynamicResource warn}" Margin="0,8,0,0"
                                        Visibility="{Binding SameDisplayNote, Converter={StaticResource Show}}" />

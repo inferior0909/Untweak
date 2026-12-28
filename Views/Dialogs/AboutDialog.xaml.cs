@@ -1,3 +1,4 @@
+using System;
 using System.Reflection;
 using System.Windows;
 using Untweak.Localization;
@@ -20,6 +21,16 @@ namespace Untweak.Views.Dialogs
             _dialogs = dialogs;
             Logo.Source = AppIcon.GetFrame(128);
             VersionText.Text = AboutVersion;
+        }
+
+        protected override void OnSourceInitialized(EventArgs e)
+        {
+            base.OnSourceInitialized(e);
+            const double gap = 20;
+            var screen = MainWindow.WorkAreaOf(this, out _);
+            MaxHeight = Math.Max(320, screen.Height - 2 * gap);
+            // WPF centered it at its full height, which can put the close button above the top of a small screen
+            Top = Math.Max(Top, screen.Top + gap);
         }
 
         private void ProjectHome_Click(object sender, RoutedEventArgs e) => _dialogs.OpenUri(ProjectHomeUrl);

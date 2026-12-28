@@ -20,6 +20,7 @@ namespace Untweak.Views
         {
             var list = (ListBox)sender;
             if (list.SelectedItem == null) return;
+            DetailScroll.ScrollToTop();
             // After the layout: the page may only just have become visible, and the card may still show a scroll bar the previous item needed
             Dispatcher.BeginInvoke(new Action(() =>
             {
@@ -31,6 +32,19 @@ namespace Untweak.Views
             var duration = TimeSpan.FromMilliseconds(150);
             DetailBody.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, duration));
             DetailBody.RenderTransform.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(6, 0, duration));
+        }
+
+        private void FpsBox_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+        {
+            if (!(bool)e.NewValue) return;
+            var box = (TextBox)sender;
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                // Picking "Custom" leaves the focus on that option. If it is elsewhere, the box came with another item or page.
+                if (!box.IsVisible || !DetailBody.IsKeyboardFocusWithin) return;
+                box.Focus();
+                box.CaretIndex = box.Text.Length;
+            }), DispatcherPriority.Input);
         }
 
         private void FpsBox_PreviewTextInput(object sender, TextCompositionEventArgs e) => e.Handled = !IsDigits(e.Text);
