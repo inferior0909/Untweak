@@ -228,11 +228,10 @@ namespace Untweak.Tweaks.Gpu
             }, tweakId == GpuTweaks.IdAmdFreeSync ? 9 : 12) && remaining.Count == 0;
         }
 
-        public List<AmdAdlxGroupBackup> CaptureAllGpuGroups()
+        public List<AmdAdlxGroupBackup> CaptureAllGpuGroups(bool includeAll = false)
         {
             LastProblem = string.Empty;
             var result = new List<AmdAdlxGroupBackup>();
-            int discrete = 0;
             bool complete = ForEachGpu((s3d, s3d1, gpu) =>
             {
                 var b = new AmdAdlxGroupBackup();
@@ -263,11 +262,9 @@ namespace Untweak.Tweaks.Gpu
                     ReadFeature(s3d1, 17, IntPtr.Zero, ReadEnabled, out bool afmfSup, out bool afmfEn);
                     b.AfmfSupported = afmfSup; b.AfmfEnabled = afmfEn;
                 }
-                // The page shows the first card's values, so integrated graphics go last. IADLXGPUVtbl: 5=Type, where 2 is discrete
-                bool isDiscrete = IsOk(GetVtbl<GetIntDel>(gpu, 5)(gpu, out int type)) && type == 2;
-                result.Insert(isDiscrete ? discrete++ : result.Count, b);
+                result.Add(b);
                 return true;
-            });
+            }, includeAll: includeAll);
             if (!complete) result.Clear();
             return result;
         }
@@ -312,30 +309,9 @@ namespace Untweak.Tweaks.Gpu
             return ForEachGpu((s3d, _, gpu) =>
             {
                 ReadFeature(s3d, 7, gpu, ReadEnabled, out bool supported, out bool enabled);
-                if (!supported || !enabled) return SetIntIfSupported(s3d, 8, gpu, 6, mode);
-                if (!SetBoolIfSupported(s3d, 7, gpu, false)) return false;
-
-                bool applied = false;
-                try { return applied = SetIntIfSupported(s3d, 8, gpu, 6, mode); }
-                finally
-                {
-                    if (!applied)
-                    {
-                        string problem = LastProblem;
-                        bool restored;
-                        try { restored = SetBoolIfSupported(s3d, 7, gpu, true); }
-                        catch (InvalidOperationException) { restored = false; }
-                        LastProblem = FormatVsyncRollbackProblem(problem, restored);
-                    }
-                }
+                return (!supported || !enabled || SetBoolIfSupported(s3d, 7, gpu, false))
+                    && SetIntIfSupported(s3d, 8, gpu, 6, mode);
             }, 8);
-        }
-
-        internal static string FormatVsyncRollbackProblem(string problem, bool restored)
-        {
-            if (restored) return problem;
-            const string warning = "(Enhanced Sync rollback failed; restore from backup)";
-            return string.IsNullOrEmpty(problem) ? warning : problem + " " + warning;
         }
 
         public bool ApplyFrtc(bool enable, int fps)
@@ -406,10 +382,11 @@ namespace Untweak.Tweaks.Gpu
                 switch (tweakId)
                 {
                     case GpuTweaks.IdAmdAntiLag:
-                        if (b.AntiLagEnabled && b.ChillSupported && !RestoreChill(s3d, gpu, b)) return false;
-                        return SetBoolIfSupported(s3d, 3, gpu, b.AntiLagEnabled)
-                            && (b.AntiLagEnabled || !b.ChillSupported || RestoreChill(s3d, gpu, b))
-                            && (restoreBoost?.Contains(uid) != true || RestoreBoost(s3d, gpu, b));
+                        if (b.AntiLagEnabled && b.ChillSupported) ok &= RestoreChill(s3d, gpu, b);
+                        ok &= SetBoolIfSupported(s3d, 3, gpu, b.AntiLagEnabled);
+                        if (!b.AntiLagEnabled && b.ChillSupported) ok &= RestoreChill(s3d, gpu, b);
+                        if (restoreBoost?.Contains(uid) == true) ok &= RestoreBoost(s3d, gpu, b);
+                        break;
                     case GpuTweaks.IdAmdCleanup:
                         if (b.BoostSupported) ok &= RestoreBoost(s3d, gpu, b);
                         if (b.RsrSupported) ok &= SetBoolIfSupported(s3d, 14, IntPtr.Zero, b.RsrEnabled);
@@ -432,7 +409,14 @@ namespace Untweak.Tweaks.Gpu
                         return SetIntIfSupported(s3d, 13, gpu, 6, b.TessMode);
                 }
                 return ok;
-            }) && remaining.Count == 0;
+            }, includeAll: true) && remaining.Count == 0;
+        }
+
+        internal static bool[] SelectGpus(params int[] types)
+        {
+            // ADLX: 1 = integrated, 2 = discrete. Games use the discrete card, so integrated graphics beside it are left alone.
+            bool all = types.Length == 1 || Array.TrueForAll(types, t => t == 1);
+            return Array.ConvertAll(types, t => all || t == 2);
         }
 
         /// <summary>
@@ -487,7 +471,7 @@ namespace Untweak.Tweaks.Gpu
         }
 
         /// <summary>Same rules as <see cref="ForEachDisplay"/>, for graphics cards.</summary>
-        private bool ForEachGpu(Func<IntPtr, IntPtr, IntPtr, bool> action, int featureSlot = 0)
+        private bool ForEachGpu(Func<IntPtr, IntPtr, IntPtr, bool> action, int featureSlot = 0, bool includeAll = false)
         {
             IntPtr gpus = IntPtr.Zero;
             IntPtr s3d = IntPtr.Zero;
@@ -501,10 +485,28 @@ namespace Untweak.Tweaks.Gpu
 
                 uint count = GetVtbl<ListSizeDel>(gpus, 3)(gpus);
                 if (count == 0) Note("no graphics cards");
+                bool[]? selected = null;
+                if (!includeAll && count > 1)
+                {
+                    var types = new int[count];
+                    for (uint i = 0; i < count; i++)
+                    {
+                        IntPtr gpu = IntPtr.Zero;
+                        try
+                        {
+                            if (Failed(GetVtbl<ListAtDel>(gpus, ListAt)(gpus, i, out gpu), gpu, "graphics card")) return false;
+                            if (IsOk(GetVtbl<GetIntDel>(gpu, 5)(gpu, out int type))) types[i] = type;
+                        }
+                        finally { SafeRelease(ref gpu); }
+                    }
+                    selected = SelectGpus(types);
+                    if (!Array.Exists(selected, x => x)) { Note("cannot determine GPU types"); return false; }
+                }
                 int processed = 0;
                 bool allOk = true;
                 for (uint i = 0; i < count; i++)
                 {
+                    if (selected != null && !selected[i]) continue;
                     IntPtr gpu = IntPtr.Zero;
                     try
                     {
@@ -590,11 +592,17 @@ namespace Untweak.Tweaks.Gpu
         private bool SetNumber(IntPtr obj, int slot, int value, string call) =>
             Check(GetVtbl<SetIntDel>(obj, slot)(obj, value), $"{call}({value})");
 
+        private bool WriteFeature(IntPtr svc, int slot, IntPtr target, Func<IntPtr, bool> write, bool optional = false)
+        {
+            try { return WithFeature(svc, slot, target, write, optional); }
+            catch (InvalidOperationException ex) { Note(ex.Message); return false; }
+        }
+
         private bool SetBoolIfSupported(IntPtr svc, int slot, IntPtr target, bool enable, bool optional = false, int setSlot = 5) =>
-            WithFeature(svc, slot, target, obj => SetEnabled(obj, setSlot, enable, $"setting {slot}"), optional);
+            WriteFeature(svc, slot, target, obj => SetEnabled(obj, setSlot, enable, $"setting {slot}"), optional);
 
         private bool SetIntIfSupported(IntPtr svc, int slot, IntPtr target, int setSlot, int value) =>
-            WithFeature(svc, slot, target, obj => SetNumber(obj, setSlot, value, $"setting {slot} SetValue"));
+            WriteFeature(svc, slot, target, obj => SetNumber(obj, setSlot, value, $"setting {slot} SetValue"));
 
         private static void ReadChill(IntPtr s3d, IntPtr gpu, AmdAdlxGroupBackup b) =>
             WithFeature(s3d, 4, gpu, obj =>
@@ -607,7 +615,7 @@ namespace Untweak.Tweaks.Gpu
             });
 
         private bool RestoreChill(IntPtr s3d, IntPtr gpu, AmdAdlxGroupBackup b) =>
-            WithFeature(s3d, 4, gpu, obj =>
+            WriteFeature(s3d, 4, gpu, obj =>
                 SetEnabled(obj, ChillSetEnabled, b.ChillEnabled, "Chill") &&
                 (!b.ChillEnabled || ((b.ChillMinFps <= 0 || SetNumber(obj, 9, b.ChillMinFps, "Chill SetMinFPS")) &&
                                      (b.ChillMaxFps <= 0 || SetNumber(obj, 10, b.ChillMaxFps, "Chill SetMaxFPS")))));
@@ -622,7 +630,7 @@ namespace Untweak.Tweaks.Gpu
             });
 
         private bool RestoreBoost(IntPtr s3d, IntPtr gpu, AmdAdlxGroupBackup b) =>
-            WithFeature(s3d, 5, gpu, obj =>
+            WriteFeature(s3d, 5, gpu, obj =>
                 SetEnabled(obj, BoostSetEnabled, b.BoostEnabled, "Boost") &&
                 (!b.BoostEnabled || b.BoostResolution <= 0 || SetNumber(obj, 8, b.BoostResolution, "Boost SetResolution")));
 

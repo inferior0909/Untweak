@@ -149,7 +149,7 @@ namespace Untweak.Tweaks.Gpu
                     new SelectOption("app", "OptAppControlled"),
                     new SelectOption("highest", "OptNvHzHighest")));
 
-                list.Add(TweakDescriptor.Create(IdNvScaling, TweakControlKind.Select, "GroupGpuQuality", "TwNvScalingTitle", "TwNvScalingHelp",
+                list.Add(TweakDescriptor.Create(IdNvScaling, TweakControlKind.Select, "GroupGpuQuality", "TwScalingTitle", "TwNvScalingHelp",
                     "", "",
                     new SelectOption("aspect", "OptNvScalingAspect"),
                     new SelectOption("none", "OptNvScalingNone"),
@@ -167,7 +167,7 @@ namespace Untweak.Tweaks.Gpu
                     Item(id).LockReasonKey = "LockReasonNvScalingDriver";
                 }
 
-                list.Add(TweakDescriptor.Create(IdNvAnisotropic, TweakControlKind.Select, "GroupGpuQuality", "TwNvAnisoTitle", "TwNvAnisoHelp",
+                list.Add(TweakDescriptor.Create(IdNvAnisotropic, TweakControlKind.Select, "GroupGpuQuality", "TwAnisoTitle", "TwAnisoHelp",
                     "app", "app",
                     new SelectOption("app", "OptAppControlled"),
                     new SelectOption("off", "OptOffShort"),
@@ -306,13 +306,13 @@ namespace Untweak.Tweaks.Gpu
             list.Add(TweakDescriptor.Create(IdAmdEnhancedSync, TweakControlKind.Toggle, "GroupGpuSync", "TwAmdEnhancedSyncTitle", "TwAmdEnhancedSyncHelp",
                 "false", "false"));
 
-            list.Add(TweakDescriptor.Create(IdAmdScaling, TweakControlKind.Select, "GroupGpuQuality", "TwAmdScalingTitle", "TwAmdScalingHelp",
+            list.Add(TweakDescriptor.Create(IdAmdScaling, TweakControlKind.Select, "GroupGpuQuality", "TwScalingTitle", "TwAmdScalingHelp",
                 "", "",
                 new SelectOption("0", "OptAmdScalingAspect"),
                 new SelectOption("1", "OptAmdScalingFull"),
                 new SelectOption("2", "OptAmdScalingCenter")));
 
-            list.Add(TweakDescriptor.Create(IdAmdAnisotropic, TweakControlKind.Select, "GroupGpuQuality", "TwAmdAnisoTitle", "TwAmdAnisoHelp",
+            list.Add(TweakDescriptor.Create(IdAmdAnisotropic, TweakControlKind.Select, "GroupGpuQuality", "TwAnisoTitle", "TwAnisoHelp",
                 "app", "app",
                 new SelectOption("app", "OptUseApp"),
                 new SelectOption("2", "", "2x"),
@@ -527,7 +527,7 @@ namespace Untweak.Tweaks.Gpu
             return Fail(id, "Unknown GPU tweak: " + id);
         }
 
-        internal static TweakBackupRecord Capture(string id, NvidiaDrs? drs, AmdAdlx? adlx)
+        internal static TweakBackupRecord Capture(string id, NvidiaDrs? drs, AmdAdlx? adlx, bool includeAll = false)
         {
             if (IsAmdId(id))
             {
@@ -539,7 +539,7 @@ namespace Untweak.Tweaks.Gpu
                         throw new InvalidOperationException("Cannot read AMD display settings.");
                     return new TweakBackupRecord { AmdDisplays = displays };
                 }
-                var groups = adlx.CaptureAllGpuGroups();
+                var groups = adlx.CaptureAllGpuGroups(includeAll);
                 if (!groups.Exists(g => AmdAdlx.HasSetting(g, id))) throw new InvalidOperationException("Cannot read AMD graphics settings.");
                 return new TweakBackupRecord { AmdGroups = groups, AntiLagLeavesBoost = id == IdAmdAntiLag };
             }
@@ -922,7 +922,7 @@ namespace Untweak.Tweaks.Gpu
             var targets = LegacyBoostTargets(id, rec);
             if (targets.Count > 0)
             {
-                var current = adlx.CaptureAllGpuGroups();
+                var current = adlx.CaptureAllGpuGroups(includeAll: true);
                 foreach (var b in targets)
                 {
                     var g = current.Find(x => x.GpuUniqueId == b.GpuUniqueId);
@@ -944,7 +944,7 @@ namespace Untweak.Tweaks.Gpu
         private static TweakOperationLog VerifyAmd(string id, AmdAdlx adlx, bool zh, string target, TweakBackupRecord? original, string? backupPath, List<int>? checkBoost = null)
         {
             TweakBackupRecord actual;
-            try { actual = Capture(id, null, adlx); }
+            try { actual = Capture(id, null, adlx, includeAll: original != null); }
             catch (InvalidOperationException ex)
             {
                 return Fail(id, (zh ? "无法读回 AMD 设置，已保留备份。" : "Cannot verify AMD settings. Backup kept. ")
@@ -1037,7 +1037,8 @@ namespace Untweak.Tweaks.Gpu
 
         private static TweakOperationLog ApplyAmd(string id, string targetValue, bool zh, string? backupPath)
         {
-            if (id == IdAmdCleanup && !string.Equals(targetValue, "true", StringComparison.OrdinalIgnoreCase))
+            bool on = string.Equals(targetValue, "true", StringComparison.OrdinalIgnoreCase);
+            if (id == IdAmdCleanup && !on)
             {
                 var rec = BackupStore.GetRecord(id, backupPath);
                 if (rec != null && HasCleanupBackup(rec)) return RestoreAmd(id, rec, zh, backupPath);
@@ -1049,8 +1050,8 @@ namespace Untweak.Tweaks.Gpu
             if (adlx == null)
                 return AmdOpenFailed(id, zh);
 
-            BackupStore.EnsureSaved(id, () => Capture(id, null, adlx), backupPath);
-            bool on = string.Equals(targetValue, "true", StringComparison.OrdinalIgnoreCase);
+            var before = Capture(id, null, adlx);
+            BackupStore.EnsureSaved(id, () => before, backupPath);
             bool isNumber = int.TryParse(targetValue, out int number) && number >= 0;
             bool ok = id switch
             {
@@ -1067,8 +1068,23 @@ namespace Untweak.Tweaks.Gpu
                 _ => false
             };
 
-            if (!ok) return Fail(id, (zh ? "AMD 设置应用失败。" : "AMD apply failed. ") + adlx.LastProblem);
-            return VerifyAmd(id, adlx, zh, targetValue, null, backupPath);
+            var result = ok ? VerifyAmd(id, adlx, zh, targetValue, null, backupPath)
+                : Fail(id, (zh ? "AMD 设置应用失败。" : "AMD apply failed. ") + adlx.LastProblem);
+            return RollbackAmd(result, zh, () =>
+            {
+                bool restored = IsAmdDisplayId(id) ? adlx.RestoreDisplays(before.AmdDisplays!, id)
+                    : adlx.RestoreGroups(before.AmdGroups, id);
+                return restored && AmdRestoreMatches(id, before, Capture(id, null, adlx));
+            });
+        }
+
+        internal static TweakOperationLog RollbackAmd(TweakOperationLog result, bool zh, Func<bool> restore)
+        {
+            if (result.Success) return result;
+            try { if (restore()) return result; }
+            catch (InvalidOperationException) { }
+            result.Message += zh ? " 自动退回失败，请从备份还原。" : " Rollback failed. Restore from backup.";
+            return result;
         }
     }
 }

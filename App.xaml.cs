@@ -328,10 +328,16 @@ namespace Untweak
             check("Worker.SingleFailure", userRan && !partial.Success && partial.Logs.Count == 2 &&
                 partial.Logs.Exists(l => l.Success && l.TweakId == WindowsTweaks.IdMouseSpeed), "continue after one failure");
 
-            const string rollbackWarning = "(Enhanced Sync rollback failed; restore from backup)";
-            check("Amd.VsyncRollback", AmdAdlx.FormatVsyncRollbackProblem("error", true) == "error" &&
-                AmdAdlx.FormatVsyncRollbackProblem("error", false) == "error " + rollbackWarning &&
-                AmdAdlx.FormatVsyncRollbackProblem("", false) == rollbackWarning, "preserve error and report failed rollback");
+            check("Amd.GpuSelection",
+                AmdAdlx.SelectGpus(1, 2, 2, 0).SequenceEqual(new[] { false, true, true, false }) &&
+                AmdAdlx.SelectGpus(1, 1).All(x => x) && AmdAdlx.SelectGpus(0)[0] &&
+                !AmdAdlx.SelectGpus(1, 0).Any(x => x), "prefer discrete GPUs");
+            int restoredValue = 2;
+            var failed = TweakOperationLog.Fail(GpuTweaks.IdAmdScaling, "write failed");
+            GpuTweaks.RollbackAmd(failed, false, () => { restoredValue = 1; return true; });
+            check("Amd.Rollback", restoredValue == 1 && !failed.Success && failed.Message == "write failed", "restore pre-write value");
+            GpuTweaks.RollbackAmd(failed, false, () => false);
+            check("Amd.RollbackFailed", failed.Message == "write failed Rollback failed. Restore from backup.", "keep original error");
             TweakDescriptor Item(string id) => items.First(t => t.Id == id);
             var sync = Item(GpuTweaks.IdAmdFreeSync);
             var scaling = Item(GpuTweaks.IdAmdScaling);
