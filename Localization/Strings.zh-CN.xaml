@@ -37,7 +37,6 @@
     <sys:String x:Key="BtnOpenSettings">打开设置</sys:String>
     <sys:String x:Key="BtnViewSettings">查看设置</sys:String>
     <sys:String x:Key="BtnGoAdjust">去调整</sys:String>
-    <sys:String x:Key="BtnEnableTrim">开启 TRIM</sys:String>
     <sys:String x:Key="BtnEnabling">正在开启…</sys:String>
     <sys:String x:Key="BtnLog">操作记录</sys:String>
     <sys:String x:Key="BtnOk">确定</sys:String>
@@ -147,7 +146,7 @@
     <sys:String x:Key="HomeActionEnableVrr">开启可变刷新率</sys:String>
     <sys:String x:Key="HomeActionChangePower">更换电源计划</sys:String>
     <sys:String x:Key="HomeActionRaiseHz">调高刷新率</sys:String>
-    <sys:String x:Key="HomeActionEnableRebar">开启 Resizable BAR</sys:String>
+    <sys:String x:Key="HomeActionEnableRebar">开启 ReBAR</sys:String>
     <sys:String x:Key="HomeActionAddRam">加一根内存</sys:String>
     <sys:String x:Key="HomeActionUpgradeWin11">升级 Windows 11</sys:String>
     <sys:String x:Key="HomeActionDisableMouseAccel">关闭鼠标加速</sys:String>
@@ -374,14 +373,14 @@
     <sys:String x:Key="TwNvPrefHzTitle">首选刷新率</sys:String>
     <sys:String x:Key="TwNvPrefHzHelp">让全屏游戏自动跑在显示器支持的最高刷新率。</sys:String>
 
-    <sys:String x:Key="TwNvScalingTitle">缩放模式</sys:String>
+    <sys:String x:Key="TwScalingTitle">缩放模式</sys:String>
     <sys:String x:Key="TwNvScalingHelp" xml:space="preserve">「纵横比」按原比例放大，只留两边或上下黑边（4:3 标准黑边选这个）。&#10;「无缩放」不放大，按原像素居中显示，四周全留黑框（低分辨率会缩成一小块）。&#10;「全屏幕」强制拉伸铺满屏幕，适合 4:3 拉伸玩法。&#10;「整数缩放」按整数倍放大低分辨率画面，像素不发糊，适合像素风或复古游戏。</sys:String>
 
     <sys:String x:Key="TwNvScalingDeviceTitle">缩放设备</sys:String>
     <sys:String x:Key="TwNvScalingDeviceHelp" xml:space="preserve">用原生分辨率玩游戏时不会触发缩放，「GPU」和「显示器」延迟完全一样。&#10;玩 4:3 拉伸、低分辨率或整数缩放时，推荐选「GPU」：显卡缩放延迟不到 1 毫秒，可避开显示器较慢的内置缩放芯片。&#10;「覆盖由游戏和程序设置的缩放模式」默认不勾选；只有 4:3 拉伸或黑边被游戏强行改回时再勾选。</sys:String>
 
-    <sys:String x:Key="TwNvAnisoTitle">各向异性过滤</sys:String>
-    <sys:String x:Key="TwNvAnisoHelp">提升远处地面、墙面等倾斜纹理的清晰度，倍数越高，显卡占用越高。游戏内有该选项时，建议在游戏内设置。</sys:String>
+    <sys:String x:Key="TwAnisoTitle">各向异性过滤</sys:String>
+    <sys:String x:Key="TwAnisoHelp">提升远处地面、墙面等倾斜纹理的清晰度，倍数越高，显卡占用越高。游戏内有该选项时，建议在游戏内设置。</sys:String>
 
     <sys:String x:Key="TwNvTexTitle">纹理过滤 - 质量</sys:String>
     <sys:String x:Key="TwNvTexHelp" xml:space="preserve">「高质量」画质最好，显卡占用也最高。&#10;「质量」画质接近「高质量」，显卡占用更低。&#10;「性能」画质略有下降，换取少量帧率。&#10;「高性能」帧率最高，但增幅仍然很小，远处画面容易发糊或闪烁。&#10;另外三项（三线性优化、各向异性采样优化、负 LOD 偏移）保持默认即可；开启 DLSS 时切勿把负 LOD 偏移改成「锁定」，否则游戏内的贴图会明显变糊。</sys:String>
@@ -423,11 +422,7 @@
     <sys:String x:Key="TwAmdEnhancedSyncTitle">Radeon Enhanced Sync</sys:String>
     <sys:String x:Key="TwAmdEnhancedSyncHelp">帧率接近或低于屏幕刷新率时容易产生卡顿，一般建议关闭。与「等待垂直刷新」互斥，不能在修改「等待垂直刷新」的同时开启此项。</sys:String>
 
-    <sys:String x:Key="TwAmdScalingTitle">缩放模式</sys:String>
     <sys:String x:Key="TwAmdScalingHelp">「全屏」就是拉伸，「保持纵横比」就是两边留黑边，「居中」按原始尺寸显示。</sys:String>
-
-    <sys:String x:Key="TwAmdAnisoTitle">各向异性过滤</sys:String>
-    <sys:String x:Key="TwAmdAnisoHelp">提升远处地面、墙面等倾斜纹理的清晰度，倍数越高，显卡占用越高。游戏内有该选项时，建议在游戏内设置。</sys:String>
 
     <sys:String x:Key="TwAmdMlaaTitle">形态抗锯齿</sys:String>
     <sys:String x:Key="TwAmdMlaaHelp">减少画面边缘的锯齿，但会降低整体清晰度，影响辨认远处目标。</sys:String>

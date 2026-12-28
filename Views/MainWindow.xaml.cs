@@ -55,8 +55,8 @@ namespace Untweak.Views
             UpdateLogoFrame(newDpi);
         }
 
-        /// <summary>Enlarging a small picture on a scaled screen would blur the logo.</summary>
-        private void UpdateLogoFrame(DpiScale dpi) => Logo.Source = AppIcon.GetFrame((int)Math.Ceiling(Logo.Width * dpi.DpiScaleX));
+        /// <summary>Enlarging a small picture on a scaled screen would blur the logo. Pictures under 32 px have narrower borders, which would break its left alignment.</summary>
+        private void UpdateLogoFrame(DpiScale dpi) => Logo.Source = AppIcon.GetFrame(Math.Max(32, (int)Math.Ceiling(Logo.Width * dpi.DpiScaleX)));
 
         /// <summary>The part of the window's screen that the taskbar leaves free. That screen can be another size and scaling than the main one.</summary>
         internal static Rect WorkAreaOf(Window window, out double scale)

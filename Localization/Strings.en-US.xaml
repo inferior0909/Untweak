@@ -37,7 +37,6 @@
     <sys:String x:Key="BtnOpenSettings">Open Settings</sys:String>
     <sys:String x:Key="BtnViewSettings">View Settings</sys:String>
     <sys:String x:Key="BtnGoAdjust">Adjust</sys:String>
-    <sys:String x:Key="BtnEnableTrim">Enable TRIM</sys:String>
     <sys:String x:Key="BtnEnabling">Enabling…</sys:String>
     <sys:String x:Key="BtnLog">Log</sys:String>
     <sys:String x:Key="BtnOk">OK</sys:String>
@@ -374,14 +373,14 @@
     <sys:String x:Key="TwNvPrefHzTitle">Preferred Refresh Rate</sys:String>
     <sys:String x:Key="TwNvPrefHzHelp">Automatically runs fullscreen games at your monitor's highest supported refresh rate.</sys:String>
 
-    <sys:String x:Key="TwNvScalingTitle">Scaling Mode</sys:String>
+    <sys:String x:Key="TwScalingTitle">Scaling Mode</sys:String>
     <sys:String x:Key="TwNvScalingHelp" xml:space="preserve">"Aspect Ratio" scales proportionally with black bars only on the sides or top/bottom (choose this for standard 4:3 black bars).&#10;"No Scaling" centers raw pixels without scaling, leaving black borders on all four sides (low resolutions appear as a small box).&#10;"Full-screen" stretches the image to fill the display (for 4:3 stretched).&#10;"Integer Scaling" scales low-res images by exact multiples without blur, ideal for pixel-art or retro games.</sys:String>
 
     <sys:String x:Key="TwNvScalingDeviceTitle">Scaling Device</sys:String>
     <sys:String x:Key="TwNvScalingDeviceHelp" xml:space="preserve">At native resolution no scaling occurs, so GPU and Display have identical latency.&#10;For 4:3 stretched, low-res, or Integer Scaling, choose GPU: under 1 ms scaling latency that avoids slower monitor scalers.&#10;Leave "Override the scaling mode set by games and programs" unchecked by default; only check it if a game overrides your chosen scaling mode.</sys:String>
 
-    <sys:String x:Key="TwNvAnisoTitle">Anisotropic Filtering</sys:String>
-    <sys:String x:Key="TwNvAnisoHelp">Sharpens distant angled textures like ground and walls; higher levels use more GPU. Prefer setting this in-game when available.</sys:String>
+    <sys:String x:Key="TwAnisoTitle">Anisotropic Filtering</sys:String>
+    <sys:String x:Key="TwAnisoHelp">Sharpens distant angled textures like ground and walls; higher levels use more GPU. Prefer setting this in-game when available.</sys:String>
 
     <sys:String x:Key="TwNvTexTitle">Texture Filtering - Quality</sys:String>
     <sys:String x:Key="TwNvTexHelp" xml:space="preserve">"High Quality" looks best and uses the most GPU.&#10;"Quality" looks close to High Quality with lower GPU cost.&#10;"Performance" slightly lowers quality for a small FPS gain.&#10;"High Performance" gives the highest FPS, though still minimal, and distant textures can blur or shimmer.&#10;Keep the other three settings (Trilinear Optimization, Anisotropic Sample Optimization, Negative LOD Bias) at defaults; never set Negative LOD Bias to Clamp with DLSS, or in-game textures will blur noticeably.</sys:String>
@@ -423,11 +422,7 @@
     <sys:String x:Key="TwAmdEnhancedSyncTitle">Radeon Enhanced Sync</sys:String>
     <sys:String x:Key="TwAmdEnhancedSyncHelp">Can cause stutter near or below your monitor's refresh rate; best kept off. Mutually exclusive with Wait for Vertical Refresh; you cannot enable this while changing Wait for Vertical Refresh.</sys:String>
 
-    <sys:String x:Key="TwAmdScalingTitle">Scaling Mode</sys:String>
     <sys:String x:Key="TwAmdScalingHelp">"Full panel" stretches the image, "Preserve aspect ratio" keeps proportions with black bars, and "Center" shows the original size.</sys:String>
-
-    <sys:String x:Key="TwAmdAnisoTitle">Anisotropic Filtering</sys:String>
-    <sys:String x:Key="TwAmdAnisoHelp">Sharpens distant angled textures like ground and walls; higher levels use more GPU. Prefer setting this in-game when available.</sys:String>
 
     <sys:String x:Key="TwAmdMlaaTitle">Morphological Anti-Aliasing</sys:String>
     <sys:String x:Key="TwAmdMlaaHelp">Smooths jagged edges but softens the whole image, making distant targets harder to spot.</sys:String>

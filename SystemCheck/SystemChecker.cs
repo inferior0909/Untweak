@@ -656,7 +656,7 @@ namespace Untweak.SystemCheck
                     false => zh ? "已禁用" : "Disabled",
                     null => zh ? "无法检测" : "Unknown"
                 },
-                ActionLabelKey = p.TrimEnabled == false ? "BtnEnableTrim" : null,
+                ActionLabelKey = p.TrimEnabled == false ? "HomeActionEnableTrim" : null,
                 HelpKey = p.TrimEnabled == false ? "ChkTrimGuide" : null
             });
 

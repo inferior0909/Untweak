@@ -60,8 +60,9 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <!-- In line with the text of the navigation below. The negative margin takes back the empty right edge, which the name needs in a narrow window. -->
-                <StackPanel Grid.Row="0" Orientation="Horizontal" IsHitTestVisible="False">
+                <!-- In line with the text of the navigation below. The negative margin takes back the empty right edge, which the name needs in a narrow window.
+                     The margin of the icon lines its slanted left edge up with that text, and its middle with that of the capital U, at every display scaling. -->
+                <StackPanel Grid.Row="0" Height="32.5" Orientation="Horizontal" IsHitTestVisible="False">
                     <StackPanel.Style>
                         <Style TargetType="StackPanel">
                             <Setter Property="Margin" Value="12,0,-8,24" />
@@ -72,12 +73,11 @@
                             </Style.Triggers>
                         </Style>
                     </StackPanel.Style>
-                    <Image x:Name="Logo" Width="26" Height="26" Margin="0,0,8,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
+                    <Image x:Name="Logo" Width="26" Height="26" Margin="-3,4.8,8,0" VerticalAlignment="Top" RenderOptions.BitmapScalingMode="HighQuality" />
                     <TextBlock Text="Untweak"
                                FontWeight="Bold"
                                Foreground="{DynamicResource ink}"
-                               LineHeight="32.5"
-                               LineStackingStrategy="BlockLineHeight">
+                               VerticalAlignment="Center">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
                                 <Setter Property="FontSize" Value="25" />

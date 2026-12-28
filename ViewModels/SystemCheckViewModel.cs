@@ -327,7 +327,7 @@ namespace Untweak.ViewModels
                     break;
                 case "trim":
                     d.Compare(Loc.Get("HomeStateDisabled"), Loc.Get("HomeRecOn"));
-                    d.PrimaryLabel = Loc.Get(_runningAction == TrimAction ? "BtnEnabling" : "BtnEnableTrim");
+                    d.PrimaryLabel = Loc.Get(_runningAction == TrimAction ? "BtnEnabling" : "HomeActionEnableTrim");
                     break;
                 case "system_drive":
                     d.Compare(Loc.Format("HomeDiskFreeFmt", $"{Profile.SystemDriveFreeGb:F0}"), Loc.Get("HomeRecMinDisk"));
