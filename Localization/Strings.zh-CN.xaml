@@ -83,6 +83,21 @@
     <sys:String x:Key="LogDialogTitle">操作记录</sys:String>
     <sys:String x:Key="NoLogYet">暂无操作记录。</sys:String>
 
+    <!-- About -->
+    <sys:String x:Key="NavAbout">关于</sys:String>
+    <sys:String x:Key="AboutTitle">关于 Untweak</sys:String>
+    <sys:String x:Key="AboutIntro">Untweak 是一款开源的 Windows 游戏环境检查与优化工具。你可以选择要调整的系统和显卡设置，在同一游戏场景中对比调整前后的帧数和延迟。</sys:String>
+    <sys:String x:Key="AboutWhyTitle">为什么做这个工具？</sys:String>
+    <sys:String x:Key="AboutWhyBody">照着教程改了十几项设置，游戏还是卡，原来的值却记不清了。首次打开时，Untweak 会在本机备份能读取的设置，方便你逐项还原。</sys:String>
+    <sys:String x:Key="BtnProjectHome">项目主页 ↗</sys:String>
+    <sys:String x:Key="BtnReportIssue">反馈问题 ↗</sys:String>
+    <sys:String x:Key="BtnSponsor">♡ 请作者喝杯咖啡</sys:String>
+    <sys:String x:Key="SponsorPendingTitle">赞助渠道准备中</sys:String>
+    <sys:String x:Key="SponsorPendingBody">谢谢你的心意！国内的爱发电、赞赏码和海外赞助渠道都还在准备。如果觉得 Untweak 有用，欢迎先去 GitHub 点个 Star 支持一下。</sys:String>
+    <sys:String x:Key="LicenseTitle">开源协议与第三方致谢</sys:String>
+    <sys:String x:Key="LicenseNoticeApp">Untweak © 2026 Untweak contributors，采用 GPL-3.0-only 协议。</sys:String>
+    <sys:String x:Key="LicenseNoticePresentMon">内置 PresentMon v2.6.1 © 2017-2024 Intel Corporation，采用 MIT 协议。</sys:String>
+
     <!-- Tab 1: System Check -->
     <sys:String x:Key="HomePendingTitle">{0} 项建议处理</sys:String>
     <sys:String x:Key="HomeAllGoodTitle">全部正常</sys:String>

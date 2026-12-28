@@ -443,6 +443,24 @@ namespace Untweak
             Check("PresentMon.CleanupFailure", !PresentMonService.TerminateSession(string.Empty, "Untweak_11"),
                 "Keep the session record if cleanup cannot start");
 
+            bool LicenseContains(string name, string text)
+            {
+                var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(name);
+                if (stream == null) return false;
+                using var reader = new StreamReader(stream);
+                return reader.ReadToEnd().Contains(text);
+            }
+
+            try
+            {
+                using var icon = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/Icon/Untweak.ico"))?.Stream;
+                bool gpl = LicenseContains("Untweak.LICENSE", "GNU GENERAL PUBLIC LICENSE");
+                bool mit = LicenseContains("Untweak.Assets.PresentMon-LICENSE.txt", "MIT");
+                Check("Resources.IconAndLicenses", icon?.Length > 0 && gpl && mit,
+                    $"icon={icon?.Length ?? 0} bytes, GPL={gpl}, MIT={mit}");
+            }
+            catch (IOException ex) { Check("Resources.IconAndLicenses", false, ex.Message); }
+
             using (var resStream = Assembly.GetExecutingAssembly().GetManifestResourceStream(PresentMonService.EmbeddedResourceName))
             {
                 string actualSha = resStream != null ? PresentMonService.ComputeSha256Hex(resStream) : "MISSING";

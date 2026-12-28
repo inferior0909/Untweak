@@ -20,6 +20,8 @@ namespace Untweak.Views
         public MainWindow()
         {
             InitializeComponent();
+            Icon = AppIcon.GetFrame(32);
+            Logo.Source = AppIcon.GetFrame(32);
             DataContext = _vm;
             _ = new FocusKeeper(this, _vm); // Kept alive by the events it listens to
             double layoutWidth = MinWidth, layoutHeight = MinHeight;

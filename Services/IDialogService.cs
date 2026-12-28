@@ -9,6 +9,7 @@ namespace Untweak.Services
         bool Confirm(string title, string body, string confirmText);
         void ShowError(string title, string message);
         void ShowLog(IReadOnlyList<TweakOperationLog> logs);
+        void ShowAbout();
         void OpenUri(string uri);
     }
 }

@@ -83,6 +83,21 @@
     <sys:String x:Key="LogDialogTitle">Operation Log</sys:String>
     <sys:String x:Key="NoLogYet">No operations yet.</sys:String>
 
+    <!-- About -->
+    <sys:String x:Key="NavAbout">About</sys:String>
+    <sys:String x:Key="AboutTitle">About Untweak</sys:String>
+    <sys:String x:Key="AboutIntro">Untweak is an open-source Windows gaming inspection and tuning tool. Choose which system and GPU settings to change, then compare before-and-after FPS and latency in the same game scene.</sys:String>
+    <sys:String x:Key="AboutWhyTitle">Why build this tool?</sys:String>
+    <sys:String x:Key="AboutWhyBody">Following a dozen tweaking guides can leave your PC no smoother while losing track of your original settings. On first launch, Untweak backs up every readable setting locally so you can undo any change.</sys:String>
+    <sys:String x:Key="BtnProjectHome">Project Home ↗</sys:String>
+    <sys:String x:Key="BtnReportIssue">Report Issue ↗</sys:String>
+    <sys:String x:Key="BtnSponsor">♡ Buy Me a Coffee</sys:String>
+    <sys:String x:Key="SponsorPendingTitle">Sponsoring is not set up yet</sys:String>
+    <sys:String x:Key="SponsorPendingBody">Thank you for the thought! Ways to sponsor from China and from abroad are still being set up. If you find Untweak useful, a star on GitHub is a great way to support it for now.</sys:String>
+    <sys:String x:Key="LicenseTitle">License &amp; Third-Party Notices</sys:String>
+    <sys:String x:Key="LicenseNoticeApp">Untweak © 2026 Untweak contributors, licensed under GPL-3.0-only.</sys:String>
+    <sys:String x:Key="LicenseNoticePresentMon">Includes PresentMon v2.6.1 © 2017-2024 Intel Corporation, MIT License.</sys:String>
+
     <!-- Tab 1: System Check -->
     <sys:String x:Key="HomePendingTitle">{0} to review</sys:String>
     <sys:String x:Key="HomeAllGoodTitle">All good</sys:String>

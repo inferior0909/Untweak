@@ -17,6 +17,10 @@ namespace Untweak.Views.Dialogs
 
         public void ShowLog(IReadOnlyList<TweakOperationLog> logs) => Show(new OperationLogDialog(logs));
 
+        public void ShowAbout() => Show(new AboutDialog(this));
+
+        internal void ShowLicense() => Show(new LicenseDialog());
+
         private static bool Show(Window dialog)
         {
             dialog.Owner = Application.Current.MainWindow;

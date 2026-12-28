@@ -14,6 +14,7 @@
     <Description>Open-source, reversible, evidence-based Windows gaming optimizer (GPL-3.0-only)</Description>
     <Copyright>Copyright (C) 2026 Untweak contributors (GPL-3.0-only)</Copyright>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\Icon\Untweak.ico</ApplicationIcon>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)'=='Release'">
@@ -23,6 +24,9 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Assets\PresentMon-2.6.1-x64.exe" LogicalName="Untweak.Assets.PresentMon-2.6.1-x64.exe" />
+    <Resource Include="Assets\Icon\Untweak.ico" />
+    <EmbeddedResource Include="LICENSE" LogicalName="Untweak.LICENSE" />
+    <EmbeddedResource Include="Assets\PresentMon-LICENSE.txt" LogicalName="Untweak.Assets.PresentMon-LICENSE.txt" />
   </ItemGroup>
 
   <ItemGroup>

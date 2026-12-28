@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -17,6 +18,7 @@ using Untweak.Tweaks.Gpu;
 using Untweak.Tweaks.Windows;
 using Untweak.Views;
 using Untweak.Views.Controls;
+using Untweak.Views.Dialogs;
 
 namespace Untweak.ViewModels
 {
@@ -31,6 +33,8 @@ namespace Untweak.ViewModels
             public bool Confirm(string title, string body, string confirmText) => false;
             public void ShowError(string title, string message) => LastError = message;
             public void ShowLog(IReadOnlyList<TweakOperationLog> logs) => LastLogs = logs;
+            public int AboutCount { get; private set; }
+            public void ShowAbout() => AboutCount++;
             public void OpenUri(string uri) => LastUri = uri;
         }
 
@@ -55,6 +59,15 @@ namespace Untweak.ViewModels
             CheckFocusTarget(check);
             CheckStatusRowLayout(check);
             CheckPendingTileFits(check);
+            CheckAbout(check);
+        }
+
+        private static void CheckAbout(Action<string, bool, string> check)
+        {
+            var dialogs = new SilentDialogs();
+            new MainViewModel(dialogs).ShowAboutCommand.Execute(null);
+            string version = AboutDialog.AboutVersion;
+            check("Window.About", dialogs.AboutCount == 1 && Regex.IsMatch(version, @"^v\d+\.\d+\.\d+$"), $"opened={dialogs.AboutCount} version={version}");
         }
 
         private static void CheckPendingTileFits(Action<string, bool, string> check)

@@ -47,6 +47,7 @@ namespace Untweak.ViewModels
 
         public ICommand ToggleThemeCommand { get; }
         public ICommand ToggleLanguageCommand { get; }
+        public ICommand ShowAboutCommand { get; }
 
         /// <param name="runChecks">Only for the self-check, to make reading the system fail.</param>
         public MainViewModel(IDialogService dialogs, Func<bool, SystemProfile>? runChecks = null)
@@ -69,6 +70,7 @@ namespace Untweak.ViewModels
                 Loc.ToggleLanguage();
                 UserSettingsStore.SaveLanguage(Loc.CurrentLanguage);
             });
+            ShowAboutCommand = new RelayCommand(Dialogs.ShowAbout);
             Loc.LanguageChanged += (_, __) =>
             {
                 if (HasCheckResults) SystemChecker.BuildCheckCards(Profile, Loc.IsZh);

@@ -60,14 +60,36 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <TextBlock Grid.Row="0"
-                           Text="Untweak"
-                           FontSize="25"
-                           FontWeight="Bold"
-                           Foreground="{DynamicResource ink}"
-                           Margin="12,0,12,24"
-                           LineHeight="32.5"
-                           LineStackingStrategy="BlockLineHeight" />
+                <!-- In line with the text of the navigation below. The negative margin takes back the empty right edge, which the name needs in a narrow window. -->
+                <StackPanel Grid.Row="0" Orientation="Horizontal" IsHitTestVisible="False">
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Setter Property="Margin" Value="12,0,-8,24" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsCompactLayout}" Value="True">
+                                    <Setter Property="Margin" Value="8,0,-4,24" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <Image x:Name="Logo" Width="26" Height="26" Margin="0,0,8,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality" />
+                    <TextBlock Text="Untweak"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource ink}"
+                               LineHeight="32.5"
+                               LineStackingStrategy="BlockLineHeight">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="FontSize" Value="25" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsCompactLayout}" Value="True">
+                                        <Setter Property="FontSize" Value="22" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
 
                 <StackPanel Grid.Row="1" shell:WindowChrome.IsHitTestVisibleInChrome="True">
                     <RadioButton Style="{StaticResource SidebarNavButton}" GroupName="MainNav" Content="{DynamicResource NavCheck}" Tag="{Binding CheckBadge}"
@@ -100,6 +122,14 @@
                             Margin="0,0,2,0"
                             Panel.ZIndex="100"
                             shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Button Style="{StaticResource WindowCaptionButton}" Command="{Binding ShowAboutCommand}" AutomationProperties.Name="{DynamicResource NavAbout}"
+                            ToolTip="{DynamicResource NavAbout}">
+                        <!-- The circle is 13 wide, so that the "i" in its middle falls on whole pixels -->
+                        <Canvas Width="14" Height="14">
+                            <Ellipse Width="13" Height="13" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1" />
+                            <Path Data="M6.5,3 V4 M6.5,6 V10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1" />
+                        </Canvas>
+                    </Button>
                     <Button Style="{StaticResource WindowCaptionButton}" Click="BtnMinimize_Click" AutomationProperties.Name="{DynamicResource WindowMinimize}">
                         <Canvas Width="10" Height="10">
                             <Line X1="0" Y1="5" X2="10" Y2="5" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1" />
