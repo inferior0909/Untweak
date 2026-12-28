@@ -928,7 +928,6 @@ namespace Untweak.Tweaks.Windows
             });
             if (p == null) return -1;
             var output = p.StandardOutput.ReadToEndAsync();
-            stdout = string.Empty;
             if (!p.WaitForExit(15000))
             {
                 try { p.Kill(); }

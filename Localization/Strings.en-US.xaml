@@ -181,19 +181,14 @@
     <sys:String x:Key="HomePrevItem">Previous</sys:String>
     <sys:String x:Key="HomeNextItem">Next</sys:String>
 
-    <!-- 16 Check Titles -->
+    <!-- Check Titles -->
     <sys:String x:Key="ChkFormFactor">Device Type</sys:String>
     <sys:String x:Key="ChkFreshness">Install State</sys:String>
     <sys:String x:Key="ChkRefreshRate">Refresh Rate</sys:String>
-    <sys:String x:Key="ChkVrr">Variable Refresh Rate</sys:String>
-    <sys:String x:Key="ChkRebar">Resizable BAR / SAM</sys:String>
     <sys:String x:Key="ChkHags">HAGS</sys:String>
     <sys:String x:Key="ChkRam">Memory</sys:String>
     <sys:String x:Key="ChkPowerPlan">Power Plan</sys:String>
-    <sys:String x:Key="ChkCpu">CPU</sys:String>
-    <sys:String x:Key="ChkGpu">GPU</sys:String>
     <sys:String x:Key="ChkMouse">Mouse Acceleration</sys:String>
-    <sys:String x:Key="ChkTrim">SSD TRIM</sys:String>
     <sys:String x:Key="ChkSystemDrive">System Drive</sys:String>
     <sys:String x:Key="ChkPagefile">Pagefile</sys:String>
     <sys:String x:Key="ChkNetwork">Network</sys:String>
@@ -410,13 +405,13 @@
     <sys:String x:Key="TwAmdFreeSyncHelp">Syncs monitor refresh rate with GPU frame rate (requires a supported display). Turning it on updates the recommendations for the two items below.</sys:String>
 
     <sys:String x:Key="TwAmdVsyncTitle">Wait for Vertical Refresh</sys:String>
-    <sys:String x:Key="TwAmdVsyncHelp">On regular displays V-Sync adds input latency. Only use Always On when FreeSync is enabled with an FPS cap. Mutually exclusive with Radeon Enhanced Sync; enabling one turns the other off.</sys:String>
+    <sys:String x:Key="TwAmdVsyncHelp">On regular displays V-Sync adds input latency. Only use Always On when FreeSync is enabled with an FPS cap. Changing this turns off Radeon Enhanced Sync; you cannot enable Enhanced Sync in the same apply.</sys:String>
 
     <sys:String x:Key="TwAmdFrtcTitle">Frame Rate Target Control (FRTC)</sys:String>
     <sys:String x:Key="TwAmdFrtcHelp">Uncapped by default. Only set to refresh rate minus 3 FPS when using FreeSync.</sys:String>
 
     <sys:String x:Key="TwAmdEnhancedSyncTitle">Radeon Enhanced Sync</sys:String>
-    <sys:String x:Key="TwAmdEnhancedSyncHelp">Can cause stutter near or below your monitor's refresh rate; best kept off. Mutually exclusive with Wait for Vertical Refresh; enabling one turns the other off.</sys:String>
+    <sys:String x:Key="TwAmdEnhancedSyncHelp">Can cause stutter near or below your monitor's refresh rate; best kept off. Mutually exclusive with Wait for Vertical Refresh; you cannot enable this while changing Wait for Vertical Refresh.</sys:String>
 
     <sys:String x:Key="TwAmdScalingTitle">Scaling Mode</sys:String>
     <sys:String x:Key="TwAmdScalingHelp">"Full panel" stretches the image, "Preserve aspect ratio" keeps proportions with black bars, and "Center" shows the original size.</sys:String>
@@ -431,14 +426,12 @@
     <sys:String x:Key="TwAmdTessHelp">Lets the driver balance quality and performance automatically; no manual change needed.</sys:String>
 
     <!-- Tab 4: Verification -->
-    <sys:String x:Key="VerifyTitle">Verification</sys:String>
     <sys:String x:Key="VerifyStep1Label">Before</sys:String>
     <sys:String x:Key="VerifyStep2Label">Apply Changes</sys:String>
     <sys:String x:Key="VerifyStep3Label">After</sys:String>
     <sys:String x:Key="VerifyBeforeTitle">Measure your frame rate</sys:String>
     <sys:String x:Key="VerifyBeforeLine1">Test your frame rate any way you like.</sys:String>
     <sys:String x:Key="VerifyBeforeLine2Pre" xml:space="preserve">Click </sys:String>
-    <sys:String x:Key="VerifyBeforeLine2Bold1">Start Test</sys:String>
     <sys:String x:Key="VerifyBeforeLine2Mid" xml:space="preserve">, then press </sys:String>
     <sys:String x:Key="VerifyBeforeLine2Bold2">F11</sys:String>
     <sys:String x:Key="VerifyBeforeLine2Post" xml:space="preserve"> in the game.</sys:String>
@@ -448,7 +441,6 @@
     <sys:String x:Key="VerifySameDisplayFmt">You have {0} displays. Play on the same one both times for a fair result.</sys:String>
     <sys:String x:Key="VerifyChangedWarnPre" xml:space="preserve">{0} settings already changed. </sys:String>
     <sys:String x:Key="VerifyChangedWarnPreOne" xml:space="preserve">1 setting already changed. </sys:String>
-    <sys:String x:Key="VerifyChangedWarnBold">Restore All</sys:String>
     <sys:String x:Key="VerifyChangedWarnPost" xml:space="preserve"> first.</sys:String>
     <sys:String x:Key="VerifyRebootFirst">Some changes need a restart. Results may be inaccurate until then.</sys:String>
     <sys:String x:Key="VerifyTestInProgress">Finish or cancel the test before changing or restoring settings.</sys:String>
@@ -460,7 +452,6 @@
     <sys:String x:Key="VerifyUacCanceledWarn">Admin prompt canceled. The test did not start.</sys:String>
     <sys:String x:Key="VerifyMeasureHelp" xml:space="preserve">A built-in benchmark, a Workshop benchmark map or a normal match all work.&#10;Test the same way both times, with the same graphics, so the results are fair.&#10;When Windows asks for permission, click Yes.&#10;Nothing happens when you press F11? Anti-cheat may be blocking the test. Try another game.</sys:String>
     <sys:String x:Key="BtnStartTest">Start Test</sys:String>
-    <sys:String x:Key="BtnCancelTest">Cancel</sys:String>
     <sys:String x:Key="BtnSeeResults">See Results</sys:String>
     <sys:String x:Key="BtnSeeOldResults">Old Results</sys:String>
     <sys:String x:Key="VerifyOutdated">Settings changed since the last test, so the old results no longer apply. Run the After test again.</sys:String>

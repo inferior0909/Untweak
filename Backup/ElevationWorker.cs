@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using Untweak.Localization;
 using Untweak.Models;
 using static Untweak.Models.TweakOperationLog;
@@ -32,22 +33,35 @@ namespace Untweak.Backup
 
             if (SystemChecker.IsProcessElevated())
             {
-                logs.AddRange(ExecuteInProcess(req).Logs);
+                var response = ExecuteInProcess(req);
+                if (logs.Count == 0) return response;
+                logs.AddRange(response.Logs);
                 return ToResponse(logs);
             }
             if (req.Action != "apply" && req.Action != "restore" && req.Action != "restore_all")
                 return RunElevated(req, out canceledUac);
 
+            return ExecuteSplit(req, RunElevated, ExecuteInProcess, out canceledUac, logs);
+        }
+
+        internal delegate WorkerResponse AdminRunner(WorkerRequest request, out bool canceledUac);
+
+        internal static WorkerResponse ExecuteSplit(WorkerRequest req, AdminRunner runAdmin,
+            Func<WorkerRequest, WorkerResponse> runUser, out bool canceledUac, List<TweakOperationLog>? logs = null)
+        {
+            canceledUac = false;
+            logs ??= new List<TweakOperationLog>();
             // The elevated process may run as another account (a standard user typing an admin's password),
             // so per-user settings stay in this process. Admin items go first: canceling UAC changes nothing.
             var admin = SelectItems(req, needsAdmin: true);
             if (admin.TweakIds.Count + admin.TweakValues.Count > 0)
             {
-                var resp = RunElevated(admin, out canceledUac);
+                var resp = runAdmin(admin, out canceledUac);
                 if (canceledUac) return resp;
+                if (resp.CancelAll) return Failed(req, resp.Logs.FirstOrDefault()?.Message ?? string.Empty);
                 logs.AddRange(resp.Logs);
             }
-            logs.AddRange(ExecuteInProcess(SelectItems(req, needsAdmin: false)).Logs);
+            logs.AddRange(runUser(SelectItems(req, needsAdmin: false)).Logs);
             return ToResponse(logs);
         }
 
@@ -61,6 +75,18 @@ namespace Untweak.Backup
             BackupFilePath = req.BackupFilePath
         };
 
+        internal static string ComputeSha256Hex(byte[] data)
+        {
+            using var sha = SHA256.Create();
+            return BitConverter.ToString(sha.ComputeHash(data)).Replace("-", "").ToLowerInvariant();
+        }
+
+        internal static bool IsValidSha256Hex(string? s) => s is { Length: 64 } && s.All(Uri.IsHexDigit);
+
+        internal static byte[] SerializeBytes<T>(T obj) => JsonFile.ToBytes(obj);
+
+        internal static T? DeserializeBytes<T>(byte[] data) where T : class => JsonFile.FromBytes<T>(data);
+
         private static WorkerResponse RunElevated(WorkerRequest req, out bool canceledUac)
         {
             canceledUac = false;
@@ -69,12 +95,14 @@ namespace Untweak.Backup
 
             try
             {
-                JsonFile.SaveAtomic(reqPath, req);
+                byte[] reqBytes = SerializeBytes(req);
+                string reqHash = ComputeSha256Hex(reqBytes);
+                JsonFile.SaveBytesAtomic(reqPath, reqBytes);
                 string exePath = Process.GetCurrentProcess().MainModule?.FileName ?? string.Empty;
                 using var proc = Process.Start(new ProcessStartInfo
                 {
                     FileName = exePath,
-                    Arguments = $"--worker \"{reqPath}\" \"{resPath}\"",
+                    Arguments = $"--worker \"{reqPath}\" \"{resPath}\" \"{reqHash}\"",
                     Verb = "runas",
                     UseShellExecute = true,
                     WindowStyle = ProcessWindowStyle.Hidden
@@ -119,14 +147,17 @@ namespace Untweak.Backup
         internal static bool ValidBackupPath(string path) =>
             Path.GetFullPath(path).EndsWith(@"\Untweak\backup_snapshot.json", StringComparison.OrdinalIgnoreCase);
 
-        public static int RunWorkerMain(string reqPath, string resPath)
+        public static int RunWorkerMain(string reqPath, string resPath, string expectedHash)
         {
             try
             {
                 reqPath = Path.GetFullPath(reqPath);
                 resPath = Path.GetFullPath(resPath);
-                if (!ValidWorkerPaths(reqPath, resPath)) return 2;
-                var req = JsonFile.Read<WorkerRequest>(reqPath);
+                if (!ValidWorkerPaths(reqPath, resPath) || !IsValidSha256Hex(expectedHash)) return 2;
+                byte[] rawBytes = File.ReadAllBytes(reqPath);
+                if (!string.Equals(ComputeSha256Hex(rawBytes), expectedHash, StringComparison.OrdinalIgnoreCase)) return 2;
+                // Reopening the file would let a replacement bypass the hash check.
+                var req = DeserializeBytes<WorkerRequest>(rawBytes);
                 if (req == null || !ValidBackupPath(req.BackupFilePath)) return 2;
                 var resp = ExecuteInProcess(req);
                 JsonFile.SaveAtomic(resPath, resp);
@@ -169,8 +200,11 @@ namespace Untweak.Backup
                         {
                             profile = SystemChecker.RunAll(zh);
                             gpu = GpuTweaks.BuildDescriptors(profile);
-                            var conflict = PrepareAmdSync(req, gpu, changes, zh);
+                            var conflict = PrepareAmdSync(req, gpu, changes, zh, out bool preSavePair);
                             if (conflict != null) return conflict;
+                            // VSync's backup also needs the original Enhanced Sync state.
+                            if (preSavePair)
+                                GpuTweaks.EnsureAmdBackupsSaved(new[] { GpuTweaks.IdAmdEnhancedSync, GpuTweaks.IdAmdVsync }, backupPath);
                         }
                         catch (Exception ex) { return Failed(req, ex.Message); }
                     }
@@ -201,8 +235,9 @@ namespace Untweak.Backup
         }
 
         internal static WorkerResponse? PrepareAmdSync(WorkerRequest req, List<TweakDescriptor> items,
-            List<KeyValuePair<string, string>> changes, bool zh)
+            List<KeyValuePair<string, string>> changes, bool zh, out bool preSavePair)
         {
+            preSavePair = false;
             int vsync = changes.FindIndex(kv => kv.Key == GpuTweaks.IdAmdVsync);
             int enhanced = changes.FindIndex(kv => kv.Key == GpuTweaks.IdAmdEnhancedSync);
             if (vsync < 0 || enhanced < 0) return null;
@@ -213,11 +248,15 @@ namespace Untweak.Backup
                 !Accepts(items.Find(t => t.Id == GpuTweaks.IdAmdEnhancedSync), value)) return null;
 
             if (value == "true")
-                return Failed(req, zh
-                    ? "AMD 驱动中的垂直同步与增强同步互斥，不能同时应用。本次操作已取消，请只改其中一项或先关闭增强同步。"
-                    : "AMD VSync and Enhanced Sync are mutually exclusive. No changes applied. Change only one or turn off Enhanced Sync first.");
+            {
+                var conflict = Failed(req, zh
+                    ? "「等待垂直刷新」与「Radeon Enhanced Sync」在 AMD 驱动中互斥，不能在修改「等待垂直刷新」的同时开启 Radeon Enhanced Sync。本次操作已取消，请只改其中一项，或先关闭 Radeon Enhanced Sync。"
+                    : "Wait for Vertical Refresh and Radeon Enhanced Sync are mutually exclusive in AMD drivers; you cannot enable Radeon Enhanced Sync while changing Wait for Vertical Refresh. No changes were applied; change only one, or turn off Radeon Enhanced Sync first.");
+                conflict.CancelAll = true;
+                return conflict;
+            }
 
-            // Back up Enhanced Sync before VSync can turn it off.
+            preSavePair = value == "false";
             if (enhanced > vsync) (changes[vsync], changes[enhanced]) = (changes[enhanced], changes[vsync]);
             return null;
         }

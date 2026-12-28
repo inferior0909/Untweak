@@ -96,8 +96,10 @@ namespace Untweak.Models
         public int RamModulesCount { get; set; }
         public int RamSpeedMhz { get; set; }
 
+        public bool SystemDriveKnown { get; set; }
         public double SystemDriveFreeGb { get; set; }
         public bool SystemDriveLowSpace { get; set; }
+        public bool PagefileKnown { get; set; }
         public bool PagefileDisabled { get; set; }
 
         public bool? TrimEnabled { get; set; }
@@ -364,6 +366,7 @@ namespace Untweak.Models
     public sealed class WorkerResponse
     {
         [DataMember] public bool Success { get; set; }
+        [DataMember(EmitDefaultValue = false)] public bool CancelAll { get; set; }
         [DataMember] public List<TweakOperationLog> Logs { get; set; } = new List<TweakOperationLog>();
     }
 

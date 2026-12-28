@@ -105,7 +105,7 @@
             </Style>
 
             <DataTemplate x:Key="BottomRow">
-                <Button Command="{Binding SelectCommand}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding Value}" Height="46" Padding="16,0">
+                <Button Command="{Binding SelectCommand}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding Value}" MinHeight="46" Padding="16,10">
                     <Button.Style>
                         <Style TargetType="Button" BasedOn="{StaticResource ListRowButton}">
                             <Style.Triggers>
@@ -115,14 +115,10 @@
                             </Style.Triggers>
                         </Style>
                     </Button.Style>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" MaxWidth="162" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="{Binding Title}" FontSize="15" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="15" Foreground="{DynamicResource mute}" TextTrimming="CharacterEllipsis" Margin="12,0,0,0" />
-                    </Grid>
+                    <controls:TitlePanel CanStack="True" MinTitleHeight="0" StackGap="2" ActionsOffset="12">
+                        <TextBlock Text="{Binding Title}" FontSize="15" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Value}" FontSize="15" Foreground="{DynamicResource mute}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,0,0" />
+                    </controls:TitlePanel>
                 </Button>
             </DataTemplate>
 

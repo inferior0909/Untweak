@@ -10,9 +10,6 @@ namespace Untweak.Views.Controls
     /// </summary>
     public sealed class TitlePanel : Panel
     {
-        private const double TitleMinHeight = 44; // As tall as a button, so the title stays in place when one appears
-        private const double Gap = 8; // Also the left margin of each tag and button
-
         public static readonly DependencyProperty CanStackProperty = DependencyProperty.Register(
             nameof(CanStack), typeof(bool), typeof(TitlePanel), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsMeasure));
 
@@ -20,9 +17,13 @@ namespace Untweak.Views.Controls
 
         public bool CanStack { get => (bool)GetValue(CanStackProperty); set => SetValue(CanStackProperty, value); }
 
+        public double MinTitleHeight { get; set; } = 44; // As tall as a button, so the title stays in place when one appears
+        public double StackGap { get; set; } = 8;
+        public double ActionsOffset { get; set; } = 8; // The left margin of the second child, taken back when it is below the title
+
         private UIElement Title => InternalChildren[0];
         private UIElement Actions => InternalChildren[1];
-        private double TitleHeight => Math.Max(TitleMinHeight, Title.DesiredSize.Height);
+        private double TitleHeight => Math.Max(MinTitleHeight, Title.DesiredSize.Height);
 
         protected override Size MeasureOverride(Size available)
         {
@@ -33,11 +34,14 @@ namespace Untweak.Views.Controls
             double oneLine = Title.DesiredSize.Height;
 
             Title.Measure(new Size(Math.Max(0, available.Width - actions.Width), double.PositiveInfinity));
-            _stacked = CanStack && actions.Height > 0 && Title.DesiredSize.Height > oneLine;
+            // With no width left at all, text counts as unlimited and stays on one line
+            _stacked = CanStack && actions.Height > 0 && (Title.DesiredSize.Height > oneLine || actions.Width >= available.Width);
             if (!_stacked) return new Size(Title.DesiredSize.Width + actions.Width, Math.Max(TitleHeight, actions.Height));
 
             Title.Measure(new Size(available.Width, double.PositiveInfinity));
-            return new Size(Math.Max(Title.DesiredSize.Width, actions.Width - Gap), TitleHeight + Gap + actions.Height);
+            Actions.Measure(new Size(Math.Max(0, available.Width + ActionsOffset), double.PositiveInfinity));
+            actions = Actions.DesiredSize;
+            return new Size(Math.Max(Title.DesiredSize.Width, actions.Width - ActionsOffset), TitleHeight + StackGap + actions.Height);
         }
 
         protected override Size ArrangeOverride(Size final)
@@ -46,7 +50,7 @@ namespace Untweak.Views.Controls
             if (_stacked)
             {
                 Title.Arrange(new Rect(0, 0, final.Width, TitleHeight));
-                Actions.Arrange(new Rect(-Gap, TitleHeight + Gap, actions.Width, actions.Height));
+                Actions.Arrange(new Rect(-ActionsOffset, TitleHeight + StackGap, actions.Width, actions.Height));
             }
             else
             {

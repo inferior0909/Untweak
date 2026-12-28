@@ -247,17 +247,19 @@ namespace Untweak.Backup
         private static readonly DataContractJsonSerializerSettings Settings =
             new DataContractJsonSerializerSettings { UseSimpleDictionaryFormat = true };
 
-        public static string ToSingleLineString<T>(T obj)
+        public static string ToSingleLineString<T>(T obj) => Utf8NoBom.GetString(ToBytes(obj));
+
+        internal static byte[] ToBytes<T>(T obj)
         {
             var serializer = new DataContractJsonSerializer(typeof(T), Settings);
             using var ms = new MemoryStream();
             serializer.WriteObject(ms, obj);
-            return Utf8NoBom.GetString(ms.ToArray());
+            return ms.ToArray();
         }
 
         public static T? FromString<T>(string json) where T : class => FromBytes<T>(Utf8NoBom.GetBytes(json));
 
-        private static T? FromBytes<T>(byte[] json) where T : class
+        internal static T? FromBytes<T>(byte[] json) where T : class
         {
             using var ms = new MemoryStream(json);
             return new DataContractJsonSerializer(typeof(T), Settings).ReadObject(ms) as T;
@@ -289,13 +291,24 @@ namespace Untweak.Backup
 
         public static void SaveAtomic<T>(string path, T obj)
         {
-            var dir = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(dir))
-                Directory.CreateDirectory(dir);
-
             using var ms = new MemoryStream();
             using (var writer = JsonReaderWriterFactory.CreateJsonWriter(ms, Encoding.UTF8, ownsStream: false, indent: true, indentChars: "  "))
                 new DataContractJsonSerializer(typeof(T), Settings).WriteObject(writer, obj);
+
+            SaveStreamAtomic(path, ms);
+        }
+
+        internal static void SaveBytesAtomic(string path, byte[] data)
+        {
+            using var ms = new MemoryStream(data);
+            SaveStreamAtomic(path, ms);
+        }
+
+        private static void SaveStreamAtomic(string path, MemoryStream ms)
+        {
+            var dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir))
+                Directory.CreateDirectory(dir);
 
             // Atomic replace so a sudden crash never leaves a half-written file.
             var tmpPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";

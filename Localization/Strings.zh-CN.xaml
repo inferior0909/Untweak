@@ -181,19 +181,14 @@
     <sys:String x:Key="HomePrevItem">上一项</sys:String>
     <sys:String x:Key="HomeNextItem">下一项</sys:String>
 
-    <!-- 16 Check Titles -->
+    <!-- Check Titles -->
     <sys:String x:Key="ChkFormFactor">设备形态</sys:String>
     <sys:String x:Key="ChkFreshness">系统状态</sys:String>
     <sys:String x:Key="ChkRefreshRate">显示器刷新率</sys:String>
-    <sys:String x:Key="ChkVrr">可变刷新率 (VRR)</sys:String>
-    <sys:String x:Key="ChkRebar">Resizable BAR / SAM</sys:String>
     <sys:String x:Key="ChkHags">硬件加速 GPU 计划</sys:String>
     <sys:String x:Key="ChkRam">内存</sys:String>
     <sys:String x:Key="ChkPowerPlan">电源计划</sys:String>
-    <sys:String x:Key="ChkCpu">处理器</sys:String>
-    <sys:String x:Key="ChkGpu">显卡</sys:String>
     <sys:String x:Key="ChkMouse">鼠标加速</sys:String>
-    <sys:String x:Key="ChkTrim">固态硬盘 TRIM</sys:String>
     <sys:String x:Key="ChkSystemDrive">系统盘空间</sys:String>
     <sys:String x:Key="ChkPagefile">虚拟内存</sys:String>
     <sys:String x:Key="ChkNetwork">网络</sys:String>
@@ -410,13 +405,13 @@
     <sys:String x:Key="TwAmdFreeSyncHelp">让显示器刷新率与显卡帧率保持同步，需要显示器支持。开启后下面两项的推荐值会随之调整。</sys:String>
 
     <sys:String x:Key="TwAmdVsyncTitle">等待垂直刷新</sys:String>
-    <sys:String x:Key="TwAmdVsyncHelp">普通显示器开启垂直同步会增加操作延迟。只有开启 FreeSync 时，才建议设为「始终开启」并配合限帧使用。与 Radeon Enhanced Sync 互斥，开启后会自动关闭对方。</sys:String>
+    <sys:String x:Key="TwAmdVsyncHelp">普通显示器开启垂直同步会增加操作延迟。只有开启 FreeSync 时，才建议设为「始终开启」并配合限帧使用。修改此项会自动关闭 Radeon Enhanced Sync，不能在修改此项的同时开启它。</sys:String>
 
     <sys:String x:Key="TwAmdFrtcTitle">帧率目标控制（FRTC）</sys:String>
     <sys:String x:Key="TwAmdFrtcHelp">默认不限制帧数。只有开启 FreeSync 时，才建议设为显示器刷新率减 3 帧。</sys:String>
 
     <sys:String x:Key="TwAmdEnhancedSyncTitle">Radeon Enhanced Sync</sys:String>
-    <sys:String x:Key="TwAmdEnhancedSyncHelp">帧率接近或低于屏幕刷新率时容易产生卡顿，一般建议关闭。与「等待垂直刷新」互斥，开启后会自动关闭对方。</sys:String>
+    <sys:String x:Key="TwAmdEnhancedSyncHelp">帧率接近或低于屏幕刷新率时容易产生卡顿，一般建议关闭。与「等待垂直刷新」互斥，不能在修改「等待垂直刷新」的同时开启此项。</sys:String>
 
     <sys:String x:Key="TwAmdScalingTitle">缩放模式</sys:String>
     <sys:String x:Key="TwAmdScalingHelp">「全屏」就是拉伸，「保持纵横比」就是两边留黑边，「居中」按原始尺寸显示。</sys:String>
@@ -431,14 +426,12 @@
     <sys:String x:Key="TwAmdTessHelp">交给显卡驱动自动平衡画质与性能即可，无需手动改动。</sys:String>
 
     <!-- Tab 4: Verification -->
-    <sys:String x:Key="VerifyTitle">效果验证</sys:String>
     <sys:String x:Key="VerifyStep1Label">优化前</sys:String>
     <sys:String x:Key="VerifyStep2Label">应用更改</sys:String>
     <sys:String x:Key="VerifyStep3Label">优化后</sys:String>
     <sys:String x:Key="VerifyBeforeTitle">先测一次现在的帧数</sys:String>
     <sys:String x:Key="VerifyBeforeLine1">选一个你觉得合适的方式来测帧率。</sys:String>
     <sys:String x:Key="VerifyBeforeLine2Pre" xml:space="preserve">点 </sys:String>
-    <sys:String x:Key="VerifyBeforeLine2Bold1">开始测试</sys:String>
     <sys:String x:Key="VerifyBeforeLine2Mid" xml:space="preserve">，进游戏后按 </sys:String>
     <sys:String x:Key="VerifyBeforeLine2Bold2">F11</sys:String>
     <sys:String x:Key="VerifyBeforeLine2Post">。</sys:String>
@@ -448,7 +441,6 @@
     <sys:String x:Key="VerifySameDisplayFmt">你接了 {0} 块屏幕：优化前后要在同一块上玩，结果才准。</sys:String>
     <sys:String x:Key="VerifyChangedWarnPre" xml:space="preserve">已经改过 {0} 项设置，先点 </sys:String>
     <sys:String x:Key="VerifyChangedWarnPreOne" xml:space="preserve">已经改过 1 项设置，先点 </sys:String>
-    <sys:String x:Key="VerifyChangedWarnBold">全部还原</sys:String>
     <sys:String x:Key="VerifyChangedWarnPost">。</sys:String>
     <sys:String x:Key="VerifyRebootFirst">部分设置重启后才生效，现在测试结果可能不准。</sys:String>
     <sys:String x:Key="VerifyTestInProgress">请先完成或取消测试，再修改或还原设置。</sys:String>
@@ -460,7 +452,6 @@
     <sys:String x:Key="VerifyUacCanceledWarn">已取消管理员授权，测试没有开始。</sys:String>
     <sys:String x:Key="VerifyMeasureHelp" xml:space="preserve">游戏自带的跑分、创意工坊的跑分地图，或者直接打一局，都可以。&#10;优化前后用同一种方式，画质也不变，结果才准。&#10;Windows 问是否允许时，点「是」。&#10;按 F11 没反应，可能是反作弊拦住了，换一款游戏测。</sys:String>
     <sys:String x:Key="BtnStartTest">开始测试</sys:String>
-    <sys:String x:Key="BtnCancelTest">取消</sys:String>
     <sys:String x:Key="BtnSeeResults">看结果</sys:String>
     <sys:String x:Key="BtnSeeOldResults">旧结果</sys:String>
     <sys:String x:Key="VerifyOutdated">上次测完后又改过设置，旧成绩不代表现在的效果，请重测「优化后」。</sys:String>

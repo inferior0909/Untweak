@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Untweak.Backup;
 using Untweak.Localization;
@@ -15,6 +16,7 @@ using Untweak.Services;
 using Untweak.Tweaks.Gpu;
 using Untweak.Tweaks.Windows;
 using Untweak.Views;
+using Untweak.Views.Controls;
 
 namespace Untweak.ViewModels
 {
@@ -51,6 +53,63 @@ namespace Untweak.ViewModels
             CheckTestFailure(check);
             CheckReadFailure(check);
             CheckFocusTarget(check);
+            CheckStatusRowLayout(check);
+            CheckPendingTileFits(check);
+        }
+
+        private static void CheckPendingTileFits(Action<string, bool, string> check)
+        {
+            // The real text element of the card, so that its line height, maximum height and weight are the ones on the page
+            var card = (Button)((DataTemplate)new SystemCheckView().Resources["PendingTile"]).LoadContent();
+            var title = ((Grid)card.Content).Children.OfType<TextBlock>().Single();
+            double lineHeight = title.LineHeight, maxHeight = title.MaxHeight;
+            title.MaxHeight = double.PositiveInfinity; // Otherwise a cut-off title would measure as exactly the maximum
+            title.FontFamily = (FontFamily)Application.Current.Resources["AppFont"]; // This and the next come from the window
+            TextOptions.SetTextFormattingMode(title, TextFormattingMode.Display);
+            double HeightOf(string text, double width)
+            {
+                title.Text = text;
+                title.Measure(new Size(width, double.PositiveInfinity));
+                return title.DesiredSize.Height;
+            }
+
+            var english = new ResourceDictionary { Source = new Uri("pack://application:,,,/Localization/Strings.en-US.xaml") };
+            var titles = english.Keys.OfType<string>().Where(k => k.StartsWith("HomeAction", StringComparison.Ordinal)).Select(k => (string)english[k]).ToList();
+            var bad = new List<string>();
+            title.FontSize = 16; // PendingFontSize in English
+            // Narrowest text in each layout: a maximized window just above the compact limit, and the smallest window
+            foreach (double width in new[] { 146.0, 114.0 })
+            {
+                // A word wider than the card would be split between two lines, so each word must fit on one
+                bad.AddRange(titles.Where(t => HeightOf(t, width) > maxHeight + 0.5 || t.Split(' ').Any(word => HeightOf(word, width) > lineHeight + 0.5))
+                    .Select(t => $"{t}@{width}"));
+            }
+            check("CheckPage.PendingTileFits", titles.Count > 0 && bad.Count == 0, $"titles={titles.Count} maxHeight={maxHeight} bad=[{string.Join(",", bad)}]");
+        }
+
+        private static void CheckStatusRowLayout(Action<string, bool, string> check)
+        {
+            // Same values as the BottomRow template of the home page
+            var title = new TextBlock { Text = "Anti-Cheat Security", FontSize = 15, TextWrapping = TextWrapping.Wrap };
+            var value = new TextBlock { Text = "Memory integrity off", FontSize = 15, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 0, 0, 0) };
+            var panel = new TitlePanel { CanStack = true, MinTitleHeight = 0, StackGap = 2, ActionsOffset = 12, Children = { title, value } };
+            double HeightAt(double width)
+            {
+                panel.Measure(new Size(width, double.PositiveInfinity));
+                panel.Arrange(new Rect(panel.DesiredSize));
+                return panel.DesiredSize.Height;
+            }
+            bool FitsBelow(double width) => panel.DesiredSize.Width <= width && value.ActualWidth <= width &&
+                Math.Abs(VisualTreeHelper.GetOffset(value).X) < 0.01; // In line with the title
+
+            double wide = HeightAt(400), line = title.DesiredSize.Height;
+            bool oneLine = line > 0 && Math.Abs(wide - line) < 0.01;
+            double narrow = HeightAt(220);
+            bool stacked = narrow > wide && FitsBelow(220);
+            double tight = HeightAt(100); // Too narrow even for the value alone
+            bool wrapped = tight > narrow && value.DesiredSize.Height > line && FitsBelow(100);
+            check("CheckPage.StatusRowLayout", oneLine && stacked && wrapped,
+                $"oneLine={oneLine} stacked={stacked} wrapped={wrapped} heights={wide:F1}/{narrow:F1}/{tight:F1}");
         }
 
         private static void CheckFocusTarget(Action<string, bool, string> check)
@@ -191,7 +250,7 @@ namespace Untweak.ViewModels
         private static void CheckSystemPage(Action<string, bool, string> check)
         {
             CheckItem Item(string id, CheckSeverity severity, string? action = null) =>
-                new CheckItem { Id = id, TitleKey = "NavCheck", Severity = severity, ActionLabelKey = action };
+                new CheckItem { Id = id, TitleKey = "NavCheck", Severity = severity, ActionLabelKey = action, HelpKey = id == "freshness" ? "HomeRestoreGuide" : null };
 
             var profile = new SystemProfile();
             profile.Checks.AddRange(new[]
@@ -246,8 +305,40 @@ namespace Untweak.ViewModels
             var parts = notChecked.CheckPage.Parts;
             parts[4].SelectCommand.Execute(null); // The system drive
             string unread = $"{parts[4].Value},{parts[5].Value},{notChecked.CheckPage.Detail.Rows[0].Value}";
-            check("CheckPage.FirstCheck", headers && gpuHeaders && firstTodo && pickKept && unread == "—,—,—",
-                $"headers={headers} gpuHeaders={gpuHeaders} firstTodo={firstTodo} pickKept={pickKept} diskNetFreeSpace={unread}");
+
+            // Checked, but Windows did not report the free space, the refresh rate or the memory size
+            SystemCheckViewModel Checked(SystemProfile p, int part)
+            {
+                p.Checks.Add(Item("cpu", CheckSeverity.Ok));
+                var checkedPage = NewMain(p, new List<TweakDescriptor>()).CheckPage;
+                checkedPage.Parts[part].SelectCommand.Execute(null);
+                return checkedPage;
+            }
+            string Drive(bool known)
+            {
+                var drive = Checked(new SystemProfile { SystemDriveKnown = known, SystemDriveFreeGb = 123 }, 4);
+                return $"{drive.Parts[4].Value},{drive.Detail.Rows[0].Value}";
+            }
+            string unknownDrive = Drive(false), knownDrive = Drive(true);
+            bool driveShown = unknownDrive == "—,—" && knownDrive == $"{Loc.Format("HomeDiskFreeFmt", "123")},123 GB";
+            string Monitor(int hz)
+            {
+                var tile = Checked(new SystemProfile { PrimaryWidth = 1920, PrimaryHeight = 1080, PrimaryCurrentHz = hz }, 3).Parts[3];
+                return $"{tile.Value},{tile.SecondLine}";
+            }
+            string unknownRate = Monitor(0), knownRate = Monitor(144);
+            bool rateShown = unknownRate == "1920×1080,—" && knownRate == "1920×1080,144 Hz";
+            string Ram(int gb)
+            {
+                var ramProfile = new SystemProfile { TotalRamGb = gb };
+                ramProfile.Checks.Add(new CheckItem { Id = "ram", TitleKey = "ChkRam", ValueText = "Unavailable" }); // The card must not show this text
+                return Checked(ramProfile, 2).Parts[2].Value;
+            }
+            string unknownRam = Ram(0), knownRam = Ram(16);
+            bool ramShown = unknownRam == "—" && knownRam == "16 GB";
+            check("CheckPage.FirstCheck", headers && gpuHeaders && firstTodo && pickKept && unread == "—,—,—" && driveShown && rateShown && ramShown,
+                $"headers={headers} gpuHeaders={gpuHeaders} firstTodo={firstTodo} pickKept={pickKept} diskNetFreeSpace={unread} " +
+                $"drive={unknownDrive}/{knownDrive} monitor={unknownRate}/{knownRate} ram={unknownRam}/{knownRam}");
         }
 
         private static void CheckSeveralDisplays(Action<string, bool, string> check)
@@ -285,7 +376,7 @@ namespace Untweak.ViewModels
 
             several.Displays[0].VrrSupported = false;
             several.Displays[2].VrrSupported = true;
-            several.Checks.Add(new CheckItem { Id = "vrr", TitleKey = "ChkVrr", Severity = CheckSeverity.Warn, ActionLabelKey = "BtnOpenSettings" });
+            several.Checks.Add(new CheckItem { Id = "vrr", TitleKey = "HomeVrrTitle", Severity = CheckSeverity.Warn, ActionLabelKey = "BtnOpenSettings" });
             var dialogs = new SilentDialogs();
             var home = new MainViewModel(dialogs);
             home.Load(several, new List<TweakDescriptor>(), new List<TweakDescriptor>(), new BackupSnapshot(), Array.Empty<TweakOperationLog>());
@@ -316,7 +407,7 @@ namespace Untweak.ViewModels
             MainViewModel Pc(GpuVendor vendor, bool integrated, string adlxProblem = "")
             {
                 var profile = new SystemProfile { GpuVendor = vendor, AdlxProblem = adlxProblem, GpuShortName = "model", GpuIsIntegrated = integrated, IntegratedGpuName = "integrated" };
-                profile.Checks.Add(new CheckItem { Id = "gpu", TitleKey = "ChkGpu" });
+                profile.Checks.Add(new CheckItem { Id = "gpu" });
                 var main = NewMain(profile, new List<TweakDescriptor>());
                 main.CheckPage.Parts[0].SelectCommand.Execute(null);
                 return main;
@@ -450,6 +541,10 @@ namespace Untweak.ViewModels
             bool helpHeader = DisplayText.FormatTweakHelp(plain).HeaderLine == Loc.Get("HelpFmtPrefOnly");
             plain.IsLocked = true;
             helpHeader &= DisplayText.FormatTweakHelp(plain).HeaderLine == Loc.Get("TagLocked");
+            plain.DefaultValue = "true"; // Locked wins over the default value
+            helpHeader &= DisplayText.FormatTweakHelp(plain).HeaderLine == Loc.Get("TagLocked");
+            plain.IsLocked = false;
+            helpHeader &= DisplayText.FormatTweakHelp(plain).HeaderLine == Loc.Format("HelpFmtPrefAndDef", Loc.Get("HelpDefPrefixSys"), Loc.Get("OptOn"));
             check("Pages.Messages", other && reboot && helpHeader, $"otherValue={other} rebootOnlyIfDone={reboot} helpHeader={helpHeader}");
         }
 
@@ -616,7 +711,7 @@ namespace Untweak.ViewModels
             bool bothCleared = Handled(Apply(null), "RereadFailedBody") && page.StatusText == "" && main.GpuPage.StatusText == "";
 
             var profile = new SystemProfile(); // A later check works
-            profile.Checks.Add(new CheckItem { Id = "cpu", TitleKey = "ChkCpu" });
+            profile.Checks.Add(new CheckItem { Id = "cpu" });
             main.Load(profile, new List<TweakDescriptor> { Tweak(WindowsTweaks.IdMouseSpeed, TweakControlKind.Slider, "10", "10") },
                 new List<TweakDescriptor>(), new BackupSnapshot(), Array.Empty<TweakOperationLog>());
             bool recovered = page.HasItems && !page.IsEmptyPage;

@@ -323,12 +323,20 @@ namespace Untweak.Tweaks.Gpu
                     if (!applied)
                     {
                         string problem = LastProblem;
-                        try { SetBoolIfSupported(s3d, 7, gpu, true); }
-                        catch (InvalidOperationException) { }
-                        LastProblem = problem;
+                        bool restored;
+                        try { restored = SetBoolIfSupported(s3d, 7, gpu, true); }
+                        catch (InvalidOperationException) { restored = false; }
+                        LastProblem = FormatVsyncRollbackProblem(problem, restored);
                     }
                 }
             }, 8);
+        }
+
+        internal static string FormatVsyncRollbackProblem(string problem, bool restored)
+        {
+            if (restored) return problem;
+            const string warning = "(Enhanced Sync rollback failed; restore from backup)";
+            return string.IsNullOrEmpty(problem) ? warning : problem + " " + warning;
         }
 
         public bool ApplyFrtc(bool enable, int fps)

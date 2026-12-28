@@ -212,20 +212,23 @@ namespace Untweak.SystemCheck
             p.PrimaryMaxHz = main.MaxHz;
         }
 
+        internal static int NormalizeRefreshRate(int hz) => hz <= 1 ? 0 : hz;
+
         private static DisplayInfo? ReadMode(string? deviceName)
         {
             var cur = new NativeMethods.DEVMODEW { dmSize = (ushort)Marshal.SizeOf<NativeMethods.DEVMODEW>() };
             if (!NativeMethods.EnumDisplaySettingsExW(deviceName, NativeMethods.ENUM_CURRENT_SETTINGS, ref cur, 0)) return null;
-            int maxHz = (int)cur.dmDisplayFrequency;
+            int currentHz = NormalizeRefreshRate((int)cur.dmDisplayFrequency);
+            int maxHz = currentHz;
             var mode = new NativeMethods.DEVMODEW { dmSize = cur.dmSize };
             for (int i = 0; NativeMethods.EnumDisplaySettingsExW(deviceName, i, ref mode, 0); i++)
             {
                 if (mode.dmPelsWidth == cur.dmPelsWidth && mode.dmPelsHeight == cur.dmPelsHeight &&
-                    mode.dmBitsPerPel == cur.dmBitsPerPel && mode.dmDisplayFrequency > maxHz)
-                    maxHz = (int)mode.dmDisplayFrequency;
+                    mode.dmBitsPerPel == cur.dmBitsPerPel)
+                    maxHz = Math.Max(maxHz, NormalizeRefreshRate((int)mode.dmDisplayFrequency));
             }
             return new DisplayInfo { Width = (int)cur.dmPelsWidth, Height = (int)cur.dmPelsHeight,
-                CurrentHz = (int)cur.dmDisplayFrequency, MaxHz = maxHz };
+                CurrentHz = currentHz, MaxHz = maxHz };
         }
 
         private static void DetectRam(SystemProfile p)
@@ -245,12 +248,11 @@ namespace Untweak.SystemCheck
                     if (sp == 0 || sp == 0xFFFF) sp = Convert.ToInt32(mo["Speed"] ?? 0); // not reported
                     if (sp > maxSpeed && sp < 20000) maxSpeed = sp;
                 }
+                p.RamModulesCount = modules;
+                p.TotalRamGb = (int)Math.Round(totalMb / 1024.0);
+                p.RamSpeedMhz = maxSpeed;
             }
             catch { }
-
-            p.RamModulesCount = modules;
-            p.TotalRamGb = (int)Math.Round(totalMb / 1024.0);
-            p.RamSpeedMhz = maxSpeed;
         }
 
         private static string DetectCpuAndPower(SystemProfile p)
@@ -304,6 +306,7 @@ namespace Untweak.SystemCheck
                 var sysDrive = new DriveInfo(Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\");
                 p.SystemDriveFreeGb = sysDrive.AvailableFreeSpace / (1024.0 * 1024.0 * 1024.0);
                 p.SystemDriveLowSpace = p.SystemDriveFreeGb < 20.0;
+                p.SystemDriveKnown = true;
             }
             catch { }
 
@@ -314,7 +317,11 @@ namespace Untweak.SystemCheck
                 {
                     ulong commit = pi.CommitLimit.ToUInt64();
                     ulong phys = pi.PhysicalTotal.ToUInt64();
-                    p.PagefileDisabled = phys > 0 && commit <= phys;
+                    if (phys > 0)
+                    {
+                        p.PagefileDisabled = commit <= phys;
+                        p.PagefileKnown = true;
+                    }
                 }
             }
             catch { }
@@ -517,7 +524,7 @@ namespace Untweak.SystemCheck
                 TitleKey = "ChkFreshness",
                 Severity = p.IsFreshInstall ? CheckSeverity.Ok : CheckSeverity.Warn,
                 ActionLabelKey = p.IsFreshInstall ? null : "BtnCreateRestorePointShort",
-                HelpKey = p.IsFreshInstall ? null : "HomeRestoreGuide"
+                HelpKey = "HomeRestoreGuide"
             });
 
             bool hzKnown = p.PrimaryCurrentHz > 0 && p.PrimaryMaxHz > 0;
@@ -539,7 +546,7 @@ namespace Untweak.SystemCheck
             p.Checks.Add(new CheckItem
             {
                 Id = "vrr",
-                TitleKey = "ChkVrr",
+                TitleKey = "HomeVrrTitle",
                 Severity = secondary ? CheckSeverity.Warn : vrrAny ? CheckSeverity.Ok : CheckSeverity.Neutral,
                 ValueText = secondary ? (zh ? "仅副屏支持 G-SYNC" : "G-SYNC on secondary display only")
                     : p.GsyncEnabled ? (zh ? "G-SYNC 已开启" : "G-SYNC On")
@@ -555,7 +562,7 @@ namespace Untweak.SystemCheck
             p.Checks.Add(new CheckItem
             {
                 Id = "rebar",
-                TitleKey = "ChkRebar",
+                TitleKey = "HomeDetailRebar",
                 Severity = !p.RebarCheckSupported ? CheckSeverity.Neutral : (p.RebarEnabled ? CheckSeverity.Ok : CheckSeverity.Warn),
                 ValueText = !p.RebarCheckSupported ? (zh ? "不适用" : "N/A") : (p.RebarEnabled ? (zh ? "已开启" : "Enabled") : (zh ? "未开启（需在 BIOS 开启）" : "Disabled (enable in BIOS)")),
                 HelpKey = (p.RebarCheckSupported && !p.RebarEnabled) ? "ChkRebarGuide" : null
@@ -569,13 +576,14 @@ namespace Untweak.SystemCheck
                 ValueText = p.HagsMode == 2 ? (zh ? "已开启" : "Enabled") : (p.HagsMode == 1 ? (zh ? "已关闭" : "Disabled") : (zh ? "系统默认" : "Default"))
             });
 
-            bool ramWarn = p.RamModulesCount == 1;
+            bool ramKnown = p.TotalRamGb > 0;
+            bool ramWarn = ramKnown && p.RamModulesCount == 1;
             p.Checks.Add(new CheckItem
             {
                 Id = "ram",
                 TitleKey = "ChkRam",
-                Severity = ramWarn ? CheckSeverity.Warn : CheckSeverity.Ok,
-                ValueText = p.TotalRamGb > 0 ? $"{p.TotalRamGb} GB" : (zh ? "未知" : "Unknown"),
+                Severity = !ramKnown ? CheckSeverity.Neutral : ramWarn ? CheckSeverity.Warn : CheckSeverity.Ok,
+                ValueText = ramKnown ? $"{p.TotalRamGb} GB" : (zh ? "未能检测" : "Unavailable"),
                 HelpKey = ramWarn ? "ChkRamGuide" : null
             });
 
@@ -596,7 +604,6 @@ namespace Untweak.SystemCheck
             p.Checks.Add(new CheckItem
             {
                 Id = "cpu",
-                TitleKey = "ChkCpu",
                 Severity = CheckSeverity.Ok,
                 ValueText = p.CpuShortName
             });
@@ -604,7 +611,6 @@ namespace Untweak.SystemCheck
             p.Checks.Add(new CheckItem
             {
                 Id = "gpu",
-                TitleKey = "ChkGpu",
                 Severity = CheckSeverity.Ok,
                 ValueText = p.GpuIsIntegrated && p.GpuShortName == "Radeon" ? (zh ? "Radeon 核显" : "Radeon integrated graphics")
                     : string.IsNullOrWhiteSpace(p.GpuShortName) ? (zh ? "未检测到" : "None") : p.GpuShortName
@@ -623,7 +629,7 @@ namespace Untweak.SystemCheck
             p.Checks.Add(new CheckItem
             {
                 Id = "trim",
-                TitleKey = "ChkTrim",
+                TitleKey = "HomeDetailTrim",
                 Severity = p.TrimEnabled switch { true => CheckSeverity.Ok, false => CheckSeverity.Danger, null => CheckSeverity.Neutral },
                 ValueText = p.TrimEnabled switch
                 {
@@ -639,17 +645,19 @@ namespace Untweak.SystemCheck
             {
                 Id = "system_drive",
                 TitleKey = "ChkSystemDrive",
-                Severity = p.SystemDriveLowSpace ? CheckSeverity.Danger : CheckSeverity.Ok,
-                HelpKey = p.SystemDriveLowSpace ? "ChkSystemDriveGuide" : null
+                Severity = !p.SystemDriveKnown ? CheckSeverity.Neutral : p.SystemDriveLowSpace ? CheckSeverity.Danger : CheckSeverity.Ok,
+                ValueText = p.SystemDriveKnown ? string.Empty : (zh ? "未能检测" : "Unavailable"),
+                HelpKey = p.SystemDriveKnown && p.SystemDriveLowSpace ? "ChkSystemDriveGuide" : null
             });
 
             p.Checks.Add(new CheckItem
             {
                 Id = "pagefile",
                 TitleKey = "ChkPagefile",
-                Severity = p.PagefileDisabled ? CheckSeverity.Danger : CheckSeverity.Ok,
-                ValueText = p.PagefileDisabled ? (zh ? "已关闭" : "Disabled") : (zh ? "正常" : "Normal"),
-                HelpKey = p.PagefileDisabled ? "ChkPagefileGuide" : null
+                Severity = !p.PagefileKnown ? CheckSeverity.Neutral : p.PagefileDisabled ? CheckSeverity.Danger : CheckSeverity.Ok,
+                ValueText = !p.PagefileKnown ? (zh ? "未能检测" : "Unavailable") :
+                    p.PagefileDisabled ? (zh ? "已关闭" : "Disabled") : (zh ? "正常" : "Normal"),
+                HelpKey = p.PagefileKnown && p.PagefileDisabled ? "ChkPagefileGuide" : null
             });
 
             p.Checks.Add(new CheckItem

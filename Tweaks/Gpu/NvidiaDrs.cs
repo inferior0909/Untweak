@@ -297,10 +297,9 @@ namespace Untweak.Tweaks.Gpu
         public int RestoreSetting(NvDrsBackupEntry entry)
         {
             // Setting was not explicitly set originally -> delete override (never write 0!)
-            int rc = !entry.Found ? DeleteOrRestoreDefault(entry.SettingId)
-                : entry.WasPredefined ? _restoreDefault?.Invoke(_session, _baseProfile, entry.SettingId) ?? -1
+            if (!entry.Found) return DeleteOrRestoreDefault(entry.SettingId);
+            return entry.WasPredefined ? _restoreDefault?.Invoke(_session, _baseProfile, entry.SettingId) ?? -1
                 : SetDword(entry.SettingId, entry.U32Value);
-            return RestoreResult(entry.Found, rc);
         }
 
         internal static int RestoreResult(bool originallyFound, int rc) =>

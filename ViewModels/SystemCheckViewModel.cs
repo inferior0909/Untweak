@@ -270,7 +270,7 @@ namespace Untweak.ViewModels
                     break;
 
                 case "disk":
-                    d.AddRow("HomeDetailFreeSpace", Main.HasCheckResults ? $"{Profile.SystemDriveFreeGb:F0} GB" : "—");
+                    d.AddRow("HomeDetailFreeSpace", Main.HasCheckResults && Profile.SystemDriveKnown ? $"{Profile.SystemDriveFreeGb:F0} GB" : "—");
                     d.AddRow("HomeDetailTrim", GetCheckValue("trim"));
                     break;
 
@@ -288,13 +288,11 @@ namespace Untweak.ViewModels
                 Title = Loc.Get(item.TitleKey),
                 PrimaryLabel = string.IsNullOrEmpty(item.ActionLabelKey) ? null : Loc.Get(item.ActionLabelKey!)
             };
-            string? helpKey = item.HelpKey;
 
             switch (item.Id)
             {
                 case "freshness":
                     d.Title = Loc.Get("HomeActionCreateRestore");
-                    helpKey = "HomeRestoreGuide";
                     d.PrimaryLabel = Loc.Get(_createdRestorePoint ? "BtnCreated"
                         : _runningAction == RestorePointAction ? "BtnCreating" : "BtnCreateRestorePointShort");
                     d.CanRunPrimary = !_createdRestorePoint;
@@ -304,12 +302,10 @@ namespace Untweak.ViewModels
                     d.Compare(Loc.Get("HomePortMotherboard"), Loc.Get("HomePortGpu"));
                     break;
                 case "vrr" when Profile.GsyncOnlyOnSecondary:
-                    d.Title = Loc.Get("HomeVrrTitle");
                     d.Compare(Loc.Get("HomeMainNoGsync"),
                         Loc.Format("HomeRecMainFmt", DisplayText.DisplayName(Profile.Displays.FindIndex(display => display.VrrSupported == true))));
                     break;
                 case "vrr":
-                    d.Title = Loc.Get("HomeVrrTitle");
                     d.Compare(Loc.Get("HomeStateOff"), Loc.Get("HomeRecOn"));
                     break;
                 case "power_plan" when IsHybridWin10Prompt(item):
@@ -322,7 +318,6 @@ namespace Untweak.ViewModels
                     d.Compare($"{Profile.PrimaryCurrentHz} Hz", $"{Profile.PrimaryMaxHz} Hz");
                     break;
                 case "rebar":
-                    d.Title = Loc.Get("HomeDetailRebar");
                     d.Compare(Loc.Get("HomeStateOff"), Loc.Get("HomeRecOn"));
                     break;
                 case "ram":
@@ -332,7 +327,6 @@ namespace Untweak.ViewModels
                     d.Compare(item.ValueText, Loc.Get("OptOff"));
                     break;
                 case "trim":
-                    d.Title = Loc.Get("HomeDetailTrim");
                     d.Compare(Loc.Get("HomeStateDisabled"), Loc.Get("HomeRecOn"));
                     d.PrimaryLabel = Loc.Get(_runningAction == TrimAction ? "BtnEnabling" : "BtnEnableTrim");
                     break;
@@ -350,7 +344,7 @@ namespace Untweak.ViewModels
                     break;
             }
 
-            if (!string.IsNullOrEmpty(helpKey)) d.Help = DisplayText.ParagraphHelp(helpKey!);
+            if (!string.IsNullOrEmpty(item.HelpKey)) d.Help = DisplayText.ParagraphHelp(item.HelpKey!);
             return d;
         }
 
@@ -439,11 +433,13 @@ namespace Untweak.ViewModels
             if (!Main.HasCheckResults) return ("—", ""); // An empty profile would read as a full disk and no network
             switch (part)
             {
+                case "ram":
+                    return (Profile.TotalRamGb > 0 ? $"{Profile.TotalRamGb} GB" : "—", "");
                 case "monitor":
                     return Profile.PrimaryWidth > 0 && Profile.PrimaryHeight > 0
-                        ? ($"{Profile.PrimaryWidth}×{Profile.PrimaryHeight}", $"{Profile.PrimaryCurrentHz} Hz") : ("—", "");
+                        ? ($"{Profile.PrimaryWidth}×{Profile.PrimaryHeight}", Profile.PrimaryCurrentHz > 0 ? $"{Profile.PrimaryCurrentHz} Hz" : "—") : ("—", "");
                 case "disk":
-                    return (Loc.Format("HomeDiskFreeFmt", $"{Profile.SystemDriveFreeGb:F0}"), "");
+                    return (Profile.SystemDriveKnown ? Loc.Format("HomeDiskFreeFmt", $"{Profile.SystemDriveFreeGb:F0}") : "—", "");
                 case "net":
                     return (Profile.IsEthernetActive || Profile.IsWifiActive
                         ? SystemChecker.FormatLinkSpeed(Profile.LinkSpeedMbps) : Loc.Get("HomeNetOffline"), "");

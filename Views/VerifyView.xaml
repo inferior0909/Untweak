@@ -122,9 +122,9 @@
                             </StackPanel.Resources>
                             <TextBlock Text="{Binding Warning}" Visibility="{Binding Warning, Converter={StaticResource Show}}" />
                             <TextBlock Text="{Binding OutdatedNote}" Visibility="{Binding OutdatedNote, Converter={StaticResource Show}}" />
-                            <TextBlock Visibility="{Binding ShowChangedWarning, Converter={StaticResource Show}}"><Run Text="{Binding ChangedWarningStart, Mode=OneWay}" /><Run Text="{DynamicResource VerifyChangedWarnBold}" FontWeight="Bold" /><Run Text="{DynamicResource VerifyChangedWarnPost}" /></TextBlock>
+                            <TextBlock Visibility="{Binding ShowChangedWarning, Converter={StaticResource Show}}"><Run Text="{Binding ChangedWarningStart, Mode=OneWay}" /><Run Text="{DynamicResource BtnRestoreAll}" FontWeight="Bold" /><Run Text="{DynamicResource VerifyChangedWarnPost}" /></TextBlock>
                             <TextBlock Text="{Binding FirstLine}" />
-                            <TextBlock><Run Text="{DynamicResource VerifyBeforeLine2Pre}" /><Run Text="{DynamicResource VerifyBeforeLine2Bold1}" FontWeight="Bold" /><Run Text="{DynamicResource VerifyBeforeLine2Mid}" /><Run Text="{DynamicResource VerifyBeforeLine2Bold2}" FontWeight="Bold" /><Run Text="{DynamicResource VerifyBeforeLine2Post}" /></TextBlock>
+                            <TextBlock><Run Text="{DynamicResource VerifyBeforeLine2Pre}" /><Run Text="{DynamicResource BtnStartTest}" FontWeight="Bold" /><Run Text="{DynamicResource VerifyBeforeLine2Mid}" /><Run Text="{DynamicResource VerifyBeforeLine2Bold2}" FontWeight="Bold" /><Run Text="{DynamicResource VerifyBeforeLine2Post}" /></TextBlock>
                             <TextBlock Text="{DynamicResource VerifyLine3}" />
                             <TextBlock Text="{Binding SameDisplayNote}" FontSize="17" LineHeight="26" Foreground="{DynamicResource warn}" Margin="0,8,0,0"
                                        Visibility="{Binding SameDisplayNote, Converter={StaticResource Show}}" />
@@ -132,7 +132,7 @@
                     </ScrollViewer>
 
                     <StackPanel Grid.Row="2" Orientation="Horizontal">
-                        <Button Style="{StaticResource BigSecondary}" MinWidth="180" Content="{DynamicResource BtnCancelTest}" Command="{Binding CancelCommand}"
+                        <Button Style="{StaticResource BigSecondary}" MinWidth="180" Content="{DynamicResource BtnCancel}" Command="{Binding CancelCommand}"
                                 Visibility="{Binding IsTestActive, Converter={StaticResource Show}}" />
                         <StackPanel Orientation="Horizontal" IsEnabled="{Binding CanStart}" Visibility="{Binding IsTestActive, Converter={StaticResource Hide}}">
                             <Button Content="{DynamicResource BtnStartTest}" Command="{Binding StartCommand}">
@@ -406,7 +406,7 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <TextBlock Text="{DynamicResource VerifyTitle}" FontSize="34" FontWeight="Bold" LineHeight="42.5" LineStackingStrategy="BlockLineHeight"
+        <TextBlock Text="{DynamicResource NavVerify}" FontSize="34" FontWeight="Bold" LineHeight="42.5" LineStackingStrategy="BlockLineHeight"
                    Foreground="{DynamicResource ink}" Height="44" Margin="12,18,0,0" />
 
         <ItemsControl Grid.Row="1" ItemsSource="{Binding Steps}" ItemTemplate="{StaticResource StepTile}" Margin="-4,20,-4,0" Focusable="False">

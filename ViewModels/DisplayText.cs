@@ -97,7 +97,7 @@ namespace Untweak.ViewModels
 
             bool hasRec = recLabel.Length > 0;
             bool sameValue = string.Equals(t.RecommendedValue, t.DefaultValue, StringComparison.OrdinalIgnoreCase);
-            bool showDef = defLabel.Length > 0 && !(hasRec && sameValue);
+            bool showDef = defLabel.Length > 0 && !(hasRec ? sameValue : t.IsLocked);
             hc.HeaderLine = (hasRec, showDef) switch
             {
                 (true, true) => Loc.Format("HelpFmtRecAndDef", recLabel, defPrefix, defLabel),

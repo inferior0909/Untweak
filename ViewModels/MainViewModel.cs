@@ -204,7 +204,7 @@ namespace Untweak.ViewModels
             if (IsBusy) return null;
             if (VerifyPage.IsTestActive)
             {
-                Dialogs.ShowError(Loc.Get("VerifyTitle"), Loc.Get("VerifyTestInProgress"));
+                Dialogs.ShowError(Loc.Get("NavVerify"), Loc.Get("VerifyTestInProgress"));
                 return null;
             }
             IsBusy = true;

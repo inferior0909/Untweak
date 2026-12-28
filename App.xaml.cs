@@ -30,10 +30,9 @@ namespace Untweak
         protected override void OnStartup(StartupEventArgs e)
         {
             // Silent elevated worker mode (never shows UI, bypasses single-instance lock)
-            if (e.Args.Length >= 3 && string.Equals(e.Args[0], "--worker", StringComparison.OrdinalIgnoreCase))
+            if (e.Args.Length > 0 && string.Equals(e.Args[0], "--worker", StringComparison.OrdinalIgnoreCase))
             {
-                int exitCode = ElevationWorker.RunWorkerMain(e.Args[1], e.Args[2]);
-                Shutdown(exitCode);
+                Shutdown(e.Args.Length >= 4 ? ElevationWorker.RunWorkerMain(e.Args[1], e.Args[2], e.Args[3]) : 2);
                 return;
             }
 
@@ -100,6 +99,9 @@ namespace Untweak
 
         private static void CheckDisplays(Action<string, bool, string> check)
         {
+            check("RefreshRate.Normalize", SystemChecker.NormalizeRefreshRate(0) == 0 &&
+                SystemChecker.NormalizeRefreshRate(1) == 0 && SystemChecker.NormalizeRefreshRate(60) == 60 &&
+                SystemChecker.NormalizeRefreshRate(144) == 144, "hardware defaults and real refresh rates");
             NativeMethods.DISPLAY_DEVICEW Device(string name, string id, bool main = false) =>
                 new NativeMethods.DISPLAY_DEVICEW { DeviceName = name, DeviceID = id, StateFlags = main ? NativeMethods.DISPLAY_DEVICE_PRIMARY_DEVICE : 0 };
             var p = new SystemProfile { GpuVendor = GpuVendor.Nvidia, GsyncSupported = true, GsyncConfigured = true };
@@ -156,6 +158,36 @@ namespace Untweak
             check("Displays.Connection", Port(@"pci\ig") && !Port(@"PCI\IG", false) && !Port(@"PCI\IG", discrete: false) &&
                 !Port(@"PCI\NV") && !Port(@"PCI\AMD") && !Port(@"ROOT\virtual") && !Port(""), "desktop cable routing");
 
+            bool RamCard(bool zh, int gb, int modules, CheckSeverity severity, string value, string? help = null)
+            {
+                var pc = new SystemProfile { TotalRamGb = gb, RamModulesCount = modules };
+                SystemChecker.BuildCheckCards(pc, zh);
+                return pc.Checks.Exists(c => c.Id == "ram" && c.Severity == severity && c.ValueText == value && c.HelpKey == help);
+            }
+            check("Ram.UnknownAndSingle", new[] { 0, 1 }.All(count =>
+                RamCard(true, 0, count, CheckSeverity.Neutral, "未能检测") &&
+                RamCard(false, 0, count, CheckSeverity.Neutral, "Unavailable")) &&
+                RamCard(true, 16, 1, CheckSeverity.Warn, "16 GB", "ChkRamGuide") &&
+                RamCard(false, 32, 2, CheckSeverity.Ok, "32 GB"), "unknown capacity, single and dual modules");
+
+            bool StorageCards(bool zh, bool known, bool problem, CheckSeverity expected)
+            {
+                var pc = new SystemProfile
+                {
+                    SystemDriveKnown = known, PagefileKnown = known,
+                    SystemDriveLowSpace = problem, PagefileDisabled = problem
+                };
+                SystemChecker.BuildCheckCards(pc, zh);
+                return new[] { "system_drive", "pagefile" }.All(id => pc.Checks.Exists(c =>
+                    c.Id == id && c.Severity == expected &&
+                    (known || (c.HelpKey == null && c.ValueText == (zh ? "未能检测" : "Unavailable")))));
+            }
+            check("StorageAndPagefile.Unknown",
+                StorageCards(true, false, false, CheckSeverity.Neutral) &&
+                StorageCards(false, false, true, CheckSeverity.Neutral) &&
+                StorageCards(true, true, false, CheckSeverity.Ok) &&
+                StorageCards(false, true, true, CheckSeverity.Danger), "unknown, normal and warning states");
+
             p.GpuVendor = GpuVendor.Amd;
             p.GsyncSupported = false;
             var displays = new List<AmdDisplayBackup> {
@@ -171,17 +203,65 @@ namespace Untweak
                 { new AmdAdlxGroupBackup { VsyncSupported = true, EnhancedSyncSupported = true } });
             var request = new WorkerRequest { Action = "apply", TweakValues =
                 { [GpuTweaks.IdAmdVsync] = "1", [GpuTweaks.IdAmdEnhancedSync] = "TRUE" } };
-            var blocked = ElevationWorker.PrepareAmdSync(request, supported, request.TweakValues.ToList(), true);
-            bool locked = ElevationWorker.PrepareAmdSync(request, items, request.TweakValues.ToList(), true) == null;
+            var blocked = ElevationWorker.PrepareAmdSync(request, supported, request.TweakValues.ToList(), true, out bool saveBlocked);
+            bool SkipsPair(List<TweakDescriptor> descriptors) =>
+                ElevationWorker.PrepareAmdSync(request, descriptors, request.TweakValues.ToList(), true, out bool save) == null && !save;
+            bool locked = SkipsPair(items);
             request.TweakValues[GpuTweaks.IdAmdVsync] = "invalid";
-            bool invalid = ElevationWorker.PrepareAmdSync(request, supported, request.TweakValues.ToList(), true) == null;
-            request.TweakValues[GpuTweaks.IdAmdVsync] = "1";
+            bool invalid = SkipsPair(supported);
             request.TweakValues[GpuTweaks.IdAmdEnhancedSync] = "False";
+            bool skipInvalid = SkipsPair(supported);
+            request.TweakValues[GpuTweaks.IdAmdVsync] = "1";
+            bool skipLocked = SkipsPair(items);
             var changes = request.TweakValues.ToList();
             check("Amd.SyncConflict", blocked?.Logs.Count == 2 && blocked.Logs.All(l => !l.Success) &&
-                blocked.Logs.Select(l => l.TweakId).Distinct().Count() == 2 && locked && invalid &&
-                ElevationWorker.PrepareAmdSync(request, supported, changes, true) == null &&
-                changes[0].Key == GpuTweaks.IdAmdEnhancedSync, "conflict, locked, invalid and disable first");
+                blocked.Logs.Select(l => l.TweakId).Distinct().Count() == 2 && locked && invalid, "conflict, locked and invalid");
+            check("Amd.SyncPreSave", !saveBlocked && skipInvalid && skipLocked &&
+                ElevationWorker.PrepareAmdSync(request, supported, changes, true, out bool savePair) == null && savePair &&
+                changes[0].Key == GpuTweaks.IdAmdEnhancedSync, "only back up a valid pair before disabling Enhanced Sync");
+            request.TweakValues[WindowsTweaks.IdMouseSpeed] = "10";
+            request.TweakValues[GpuTweaks.IdAmdEnhancedSync] = "true";
+            bool AllFailed(WorkerResponse response) => !response.Success && response.Logs.Count == 3 &&
+                response.Logs.All(l => !l.Success) && request.TweakValues.Keys.All(id => response.Logs.Exists(l => l.TweakId == id));
+            var direct = ElevationWorker.PrepareAmdSync(request, supported, request.TweakValues.ToList(), true, out _);
+            check("Amd.SyncConflict.Elevated", direct?.CancelAll == true && AllFailed(direct), "cancel all three settings");
+
+            bool userRan = false, disabledFirst = false;
+            WorkerResponse RunAdmin(WorkerRequest admin, out bool canceled)
+            {
+                canceled = false;
+                var batch = admin.TweakValues.ToList();
+                var conflict = ElevationWorker.PrepareAmdSync(admin, supported, batch, true, out _);
+                disabledFirst = batch.Count == 2 && batch[0].Key == GpuTweaks.IdAmdEnhancedSync && batch[0].Value == "false";
+                return conflict ?? new WorkerResponse { Success = true };
+            }
+            WorkerResponse RunUser(WorkerRequest user)
+            {
+                userRan = true;
+                return new WorkerResponse { Logs = { TweakOperationLog.Ok(user.TweakValues.Keys.Single(), "") } };
+            }
+            var split = ElevationWorker.ExecuteSplit(request, RunAdmin, RunUser, out _);
+            check("Amd.SyncConflict.Split", !userRan && AllFailed(split) &&
+                split.Logs.All(l => l.Message == direct?.Logs.FirstOrDefault()?.Message), "skip mouse speed on conflict");
+            request.TweakValues[GpuTweaks.IdAmdEnhancedSync] = "false";
+            var allowed = ElevationWorker.ExecuteSplit(request, RunAdmin, RunUser, out _);
+            check("Amd.SyncConflict.DisableFirst", disabledFirst && userRan && allowed.Success &&
+                allowed.Logs.Exists(l => l.TweakId == WindowsTweaks.IdMouseSpeed), "disable Enhanced Sync first, then run user settings");
+
+            request.TweakValues.Remove(GpuTweaks.IdAmdEnhancedSync);
+            userRan = false;
+            var partial = ElevationWorker.ExecuteSplit(request, (WorkerRequest admin, out bool canceled) =>
+            {
+                canceled = false;
+                return ElevationWorker.Failed(admin, "write failed");
+            }, RunUser, out _);
+            check("Worker.SingleFailure", userRan && !partial.Success && partial.Logs.Count == 2 &&
+                partial.Logs.Exists(l => l.Success && l.TweakId == WindowsTweaks.IdMouseSpeed), "continue after one failure");
+
+            const string rollbackWarning = "(Enhanced Sync rollback failed; restore from backup)";
+            check("Amd.VsyncRollback", AmdAdlx.FormatVsyncRollbackProblem("error", true) == "error" &&
+                AmdAdlx.FormatVsyncRollbackProblem("error", false) == "error " + rollbackWarning &&
+                AmdAdlx.FormatVsyncRollbackProblem("", false) == rollbackWarning, "preserve error and report failed rollback");
             TweakDescriptor Item(string id) => items.First(t => t.Id == id);
             var sync = Item(GpuTweaks.IdAmdFreeSync);
             var scaling = Item(GpuTweaks.IdAmdScaling);
@@ -309,7 +389,7 @@ namespace Untweak
 
             var zhDict = new ResourceDictionary { Source = new Uri("pack://application:,,,/Localization/Strings.zh-CN.xaml") };
             var enDict = new ResourceDictionary { Source = new Uri("pack://application:,,,/Localization/Strings.en-US.xaml") };
-            void CheckKeys(string name, ResourceDictionary left, ResourceDictionary right, string first, string second, bool compareOrder)
+            void CheckKeys(string name, ResourceDictionary left, ResourceDictionary right, string first, string second)
             {
                 List<string> Keys(ResourceDictionary dict) =>
                     dict.Keys.Cast<object>().Select(k => k.ToString()!).OrderBy(k => k).ToList();
@@ -317,15 +397,17 @@ namespace Untweak
                 var y = Keys(right);
                 var missY = x.Except(y).ToList();
                 var missX = y.Except(x).ToList();
-                Check(name, compareOrder ? x.SequenceEqual(y) : missX.Count == 0 && missY.Count == 0,
+                Check(name, missX.Count == 0 && missY.Count == 0,
                     $"{first.ToLowerInvariant()}={x.Count} {second.ToLowerInvariant()}={y.Count} " +
                     $"miss{second}=[{string.Join(",", missY)}] miss{first}=[{string.Join(",", missX)}]");
             }
-            CheckKeys("Localization.KeyParity", zhDict, enDict, "Zh", "En", false);
+            CheckKeys("Localization.KeyParity", zhDict, enDict, "Zh", "En");
             var lightDict = new ResourceDictionary { Source = new Uri("pack://application:,,,/Themes/Light.xaml") };
             var darkDict = new ResourceDictionary { Source = new Uri("pack://application:,,,/Themes/Dark.xaml") };
-            CheckKeys("Theme.KeyParity", lightDict, darkDict, "Light", "Dark", true);
+            CheckKeys("Theme.KeyParity", lightDict, darkDict, "Light", "Dark");
 
+            Check("Nvidia.InvalidCacheSize", GpuTweaks.Apply(GpuTweaks.IdNvShaderCache, "invalid", false).Message ==
+                "Invalid shader cache size: invalid", "reject invalid sizes before opening the driver");
             bool VerifyCap(Func<string> read) => GpuTweaks.VerifyNvidiaSave(GpuTweaks.IdNvMaxFps, "0", false, read).Success;
             Check("Nvidia.VerifySave", !VerifyCap(() => throw new InvalidOperationException("read failed")) &&
                 VerifyCap(() => "0") && !VerifyCap(() => "60"), "read error, default and mismatch");
@@ -447,6 +529,36 @@ namespace Untweak
                 var baseline = BackupStore.GetRecord(tips, tmpJson, restoreAll: true)!.RegistryEntries;
                 Check("Restore.UpgradeMissingValues", baseline.Count == 2 && baseline.All(r => r.DwordValue == 1) &&
                     BackupStore.GetRecord(tips, tmpJson)!.RegistryEntries[0].DwordValue == 0, "keep earlier values and add new ones");
+
+                bool enhancedOn = true;
+                TweakBackupRecord CaptureSync() => new TweakBackupRecord
+                {
+                    AmdGroups = { new AmdAdlxGroupBackup { GpuUniqueId = 1, VsyncSupported = true,
+                        EnhancedSyncSupported = true, EnhancedSyncEnabled = enhancedOn } }
+                };
+                BackupStore.EnsureSaved(GpuTweaks.IdAmdEnhancedSync, CaptureSync, tmpJson);
+                BackupStore.EnsureSaved(GpuTweaks.IdAmdVsync, CaptureSync, tmpJson);
+                enhancedOn = false;
+                BackupStore.EnsureSaved(GpuTweaks.IdAmdVsync, CaptureSync, tmpJson);
+                bool KeptSync(bool all) => BackupStore.GetRecord(GpuTweaks.IdAmdVsync, tmpJson, all)?.AmdGroups.Single().EnhancedSyncEnabled == true;
+                Check("Amd.SyncOriginal", KeptSync(false) && KeptSync(true), "VSync keeps the original Enhanced Sync state");
+
+                const string scaling = GpuTweaks.IdAmdScaling;
+                TweakBackupRecord Scaling(int mode, bool supported, bool enabled) => new TweakBackupRecord
+                {
+                    AmdDisplays = new List<AmdDisplayBackup> { new AmdDisplayBackup
+                    {
+                        DisplayUniqueId = 1, ScalingModeSupported = true, ScalingMode = mode,
+                        GpuScalingSupported = supported, GpuScalingEnabled = enabled
+                    } }
+                };
+                BackupStore.EnsureSaved(scaling, () => Scaling(1, supported: false, enabled: true), tmpJson);
+                BackupStore.EnsureSaved(scaling, () => Scaling(2, supported: true, enabled: false), tmpJson);
+                var scalingBackup = BackupStore.LoadStrict(tmpJson);
+                bool KeptMode(TweakBackupRecord record) => record.AmdDisplays?.Single() is
+                    { ScalingModeSupported: true, ScalingMode: 1, GpuScalingSupported: true, GpuScalingEnabled: false };
+                Check("Amd.ScalingInitial", KeptMode(scalingBackup.InitialRecords[scaling]), "keep initial mode and add GPU scaling");
+                Check("Amd.ScalingUndo", KeptMode(scalingBackup.Records[scaling]), "keep undo mode and add GPU scaling");
 
                 const string sync = GpuTweaks.IdAmdFreeSync;
                 AmdDisplayBackup Display(ulong id, bool on) => new AmdDisplayBackup
@@ -628,6 +740,31 @@ namespace Untweak
                 !ElevationWorker.ValidBackupPath(@"C:\Temp\Untweak\..\backup_snapshot.json") &&
                 !ElevationWorker.ValidBackupPath(@"C:\Temp\backup_snapshot.json"),
                 "only paired worker files and a full Untweak backup path are allowed");
+            string requestFile = Path.Combine(Path.GetTempPath(), $"untweak_req_{Guid.NewGuid():N}.json");
+            string responseFile = Path.Combine(Path.GetTempPath(), $"untweak_res_{Guid.NewGuid():N}.json");
+            try
+            {
+                var request = new WorkerRequest { Action = "apply", Language = "zh-CN", BackupFilePath = @"C:\Temp\Untweak\backup_snapshot.json" };
+                byte[] bytes = ElevationWorker.SerializeBytes(request);
+                string hash = ElevationWorker.ComputeSha256Hex(bytes);
+                JsonFile.SaveBytesAtomic(requestFile, bytes);
+                var decoded = ElevationWorker.DeserializeBytes<WorkerRequest>(bytes);
+                Check("Worker.Hash", decoded?.Action == request.Action && decoded.BackupFilePath == request.BackupFilePath &&
+                    ElevationWorker.RunWorkerMain(requestFile, responseFile, hash.ToUpperInvariant()) == 0 &&
+                    JsonFile.Read<WorkerResponse>(responseFile)?.Success == true, "accept matching bytes and restore request");
+                JsonFile.TryDelete(responseFile);
+                bool Rejected(string value) => ElevationWorker.RunWorkerMain(requestFile, responseFile, value) == 2 &&
+                    !File.Exists(responseFile);
+                Check("Worker.InvalidHash", Rejected("") && Rejected(new string('g', 64)), "reject missing or malformed hash");
+                bytes[Array.IndexOf(bytes, (byte)'z')] = (byte)'x';
+                File.WriteAllBytes(requestFile, bytes);
+                Check("Worker.Tampered", Rejected(hash), "reject a one-byte change without writing a response");
+            }
+            finally
+            {
+                JsonFile.TryDelete(requestFile);
+                JsonFile.TryDelete(responseFile);
+            }
             Check("Worker.RejectInvalidValues", !ElevationWorker.Accepts(simWinOpt, "true") &&
                 !ElevationWorker.Accepts(null, "true") && !ElevationWorker.Accepts(simHags10, "treu") &&
                 ElevationWorker.Accepts(plan, "balanced") && !ElevationWorker.Accepts(plan, "unknown") &&

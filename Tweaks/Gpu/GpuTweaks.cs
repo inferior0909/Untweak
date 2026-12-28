@@ -349,7 +349,7 @@ namespace Untweak.Tweaks.Gpu
             var scaling = displays.Where(d => d.ScalingModeSupported).Select(d => d.ScalingMode).Distinct().ToList();
             SetOrLock(IdAmdScaling, scaling.Count == 0 ? null : scaling.Count == 1 ? scaling[0].ToString() : "mixed");
 
-            var cleanup = gpus.FindAll(g => g.BoostSupported || g.RsrSupported || g.AfmfSupported);
+            var cleanup = gpus.FindAll(g => AmdAdlx.HasSetting(g, IdAmdCleanup));
             var frtc = gpus.Find(g => g.FrtcSupported);
             var af = gpus.Find(g => g.AfSupported);
             SetOrLock(IdAmdAntiLag, gpus.Find(g => g.AntiLagSupported)?.AntiLagEnabled.ToString());
@@ -604,10 +604,19 @@ namespace Untweak.Tweaks.Gpu
                 saved.AmdDisplays ??= new List<AmdDisplayBackup>();
                 foreach (var d in current.AmdDisplays!.FindAll(d => AmdAdlx.HasSetting(d, id)))
                 {
-                    if (saved.AmdDisplays.Exists(s => s.DisplayUniqueId == d.DisplayUniqueId && AmdAdlx.HasSetting(s, id))) continue;
-                    saved.AmdDisplays.RemoveAll(s => s.DisplayUniqueId == d.DisplayUniqueId);
-                    saved.AmdDisplays.Add(d);
-                    changed = true;
+                    var s = saved.AmdDisplays.Find(display => display.DisplayUniqueId == d.DisplayUniqueId);
+                    if (s == null || !AmdAdlx.HasSetting(s, id))
+                    {
+                        if (s != null) saved.AmdDisplays.Remove(s);
+                        saved.AmdDisplays.Add(d);
+                        changed = true;
+                    }
+                    else if (id == IdAmdScaling && !s.GpuScalingSupported && d.GpuScalingSupported)
+                    {
+                        s.GpuScalingSupported = true;
+                        s.GpuScalingEnabled = d.GpuScalingEnabled;
+                        changed = true;
+                    }
                 }
             }
             else
@@ -712,6 +721,13 @@ namespace Untweak.Tweaks.Gpu
 
         private static TweakOperationLog ApplyNvidia(string id, string targetValue, bool zh, string? backupPath)
         {
+            int size = -1;
+            if (id == IdNvShaderCache && targetValue != "default")
+            {
+                size = Array.FindIndex(ShaderCacheSizes, s => s.Option == targetValue);
+                if (size < 0) return Fail(id, "Invalid shader cache size: " + targetValue);
+            }
+
             using var drs = NvidiaDrs.Open();
             if (drs == null)
                 return Fail(id, "Failed to initialize nvapi64.dll.");
@@ -751,18 +767,13 @@ namespace Untweak.Tweaks.Gpu
                         if (rc == NvidiaDrs.NVAPI_OK)
                             rc = drs.SetDword(NvidiaDrs.SET_SHADER_CACHE_MAX_SIZE, NvidiaDrs.VAL_SHADER_CACHE_DISABLED);
                     }
-                    else if (targetValue == "default")
-                    {
-                        rc = drs.DeleteOrRestoreDefault(NvidiaDrs.SET_SHADER_CACHE_ENABLE);
-                        if (rc == NvidiaDrs.NVAPI_OK) rc = drs.DeleteOrRestoreDefault(NvidiaDrs.SET_SHADER_CACHE_MAX_SIZE);
-                    }
                     else
                     {
                         rc = drs.DeleteOrRestoreDefault(NvidiaDrs.SET_SHADER_CACHE_ENABLE);
-                        if (rc != NvidiaDrs.NVAPI_OK) break;
-                        int size = Array.FindIndex(ShaderCacheSizes, s => s.Option == targetValue);
-                        if (size < 0) return Fail(id, "Invalid shader cache size: " + targetValue);
-                        rc = drs.SetDword(NvidiaDrs.SET_SHADER_CACHE_MAX_SIZE, ShaderCacheSizes[size].Value);
+                        if (rc == NvidiaDrs.NVAPI_OK)
+                            rc = targetValue == "default"
+                                ? drs.DeleteOrRestoreDefault(NvidiaDrs.SET_SHADER_CACHE_MAX_SIZE)
+                                : drs.SetDword(NvidiaDrs.SET_SHADER_CACHE_MAX_SIZE, ShaderCacheSizes[size].Value);
                     }
                     break;
                 case IdNvGsync:
@@ -982,6 +993,14 @@ namespace Untweak.Tweaks.Gpu
                 if (!matches) return false;
             }
             return true;
+        }
+
+        internal static void EnsureAmdBackupsSaved(IEnumerable<string> ids, string? backupPath)
+        {
+            using var adlx = AmdAdlx.Open();
+            if (adlx == null) return;
+            foreach (var id in ids)
+                BackupStore.EnsureSaved(id, () => Capture(id, null, adlx), backupPath);
         }
 
         private static TweakOperationLog ApplyAmd(string id, string targetValue, bool zh, string? backupPath)
