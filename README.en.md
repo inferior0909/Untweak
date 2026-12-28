@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="Assets/Icon/icon.png" alt="Untweak" width="96">
+
 # Untweak
 
 **Open-source Windows 10/11 gaming checkup and optimizer with backup and restore**
@@ -88,7 +90,7 @@ Untweak sticks to native Windows APIs and per-user settings wherever possible in
 Detects your graphics card and integrated graphics, reading and writing settings through the vendor's official public API for NVIDIA and AMD (including AMD integrated graphics) so you don't have to dig through multiple menus. For Intel (both integrated graphics and Arc graphics cards), Untweak only shows the model and can't change settings; instead, it gives you a button to open Intel's own graphics software, or Intel's website if it isn't installed. If no supported graphics driver is detected, the page shows a notice instead of editable settings.
 
 - **NVIDIA (`nvapi64.dll` · up to 14 items)**: Includes an **Open / Get NVIDIA App** shortcut and brief guide at the top. Changing G-SYNC automatically updates the recommended values for Vertical Sync and Max Frame Rate. Settings that NVIDIA does not expose for third-party changes (Scaling Mode, Scaling Device, and Low Latency Mode on some newer drivers) are locked with instructions on where to change them.
-- **AMD (`amdadlx64.dll` · 10 items · Experimental)**: Supported settings on AMD integrated graphics work the same way. Changing FreeSync automatically updates the recommended values for Wait for Vertical Refresh and Frame Rate Target Control (FRTC). If the AMD driver interface is missing or fails to respond, the page prompts you to install or update AMD Software (with an error detail when available); see the FAQ below for when individual settings are locked.
+- **AMD (`amdadlx64.dll` · 10 items · Experimental)**: With an AMD discrete GPU present, only that card is changed and integrated graphics are left alone; with AMD integrated graphics only, supported settings work the same way (FreeSync and Scaling Mode are set per display, whichever GPU it uses). If a setting fails to apply, it is automatically rolled back to its previous value; if that fails too, you are asked to restore from backup. Changing FreeSync automatically updates the recommended values for Wait for Vertical Refresh and Frame Rate Target Control (FRTC). If the AMD driver interface is missing or fails to respond, the page prompts you to install or update AMD Software (with an error detail when available); see the FAQ below for when individual settings are locked.
   > **Note**: The developer does not currently have a physical AMD discrete GPU for testing, so AMD support is marked **experimental**. Feedback and Issue reports from AMD users are welcome.
 - **Multiple displays**: Works with any number of displays. A frame cap applies to the whole graphics card and takes a single value, so with G-SYNC or FreeSync on, Untweak recommends your main display's highest refresh rate minus 3 (or that of the G-SYNC secondary display if only a secondary display supports G-SYNC); otherwise it recommends Off. It also lists presets for your other displays (up to 4 total). On AMD, FreeSync and Scaling Mode are set per display: Untweak shows when they differ, changes all displays at once, and restores each one to its own original value. If only a secondary display supports G-SYNC, the home page suggests making it your main display.
 
@@ -145,7 +147,7 @@ If Untweak cannot back up a registry value in full, it skips that setting and re
 ## Download, Verify & Build
 
 ### Download
-Grab the latest `.exe` file from this repository's **Releases** page. It is a single `.exe` file with no installation required.
+Grab the latest `.exe` file from this repository's [**Releases** page](https://github.com/inferior0909/Untweak/releases). It is a single `.exe` file with no installation required.
 
 After downloading the checksum file (`SHA256SUMS.txt`), you can verify the file hash in PowerShell:
 
