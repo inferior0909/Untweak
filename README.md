@@ -227,7 +227,7 @@ Untweak 全部功能永久免费开源。如果它帮到了你，欢迎先点个
 
 | 微信赞赏码 | 支付宝收款码 |
 | :---: | :---: |
-| <img src="https://github.com/user-attachments/assets/bded4b4e-fd52-490e-a544-eb460103eab4" alt="微信赞赏码（inferior.）" width="200"> | <img src="https://github.com/user-attachments/assets/205a5a2e-c837-4aa6-9f51-9ee11e4d2203" alt="支付宝个人收款码（Z1Cl.(**城)）" width="200"> |
+| <img src="https://github.com/user-attachments/assets/bded4b4e-fd52-490e-a544-eb460103eab4" alt="微信赞赏码" width="200"> | <img src="https://github.com/user-attachments/assets/205a5a2e-c837-4aa6-9f51-9ee11e4d2203" alt="支付宝个人收款码" width="200"> |
 
 > 未设固定金额，想打多少打多少。纯自愿开源赞助，非商品交易，不解锁任何隐藏功能，不提供商业技术支持或定制开发，同时也支持作者的其他开源项目。
 
