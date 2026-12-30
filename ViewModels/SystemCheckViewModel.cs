@@ -261,6 +261,7 @@ namespace Untweak.ViewModels
 
                 case "monitor" when Profile.HasSeveralDisplays:
                     d.Title = Loc.Get("HomeDetailMonitors");
+                    if (!IsPending("vrr")) d.AddRow("HomeDetailVrr", GetCheckValue("vrr"));
                     d.Displays = Profile.Displays.Select((display, i) => new DisplayRow(i, display)).ToList();
                     break;
 

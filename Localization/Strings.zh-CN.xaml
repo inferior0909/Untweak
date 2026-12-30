@@ -20,7 +20,7 @@
     <!-- Common Controls -->
     <sys:String x:Key="BtnRefresh">重新检测</sys:String>
     <sys:String x:Key="BtnRecommendedPreset">全部设为推荐</sys:String>
-    <sys:String x:Key="BtnRestoreAll">全部还原</sys:String>
+    <sys:String x:Key="BtnRestoreAll">恢复初始设置</sys:String>
     <sys:String x:Key="BtnRestoreOne">还原</sys:String>
     <sys:String x:Key="BtnDiscard">放弃</sys:String>
     <sys:String x:Key="BtnApplyCount">应用 {0} 项更改</sys:String>
@@ -67,8 +67,16 @@
     <sys:String x:Key="StatusDonePartial">已应用 {0} 项，{1} 项失败（点「操作记录」查看原因）</sys:String>
     <sys:String x:Key="StatusRestoredOk">已还原 {0} 项</sys:String>
     <sys:String x:Key="StatusRestorePartial">已还原 {0} 项，{1} 项失败（点「操作记录」查看原因）</sys:String>
-    <sys:String x:Key="ConfirmRestoreTitle">确认全部还原</sys:String>
-    <sys:String x:Key="ConfirmRestoreBody">将恢复首次打开时记录的所有设置，撤销在其他软件中做的更改，并放弃未应用的修改。如果有项目还原失败，没还原的设置会保留未应用的修改。是否继续？</sys:String>
+    <sys:String x:Key="ConfirmRestoreTitle">恢复初始设置？</sys:String>
+    <sys:String x:Key="ConfirmRestoreBody">下面这些设置会改回首次打开本工具时记录的值。</sys:String>
+    <sys:String x:Key="RestoreGroupToolFmt">本工具改过的设置（{0} 项）</sys:String>
+    <sys:String x:Key="RestoreGroupElsewhereFmt">在其他地方改过的设置（{0} 项）</sys:String>
+    <sys:String x:Key="RestoreGroupUnreadableFmt">没能读取、这次不会恢复的设置（{0} 项）</sys:String>
+    <sys:String x:Key="RestoreEditsNote">还没应用的修改也会一起放弃；如果有设置没能恢复，它会保留未应用的修改。</sys:String>
+    <sys:String x:Key="RestoreKeptNote">首页开启的固态硬盘 TRIM 不会随之撤销，初始备份会继续保留。</sys:String>
+    <sys:String x:Key="RestoreNothingBody">当前已记录的设置均与初始备份一致，无需恢复（首页开启的固态硬盘 TRIM 不受影响）。</sys:String>
+    <sys:String x:Key="RestoreNothingReadableBody" xml:space="preserve">能读取的设置都与初始备份一致。下面这些没能读取，不确定是否需要恢复，所以没有改动。请重启电脑后再试。&#10;&#10;{0}</sys:String>
+    <sys:String x:Key="RestorePreviewFailedBody">没能核对哪些设置需要恢复，所以没有做任何修改。原因：{0}</sys:String>
     <sys:String x:Key="InitialBackupFailed">部分初始设置未能备份</sys:String>
     <sys:String x:Key="ConfirmCloseUnsavedTitle">有未应用的更改</sys:String>
     <sys:String x:Key="ConfirmCloseUnsavedBody">你还有 {0} 项修改没有应用，直接关闭不会生效。确定要退出吗？</sys:String>
@@ -82,6 +90,14 @@
     <sys:String x:Key="OpenFailedTitle">无法打开</sys:String>
     <sys:String x:Key="LogDialogTitle">操作记录</sys:String>
     <sys:String x:Key="NoLogYet">暂无操作记录。</sys:String>
+    <sys:String x:Key="LogFailedTitle">有 {0} 项没有成功</sys:String>
+    <sys:String x:Key="LogDoneFmt">已完成的项目（{0}）</sys:String>
+    <sys:String x:Key="LogNothingDone">本次没有已生效的修改。</sys:String>
+    <sys:String x:Key="LogFailedFmt">失败的项目（{0}）</sys:String>
+    <sys:String x:Key="LogNextTitle">接下来怎么处理</sys:String>
+    <sys:String x:Key="LogNextRetry">可以直接再试一次。已保存的原始备份会保留，重试不会覆盖它。</sys:String>
+    <sys:String x:Key="LogNextElsewhere">如果一直失败，可能是驱动或系统不允许本工具修改，请到显卡驱动面板或 Windows 设置里调整。</sys:String>
+    <sys:String x:Key="LogNextUndo">想撤回这次已经生效的项目，选中那一项点「还原」。也可以点「Windows 优化」或「显卡设置」页左下角的「恢复初始设置」，它会把以前改过的设置也一起恢复。</sys:String>
 
     <!-- About -->
     <sys:String x:Key="NavAbout">关于</sys:String>
@@ -92,8 +108,6 @@
     <sys:String x:Key="BtnProjectHome">项目主页 ↗</sys:String>
     <sys:String x:Key="BtnReportIssue">反馈问题 ↗</sys:String>
     <sys:String x:Key="BtnSponsor">♡ 请作者喝杯咖啡</sys:String>
-    <sys:String x:Key="SponsorPendingTitle">赞助渠道准备中</sys:String>
-    <sys:String x:Key="SponsorPendingBody">谢谢你的心意！国内的爱发电、赞赏码和海外赞助渠道都还在准备。如果觉得 Untweak 有用，欢迎先去 GitHub 点个 Star 支持一下。</sys:String>
     <sys:String x:Key="LicenseTitle">开源协议与第三方致谢</sys:String>
     <sys:String x:Key="LicenseNoticeApp">Untweak © 2026 Untweak contributors，采用 GPL-3.0-only 协议。</sys:String>
     <sys:String x:Key="LicenseNoticePresentMon">内置 PresentMon v2.6.1 © 2017-2024 Intel Corporation，采用 MIT 协议。</sys:String>
@@ -166,7 +180,7 @@
     <sys:String x:Key="HomeVrrGuideNv" xml:space="preserve">显示器不支持就不用管。&#10;1. 在显示器菜单里打开 FreeSync 或 Adaptive-Sync&#10;2. 点「查看设置」，在「高级图形设置」里打开「可变刷新率」&#10;3. 在「显卡设置」里打开 G-SYNC</sys:String>
     <sys:String x:Key="HomeVrrGuideAmd" xml:space="preserve">显示器不支持就不用管。&#10;1. 在显示器菜单里打开 FreeSync 或 Adaptive-Sync&#10;2. 点「查看设置」，在「高级图形设置」里打开「可变刷新率」&#10;3. 在「显卡设置」里打开 FreeSync</sys:String>
     <sys:String x:Key="HomeVrrGuideOther" xml:space="preserve">显示器不支持就不用管。&#10;1. 在显示器菜单里打开 FreeSync 或 Adaptive-Sync&#10;2. 点「查看设置」，在「高级图形设置」里打开「可变刷新率」</sys:String>
-    <sys:String x:Key="HomePowerGuide">换成平衡 + 最佳性能，性能一样能跑满，待机还更省电。</sys:String>
+    <sys:String x:Key="HomePowerGuide">「平衡 + 最佳性能」是多数现代 Windows 设备的通用默认推荐，兼顾游戏响应和后台任务调度。不同电脑表现会有差异，建议用「效果验证」实测。</sys:String>
     <sys:String x:Key="HomeRestoreGuide" xml:space="preserve">先留一份备份，改坏了能整个退回去。&#10;如果创建失败，点「系统保护」，选中 C 盘，点「配置」，选「启用系统保护」，再试一次。</sys:String>
     <sys:String x:Key="HomeRecMinDisk">至少 20 GB</sys:String>
     <sys:String x:Key="HomeRecAutoManage">自动管理</sys:String>
@@ -261,8 +275,8 @@
     <sys:String x:Key="SliderFast">快</sys:String>
 
     <sys:String x:Key="TwWinPowerTitle">电源计划与电源模式</sys:String>
-    <sys:String x:Key="TwWinPowerHelp">性能一样能跑满，待机还更省电，也不会打乱新处理器自己分配任务的方式。</sys:String>
-    <sys:String x:Key="TwWinPowerHelpX3D">性能一样能跑满，待机更省电。检测到 AMD 12/16 核 X3D 处理器，已隐藏高性能与卓越性能，防止系统不再把游戏优先分配给大缓存核心而掉帧。</sys:String>
+    <sys:String x:Key="TwWinPowerHelp" xml:space="preserve">「平衡 + 最佳性能」是多数现代 Windows 设备的通用默认推荐，兼顾游戏响应和后台任务调度，待机通常也比「高性能」省电。&#10;不同电脑表现会有差异，建议用「效果验证」实测。</sys:String>
+    <sys:String x:Key="TwWinPowerHelpX3D" xml:space="preserve">「平衡 + 最佳性能」是多数现代 Windows 设备的通用默认推荐，兼顾游戏响应和后台任务调度。建议用「效果验证」实测。&#10;检测到 AMD 12/16 核 X3D 处理器，已隐藏高性能与卓越性能，防止系统不再把游戏优先分配给大缓存核心而掉帧。</sys:String>
 
     <sys:String x:Key="TwWinGameModeTitle">游戏模式</sys:String>
     <sys:String x:Key="TwWinGameModeHelp">玩游戏时减少后台更新与弹窗打扰，让系统优先把资源留给游戏。</sys:String>
@@ -356,7 +370,7 @@
     <sys:String x:Key="TwNvLlmHelp">缩短操作到画面的延迟。游戏内如果开了 Reflex，以游戏设置为准。</sys:String>
 
     <sys:String x:Key="TwNvPowerTitle">电源管理模式</sys:String>
-    <sys:String x:Key="TwNvPowerHelp">防止显卡在轻载场景降频，台式机待机耗电会多约 30–40W。笔记本推荐「正常」。</sys:String>
+    <sys:String x:Key="TwNvPowerHelp" xml:space="preserve">台式机默认推荐「最高性能优先」，笔记本默认推荐「正常」。&#10;玩负载较轻的竞技网游或限帧时，显卡在「正常」模式下可能频繁升降频，让每帧用时忽长忽短。台式机一直插着电，所以优先保证响应稳定。&#10;全局开启「最高性能优先」后，桌面待机功耗会高约 15–40W。更在意省电的话，可以选回「正常」，或在 NVIDIA App 里只给特定游戏单独开启。</sys:String>
 
     <sys:String x:Key="TwNvCacheTitle">着色器缓存大小</sys:String>
     <sys:String x:Key="TwNvCacheHelp">硬盘空间充足时可保留更多游戏的画面缓存，避免切换游戏时旧缓存被清掉导致重新卡顿。</sys:String>
@@ -368,7 +382,7 @@
     <sys:String x:Key="TwNvVsyncHelp" xml:space="preserve">「开」可防画面撕裂，未开 G-SYNC 时会增加延迟；开启 G-SYNC 后建议选「开」并限帧。&#10;「快（Fast Sync）」不限制帧率并丢弃多余画面，适合未开 G-SYNC 且游戏帧率超刷新率 2 倍时使用。&#10;「自适应」高于刷新率时自动开启，低于时自动关闭，减少掉帧卡顿。&#10;「自适应（半刷新率）」按一半刷新率做上限开关，适合跑不满高刷的游戏。</sys:String>
 
     <sys:String x:Key="TwNvMaxFpsTitle">最大帧速率</sys:String>
-    <sys:String x:Key="TwNvMaxFpsHelp">默认不限制帧数。只有开启 G-SYNC 时，才建议设为显示器刷新率减 3 帧。</sys:String>
+    <sys:String x:Key="TwNvMaxFpsHelp" xml:space="preserve">默认不限制帧数。只有开启 G-SYNC 时，才建议设为显示器刷新率减 3 帧。&#10;如果游戏支持 NVIDIA Reflex，或自带更稳定的帧率上限，优先用游戏内设置。</sys:String>
 
     <sys:String x:Key="TwNvPrefHzTitle">首选刷新率</sys:String>
     <sys:String x:Key="TwNvPrefHzHelp">让全屏游戏自动跑在显示器支持的最高刷新率。</sys:String>
@@ -417,7 +431,7 @@
     <sys:String x:Key="TwAmdVsyncHelp">普通显示器开启垂直同步会增加操作延迟。只有开启 FreeSync 时，才建议设为「始终开启」并配合限帧使用。修改此项会自动关闭 Radeon Enhanced Sync，不能在修改此项的同时开启它。</sys:String>
 
     <sys:String x:Key="TwAmdFrtcTitle">帧率目标控制（FRTC）</sys:String>
-    <sys:String x:Key="TwAmdFrtcHelp">默认不限制帧数。只有开启 FreeSync 时，才建议设为显示器刷新率减 3 帧。</sys:String>
+    <sys:String x:Key="TwAmdFrtcHelp" xml:space="preserve">默认不限制帧数。只有开启 FreeSync 时，才建议设为显示器刷新率减 3 帧。&#10;如果游戏自带更稳定的帧率上限，优先用游戏内设置。</sys:String>
 
     <sys:String x:Key="TwAmdEnhancedSyncTitle">Radeon Enhanced Sync</sys:String>
     <sys:String x:Key="TwAmdEnhancedSyncHelp">帧率接近或低于屏幕刷新率时容易产生卡顿，一般建议关闭。与「等待垂直刷新」互斥，不能在修改「等待垂直刷新」的同时开启此项。</sys:String>
@@ -441,7 +455,8 @@
     <sys:String x:Key="VerifyBeforeLine2Post">。</sys:String>
     <sys:String x:Key="VerifyLine3">60 秒后会响一声，就测完了。</sys:String>
     <sys:String x:Key="VerifyAfterTitle">再测一次，看看变化</sys:String>
-    <sys:String x:Key="VerifyAfterLine1">用和上次一样的方式测，画质也别改。</sys:String>
+    <sys:String x:Key="VerifyAfterLine1">保持同一游戏、同一场景和分辨率，画质也别改。</sys:String>
+    <sys:String x:Key="VerifyRunFmt">{0}：{1}</sys:String>
     <sys:String x:Key="VerifySameDisplayFmt">你接了 {0} 块屏幕：优化前后要在同一块上玩，结果才准。</sys:String>
     <sys:String x:Key="VerifyChangedWarnPre" xml:space="preserve">已经改过 {0} 项设置，先点 </sys:String>
     <sys:String x:Key="VerifyChangedWarnPreOne" xml:space="preserve">已经改过 1 项设置，先点 </sys:String>
@@ -467,16 +482,25 @@
     <sys:String x:Key="VerifyApplyTitleOne">1 项更改还没应用</sys:String>
     <sys:String x:Key="VerifyNoChangesTitle">先去改设置</sys:String>
     <sys:String x:Key="BtnContinueChanging">继续改设置</sys:String>
-    <sys:String x:Key="VerifyOverallBetter">综合提升约 {0}%</sys:String>
-    <sys:String x:Key="VerifyOverallWorse">综合下降约 {0}%</sys:String>
-    <sys:String x:Key="VerifyOverallSame">综合没有明显变化</sys:String>
-    <sys:String x:Key="VerifyInsufficientData">测试数据不足，无法比较，请重新测试。</sys:String>
+    <sys:String x:Key="VerifyOverallBetter">帧率表现有提升</sys:String>
+    <sys:String x:Key="VerifyOverallBetterText">平均帧数和 1% Low 至少有一项明显提升，另一项没有明显下降。</sys:String>
+    <sys:String x:Key="VerifyOverallWorse">帧率表现有所下降</sys:String>
+    <sys:String x:Key="VerifyOverallWorseText">平均帧数和 1% Low 至少有一项明显下降，另一项没有明显提升。</sys:String>
+    <sys:String x:Key="VerifyOverallMixed">表现有升有降</sys:String>
+    <sys:String x:Key="VerifyOverallMixedText">平均帧数和 1% Low 的变化方向相反，一项提升，另一项下降。</sys:String>
+    <sys:String x:Key="VerifyOverallSame">帧率基本无明显变化</sys:String>
+    <sys:String x:Key="VerifyOverallSameText">平均帧数和 1% Low 的变化都在 ±3% 以内，属于正常波动。</sys:String>
+    <sys:String x:Key="VerifyInsufficientData">有效数据不足，建议重测</sys:String>
+    <sys:String x:Key="VerifyInsufficientDataText">缺少可用的平均帧数或 1% Low，无法比较。重测时请让游戏持续运行 60 秒。</sys:String>
+    <sys:String x:Key="VerifyOtherGame">前后不是同一款游戏，无法对比</sys:String>
+    <sys:String x:Key="VerifyOtherGameText">优化前测的是 {0}，优化后测的是 {1}。请用同一款游戏重测。</sys:String>
+    <sys:String x:Key="VerifyDisplayMismatch" xml:space="preserve">分辨率或刷新率不一致，结果仅供参考&#10;优化前：{0}，优化后：{1}</sys:String>
     <sys:String x:Key="VerifyMetricAvgFps">平均帧数</sys:String>
     <sys:String x:Key="VerifyMetric1Low">1% Low</sys:String>
     <sys:String x:Key="VerifyMetricP99">P99 帧时间</sys:String>
     <sys:String x:Key="VerifyMetricLatency">显示延迟</sys:String>
-    <sys:String x:Key="VerifyMetricGpuTime">显卡帧时间</sys:String>
-    <sys:String x:Key="VerifyMetricCpuTime">处理器帧时间</sys:String>
+    <sys:String x:Key="VerifyMetricGpuTime">显卡忙碌耗时</sys:String>
+    <sys:String x:Key="VerifyMetricCpuTime">处理器忙碌耗时</sys:String>
     <sys:String x:Key="VerifyDeltaUpFps">提升 {0}%</sys:String>
     <sys:String x:Key="VerifyDeltaDownFps">下降 {0}%</sys:String>
     <sys:String x:Key="VerifyDeltaUpMs">升高 {0}%</sys:String>
@@ -486,7 +510,7 @@
     <sys:String x:Key="VerifyFailedTitle">测试未能完成</sys:String>
     <sys:String x:Key="VerifyFailedBody">测试时出错，请重试。</sys:String>
     <sys:String x:Key="VerifyMsUnit">{0} 毫秒</sys:String>
-    <sys:String x:Key="VerifyResultHelpLine1Fmt">平均帧数{0}，1% Low {1}，综合取两项的平均。</sys:String>
-    <sys:String x:Key="VerifyResultHelpBody" xml:space="preserve">1% Low：最慢的 1% 画面平均有多少帧，越高越不卡。&#10;P99 帧时间：99% 的画面都在这个时间内完成，越低越流畅。&#10;显示延迟：一帧从开始处理到显示出来，平均要多久。&#10;显卡帧时间：显卡处理一帧，平均要多久。&#10;处理器帧时间：处理器处理一帧，平均要多久。</sys:String>
+    <sys:String x:Key="VerifyResultHelpLine1Fmt">平均帧数{0}，1% Low {1}。结论看这两项各自的升降。</sys:String>
+    <sys:String x:Key="VerifyResultHelpBody" xml:space="preserve">1% Low：最慢的 1% 画面平均有多少帧，越高越不卡。&#10;P99 帧时间：99% 的画面都在这个时间内完成，越低越流畅。&#10;显示延迟：一帧从开始处理到显示出来，平均要多久。&#10;显卡忙碌耗时：显卡处理每一帧，平均忙了多久。&#10;处理器忙碌耗时：处理器处理每一帧，平均忙了多久。&#10;这两项不是整帧耗时，可以帮忙判断是显卡还是处理器拖慢了游戏。限帧时它们也会降低，所以变短不一定等于游戏变快。</sys:String>
 
 </ResourceDictionary>

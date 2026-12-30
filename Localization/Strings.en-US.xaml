@@ -20,7 +20,7 @@
     <!-- Common Controls -->
     <sys:String x:Key="BtnRefresh">Recheck</sys:String>
     <sys:String x:Key="BtnRecommendedPreset">Use Recommended</sys:String>
-    <sys:String x:Key="BtnRestoreAll">Restore All</sys:String>
+    <sys:String x:Key="BtnRestoreAll">Restore Initial Settings</sys:String>
     <sys:String x:Key="BtnRestoreOne">Restore</sys:String>
     <sys:String x:Key="BtnDiscard">Discard</sys:String>
     <sys:String x:Key="BtnApplyCount">Apply ({0})</sys:String>
@@ -64,11 +64,19 @@
     <sys:String x:Key="StatusUacCanceled">Admin prompt canceled. No changes made.</sys:String>
     <sys:String x:Key="StatusDoneOk">Applied {0}</sys:String>
     <sys:String x:Key="StatusNeedsReboot">. Restart to apply.</sys:String>
-    <sys:String x:Key="StatusDonePartial">{0} applied, {1} failed (click Log for details)</sys:String>
+    <sys:String x:Key="StatusDonePartial">{0} applied, {1} failed (see Log)</sys:String>
     <sys:String x:Key="StatusRestoredOk">Restored {0}</sys:String>
-    <sys:String x:Key="StatusRestorePartial">{0} restored, {1} failed (click Log for details)</sys:String>
-    <sys:String x:Key="ConfirmRestoreTitle">Restore All</sys:String>
-    <sys:String x:Key="ConfirmRestoreBody">Restore all settings recorded at first launch? This also undoes later changes made outside Untweak and discards pending edits. If anything fails to restore, settings that were not restored keep their pending edits.</sys:String>
+    <sys:String x:Key="StatusRestorePartial">{0} restored, {1} failed (see Log)</sys:String>
+    <sys:String x:Key="ConfirmRestoreTitle">Restore initial settings?</sys:String>
+    <sys:String x:Key="ConfirmRestoreBody">These settings will go back to the values recorded when you first opened Untweak.</sys:String>
+    <sys:String x:Key="RestoreGroupToolFmt">Changed by Untweak ({0})</sys:String>
+    <sys:String x:Key="RestoreGroupElsewhereFmt">Changed elsewhere ({0})</sys:String>
+    <sys:String x:Key="RestoreGroupUnreadableFmt">Could not be read, will not be restored ({0})</sys:String>
+    <sys:String x:Key="RestoreEditsNote">Edits you have not applied are discarded too. A setting that fails to restore keeps its edit.</sys:String>
+    <sys:String x:Key="RestoreKeptNote">SSD TRIM turned on from System Check stays on, and the initial backup is kept.</sys:String>
+    <sys:String x:Key="RestoreNothingBody">All recorded settings already match the initial backup, so there is nothing to restore. SSD TRIM turned on from System Check is not affected.</sys:String>
+    <sys:String x:Key="RestoreNothingReadableBody" xml:space="preserve">Every setting that could be read matches the initial backup. The ones below could not be read, so it is unclear whether they need restoring and nothing was changed. Restart the PC and try again.&#10;&#10;{0}</sys:String>
+    <sys:String x:Key="RestorePreviewFailedBody">Could not work out which settings need restoring, so nothing was changed. Reason: {0}</sys:String>
     <sys:String x:Key="InitialBackupFailed">Some initial settings could not be saved</sys:String>
     <sys:String x:Key="ConfirmCloseUnsavedTitle">Unsaved Changes</sys:String>
     <sys:String x:Key="ConfirmCloseUnsavedBody">You have {0} unapplied change(s) that will not take effect if you close now. Exit anyway?</sys:String>
@@ -82,6 +90,14 @@
     <sys:String x:Key="OpenFailedTitle">Could not open</sys:String>
     <sys:String x:Key="LogDialogTitle">Operation Log</sys:String>
     <sys:String x:Key="NoLogYet">No operations yet.</sys:String>
+    <sys:String x:Key="LogFailedTitle">Not completed: {0}</sys:String>
+    <sys:String x:Key="LogDoneFmt">Completed ({0})</sys:String>
+    <sys:String x:Key="LogNothingDone">No changes took effect this time.</sys:String>
+    <sys:String x:Key="LogFailedFmt">Failed ({0})</sys:String>
+    <sys:String x:Key="LogNextTitle">What to do next</sys:String>
+    <sys:String x:Key="LogNextRetry">Try again. Saved original backups are kept, and trying again does not overwrite them.</sys:String>
+    <sys:String x:Key="LogNextElsewhere">If it keeps failing, the driver or Windows may be blocking the change. Use your graphics driver's own app or Windows Settings instead.</sys:String>
+    <sys:String x:Key="LogNextUndo">To undo a change that did take effect, select it and click Restore. You can also click Restore Initial Settings at the bottom left of the Windows or GPU page, which undoes your earlier changes as well.</sys:String>
 
     <!-- About -->
     <sys:String x:Key="NavAbout">About</sys:String>
@@ -92,8 +108,6 @@
     <sys:String x:Key="BtnProjectHome">Project Home ↗</sys:String>
     <sys:String x:Key="BtnReportIssue">Report Issue ↗</sys:String>
     <sys:String x:Key="BtnSponsor">♡ Buy Me a Coffee</sys:String>
-    <sys:String x:Key="SponsorPendingTitle">Sponsoring is not set up yet</sys:String>
-    <sys:String x:Key="SponsorPendingBody">Thank you for the thought! Ways to sponsor from China and from abroad are still being set up. If you find Untweak useful, a star on GitHub is a great way to support it for now.</sys:String>
     <sys:String x:Key="LicenseTitle">License &amp; Third-Party Notices</sys:String>
     <sys:String x:Key="LicenseNoticeApp">Untweak © 2026 Untweak contributors, licensed under GPL-3.0-only.</sys:String>
     <sys:String x:Key="LicenseNoticePresentMon">Includes PresentMon v2.6.1 © 2017-2024 Intel Corporation, MIT License.</sys:String>
@@ -166,7 +180,7 @@
     <sys:String x:Key="HomeVrrGuideNv" xml:space="preserve">Ignore if your monitor does not support it.&#10;1. Turn on FreeSync or Adaptive-Sync in your monitor menu&#10;2. Click "View Settings" and turn on "Variable refresh rate" under Advanced graphics settings&#10;3. Turn on G-SYNC in GPU settings</sys:String>
     <sys:String x:Key="HomeVrrGuideAmd" xml:space="preserve">Ignore if your monitor does not support it.&#10;1. Turn on FreeSync or Adaptive-Sync in your monitor menu&#10;2. Click "View Settings" and turn on "Variable refresh rate" under Advanced graphics settings&#10;3. Turn on FreeSync in GPU settings</sys:String>
     <sys:String x:Key="HomeVrrGuideOther" xml:space="preserve">Ignore if your monitor does not support it.&#10;1. Turn on FreeSync or Adaptive-Sync in your monitor menu&#10;2. Click "View Settings" and turn on "Variable refresh rate" under Advanced graphics settings</sys:String>
-    <sys:String x:Key="HomePowerGuide">Switch to Balanced + Best Performance for full performance and lower idle power.</sys:String>
+    <sys:String x:Key="HomePowerGuide">Balanced + Best Performance is the general default recommendation for most modern Windows PCs. It balances game responsiveness with background scheduling. Results vary by PC, so measure yours on the Verification page.</sys:String>
     <sys:String x:Key="HomeRestoreGuide" xml:space="preserve">Save a backup first so you can roll back if anything goes wrong.&#10;If creation fails, click "System Protection", select C:, click "Configure", choose "Turn on system protection", and try again.</sys:String>
     <sys:String x:Key="HomeRecMinDisk">At least 20 GB</sys:String>
     <sys:String x:Key="HomeRecAutoManage">Auto-managed</sys:String>
@@ -261,8 +275,8 @@
     <sys:String x:Key="SliderFast">Fast</sys:String>
 
     <sys:String x:Key="TwWinPowerTitle">Power Plan &amp; Mode</sys:String>
-    <sys:String x:Key="TwWinPowerHelp">Delivers full performance with lower idle power and does not disrupt how modern CPUs schedule tasks.</sys:String>
-    <sys:String x:Key="TwWinPowerHelpX3D">Delivers full performance with lower idle power. Legacy High and Ultimate plans are hidden on AMD 12/16-core X3D CPUs so games stay scheduled on the 3D V-Cache cores.</sys:String>
+    <sys:String x:Key="TwWinPowerHelp" xml:space="preserve">Balanced + Best Performance is the general default recommendation for most modern Windows PCs. It balances game responsiveness with background scheduling, and usually idles at lower power than High Performance.&#10;Results vary by PC, so measure yours on the Verification page.</sys:String>
+    <sys:String x:Key="TwWinPowerHelpX3D" xml:space="preserve">Balanced + Best Performance is the general default recommendation for most modern Windows PCs. It balances game responsiveness with background scheduling. Measure your own PC on the Verification page.&#10;Legacy High and Ultimate plans are hidden on AMD 12/16-core X3D CPUs so games stay scheduled on the 3D V-Cache cores.</sys:String>
 
     <sys:String x:Key="TwWinGameModeTitle">Game Mode</sys:String>
     <sys:String x:Key="TwWinGameModeHelp">Reduces background updates and popups while gaming and prioritizes active games.</sys:String>
@@ -356,7 +370,7 @@
     <sys:String x:Key="TwNvLlmHelp">Cuts input-to-display latency. If NVIDIA Reflex is enabled in-game, the in-game setting takes priority.</sys:String>
 
     <sys:String x:Key="TwNvPowerTitle">Power Management Mode</sys:String>
-    <sys:String x:Key="TwNvPowerHelp">Prevents GPU downclocking in light scenes; desktop idle power rises by ~30–40W. Laptops should use Normal.</sys:String>
+    <sys:String x:Key="TwNvPowerHelp" xml:space="preserve">Desktops default to Prefer Maximum Performance, laptops to Normal.&#10;In lighter esports games or with an FPS cap, Normal can make the GPU clock jump up and down, which makes frame times uneven. A desktop is always plugged in, so steady response comes first.&#10;Turning on Prefer Maximum Performance globally raises idle power by about 15–40W. To save power, choose Normal, or turn it on only for certain games in NVIDIA App.</sys:String>
 
     <sys:String x:Key="TwNvCacheTitle">Shader Cache Size</sys:String>
     <sys:String x:Key="TwNvCacheHelp">If disk space allows, keeps more game shader caches so switching games does not evict old caches and cause stutters.</sys:String>
@@ -368,7 +382,7 @@
     <sys:String x:Key="TwNvVsyncHelp" xml:space="preserve">"On" eliminates tearing but adds latency without G-SYNC; with G-SYNC, set On and pair with an FPS cap.&#10;"Fast (Fast Sync)" renders uncapped and drops extra frames; use without G-SYNC when FPS is 2x+ your refresh rate.&#10;"Adaptive" turns V-Sync on above refresh rate and off below it to reduce stutter.&#10;"Adaptive (half refresh rate)" switches V-Sync around half your refresh rate for games that cannot hold full refresh rate.</sys:String>
 
     <sys:String x:Key="TwNvMaxFpsTitle">Max Frame Rate</sys:String>
-    <sys:String x:Key="TwNvMaxFpsHelp">Uncapped by default. Only set to refresh rate minus 3 FPS when using G-SYNC.</sys:String>
+    <sys:String x:Key="TwNvMaxFpsHelp" xml:space="preserve">Uncapped by default. Only set to refresh rate minus 3 FPS when using G-SYNC.&#10;If a game supports NVIDIA Reflex or has a steadier FPS cap of its own, use the in-game setting first.</sys:String>
 
     <sys:String x:Key="TwNvPrefHzTitle">Preferred Refresh Rate</sys:String>
     <sys:String x:Key="TwNvPrefHzHelp">Automatically runs fullscreen games at your monitor's highest supported refresh rate.</sys:String>
@@ -417,7 +431,7 @@
     <sys:String x:Key="TwAmdVsyncHelp">On regular displays V-Sync adds input latency. Only use Always On when FreeSync is enabled with an FPS cap. Changing this turns off Radeon Enhanced Sync; you cannot enable Enhanced Sync in the same apply.</sys:String>
 
     <sys:String x:Key="TwAmdFrtcTitle">Frame Rate Target Control (FRTC)</sys:String>
-    <sys:String x:Key="TwAmdFrtcHelp">Uncapped by default. Only set to refresh rate minus 3 FPS when using FreeSync.</sys:String>
+    <sys:String x:Key="TwAmdFrtcHelp" xml:space="preserve">Uncapped by default. Only set to refresh rate minus 3 FPS when using FreeSync.&#10;If a game has a steadier FPS cap of its own, use the in-game setting first.</sys:String>
 
     <sys:String x:Key="TwAmdEnhancedSyncTitle">Radeon Enhanced Sync</sys:String>
     <sys:String x:Key="TwAmdEnhancedSyncHelp">Can cause stutter near or below your monitor's refresh rate; best kept off. Mutually exclusive with Wait for Vertical Refresh; you cannot enable this while changing Wait for Vertical Refresh.</sys:String>
@@ -441,7 +455,8 @@
     <sys:String x:Key="VerifyBeforeLine2Post" xml:space="preserve"> in the game.</sys:String>
     <sys:String x:Key="VerifyLine3">After 60 seconds, a sound tells you it is done.</sys:String>
     <sys:String x:Key="VerifyAfterTitle">Measure again to compare</sys:String>
-    <sys:String x:Key="VerifyAfterLine1">Test the same way, with the same graphics.</sys:String>
+    <sys:String x:Key="VerifyAfterLine1">Keep the same game, scene, resolution and graphics.</sys:String>
+    <sys:String x:Key="VerifyRunFmt">{0}: {1}</sys:String>
     <sys:String x:Key="VerifySameDisplayFmt">You have {0} displays. Play on the same one both times for a fair result.</sys:String>
     <sys:String x:Key="VerifyChangedWarnPre" xml:space="preserve">{0} settings already changed. </sys:String>
     <sys:String x:Key="VerifyChangedWarnPreOne" xml:space="preserve">1 setting already changed. </sys:String>
@@ -467,16 +482,25 @@
     <sys:String x:Key="VerifyApplyTitleOne">1 change not applied yet</sys:String>
     <sys:String x:Key="VerifyNoChangesTitle">Change some settings first</sys:String>
     <sys:String x:Key="BtnContinueChanging">Change More</sys:String>
-    <sys:String x:Key="VerifyOverallBetter">About {0}% better overall</sys:String>
-    <sys:String x:Key="VerifyOverallWorse">About {0}% worse overall</sys:String>
-    <sys:String x:Key="VerifyOverallSame">No clear change overall</sys:String>
-    <sys:String x:Key="VerifyInsufficientData">Not enough data to compare. Test again.</sys:String>
+    <sys:String x:Key="VerifyOverallBetter">Frame rate improved</sys:String>
+    <sys:String x:Key="VerifyOverallBetterText">At least one of average FPS and 1% Low clearly improved, and the other did not clearly drop.</sys:String>
+    <sys:String x:Key="VerifyOverallWorse">Frame rate dropped</sys:String>
+    <sys:String x:Key="VerifyOverallWorseText">At least one of average FPS and 1% Low clearly dropped, and the other did not clearly improve.</sys:String>
+    <sys:String x:Key="VerifyOverallMixed">Mixed results</sys:String>
+    <sys:String x:Key="VerifyOverallMixedText">Average FPS and 1% Low moved in opposite directions: one improved, the other dropped.</sys:String>
+    <sys:String x:Key="VerifyOverallSame">No clear change in frame rate</sys:String>
+    <sys:String x:Key="VerifyOverallSameText">Average FPS and 1% Low both changed by less than 3%, which is normal variation.</sys:String>
+    <sys:String x:Key="VerifyInsufficientData">Not enough valid data, test again</sys:String>
+    <sys:String x:Key="VerifyInsufficientDataText">Average FPS or 1% Low is missing, so the tests cannot be compared. Keep the game running for the full 60 seconds next time.</sys:String>
+    <sys:String x:Key="VerifyOtherGame">Different games, cannot compare</sys:String>
+    <sys:String x:Key="VerifyOtherGameText">The Before test measured {0}, the After test {1}. Test again with the same game.</sys:String>
+    <sys:String x:Key="VerifyDisplayMismatch" xml:space="preserve">The resolution or refresh rate was different, so treat the results as a rough guide only&#10;Before: {0}, After: {1}</sys:String>
     <sys:String x:Key="VerifyMetricAvgFps">Average FPS</sys:String>
     <sys:String x:Key="VerifyMetric1Low">1% Low</sys:String>
     <sys:String x:Key="VerifyMetricP99">P99 frame time</sys:String>
     <sys:String x:Key="VerifyMetricLatency">Display latency</sys:String>
-    <sys:String x:Key="VerifyMetricGpuTime">GPU frame time</sys:String>
-    <sys:String x:Key="VerifyMetricCpuTime">CPU frame time</sys:String>
+    <sys:String x:Key="VerifyMetricGpuTime">GPU Busy Time</sys:String>
+    <sys:String x:Key="VerifyMetricCpuTime">CPU Busy Time</sys:String>
     <sys:String x:Key="VerifyDeltaUpFps">{0}% higher</sys:String>
     <sys:String x:Key="VerifyDeltaDownFps">{0}% lower</sys:String>
     <sys:String x:Key="VerifyDeltaUpMs">{0}% higher</sys:String>
@@ -486,7 +510,7 @@
     <sys:String x:Key="VerifyFailedTitle">Test Failed</sys:String>
     <sys:String x:Key="VerifyFailedBody">Something went wrong during the test. Please try again.</sys:String>
     <sys:String x:Key="VerifyMsUnit">{0} ms</sys:String>
-    <sys:String x:Key="VerifyResultHelpLine1Fmt">Average FPS {0}, 1% Low {1}. Overall is the average of the two.</sys:String>
-    <sys:String x:Key="VerifyResultHelpBody" xml:space="preserve">1% Low: average FPS of the slowest 1% of frames. Higher means less stutter.&#10;P99 frame time: 99% of frames finish within this time. Lower is smoother.&#10;Display latency: average time from the start of a frame until you see it.&#10;GPU frame time: average time the GPU spends on one frame.&#10;CPU frame time: average time the CPU spends on one frame.</sys:String>
+    <sys:String x:Key="VerifyResultHelpLine1Fmt">Average FPS {0}, 1% Low {1}. The verdict looks at the direction of each.</sys:String>
+    <sys:String x:Key="VerifyResultHelpBody" xml:space="preserve">1% Low: average FPS of the slowest 1% of frames. Higher means less stutter.&#10;P99 frame time: 99% of frames finish within this time. Lower is smoother.&#10;Display latency: average time from the start of a frame until you see it.&#10;GPU Busy Time: average time the GPU is busy with each frame.&#10;CPU Busy Time: average time the CPU is busy with each frame.&#10;These two are not the whole frame time. They help show whether the GPU or the CPU is holding the game back. An FPS cap lowers them too, so a shorter time does not always mean a faster game.</sys:String>
 
 </ResourceDictionary>

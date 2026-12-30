@@ -27,6 +27,8 @@ namespace Untweak.Services
         private readonly uint _currentPid = (uint)Process.GetCurrentProcess().Id;
         private VerifySessionController? _session;
         private bool _hotkeyRegistered;
+        private string? _processName;
+        private (int? Width, int? Height, int? Hz) _display;
 
         /// <summary>The window that receives WM_HOTKEY.</summary>
         public IntPtr WindowHandle { get; set; }
@@ -63,6 +65,11 @@ namespace Untweak.Services
             session.Completed += metrics => _dispatcher.BeginInvoke(new Action(() =>
             {
                 if (!ReferenceEquals(_session, session)) return;
+                if (metrics != null)
+                {
+                    if (string.IsNullOrWhiteSpace(metrics.ProcessName)) metrics.ProcessName = _processName;
+                    (metrics.DisplayWidth, metrics.DisplayHeight, metrics.DisplayHz) = _display;
+                }
                 Finish();
                 Completed?.Invoke(metrics);
             }));
@@ -96,6 +103,16 @@ namespace Untweak.Services
             catch (Exception ex) { Fail(session, ex.Message); }
         }
 
+        private static string? ProcessFileName(uint pid)
+        {
+            try
+            {
+                using var process = Process.GetProcessById((int)pid);
+                return process.ProcessName + ".exe";
+            }
+            catch (Exception) { return null; } // The game may have closed or denied access.
+        }
+
         /// <summary>F11 was pressed: measures the program in the foreground. Any error ends the test and is reported through <see cref="Failed"/>.</summary>
         public async Task HandleHotkeyAsync()
         {
@@ -111,6 +128,8 @@ namespace Untweak.Services
                 if (pid == 0 || pid == _currentPid) return;
 
                 UnregisterHotkey();
+                _processName = ProcessFileName(pid);
+                _display = NativeMethods.WindowDisplay(fg);
                 bool started = await Task.Run(() => session.SendTargetPid(pid)); // Waits up to 10 s for the worker
                 if (!ReferenceEquals(_session, session)) return; // Canceled meanwhile
                 if (!started)

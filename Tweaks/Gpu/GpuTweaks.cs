@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Untweak.Backup;
 using Untweak.Models;
+using Untweak.Tweaks.Windows;
 using static Untweak.Models.TweakOperationLog;
 
 namespace Untweak.Tweaks.Gpu
@@ -511,14 +512,7 @@ namespace Untweak.Tweaks.Gpu
                 using var drs = NvidiaDrs.Open();
                 if (drs == null)
                     return Fail(id, "Failed to open nvapi64.dll.");
-                int rc = rec.NvSettings.ConvertAll(drs.RestoreSetting).Find(r => r != NvidiaDrs.NVAPI_OK);
-                if (rc == NvidiaDrs.NVAPI_OK) rc = drs.Save();
-                if (rc != NvidiaDrs.NVAPI_OK)
-                    return Fail(id, zh ? $"还原 NVIDIA 设置失败（错误码 {rc}），原始备份已保留。" : $"NVIDIA restore failed (code {rc}); the original backup was kept.");
-                using var verifyDrs = NvidiaDrs.Open();
-                if (verifyDrs == null)
-                    return Fail(id, zh ? "无法重新读取 NVIDIA 设置，原始备份已保留。" : "Cannot reopen NVIDIA settings. The original backup was kept.");
-                return VerifyNvidiaRestore(id, rec, zh, backupPath, verifyDrs.CaptureSetting);
+                return RestoreNvidiaSettings(id, drs, rec, zh, backupPath, removeRecord: true);
             }
 
             if (IsAmdId(id))
@@ -738,7 +732,8 @@ namespace Untweak.Tweaks.Gpu
             using var drs = NvidiaDrs.Open();
             if (drs == null)
                 return Fail(id, "Failed to initialize nvapi64.dll.");
-            BackupStore.EnsureSaved(id, () => Capture(id, drs, null), backupPath);
+            var before = Capture(id, drs, null);
+            BackupStore.EnsureSaved(id, () => before, backupPath);
 
             int rc = NvidiaDrs.NVAPI_OK;
             switch (id)
@@ -841,8 +836,14 @@ namespace Untweak.Tweaks.Gpu
             if (saveRc != NvidiaDrs.NVAPI_OK)
                 return Fail(id, $"NvAPI_DRS_SaveSettings failed ({saveRc}).");
 
-            using (var verifyDrs = NvidiaDrs.Open())
+            return WindowsTweaks.WithRollback(id, zh, steps =>
             {
+                steps.Push((id, () =>
+                {
+                    using var undo = NvidiaDrs.Open();
+                    return undo != null && RestoreNvidiaSettings(id, undo, before, zh, backupPath, removeRecord: false).Success;
+                }));
+                using var verifyDrs = NvidiaDrs.Open();
                 if (verifyDrs == null) return Fail(id, zh ? "无法重新读取 NVIDIA 设置。" : "Cannot verify NVIDIA settings.");
                 return VerifyNvidiaSave(id, targetValue, zh, () =>
                 {
@@ -850,7 +851,7 @@ namespace Untweak.Tweaks.Gpu
                     verifyDrs.StrictReads = true;
                     return ReadNvidiaValue(verifyDrs, id);
                 });
-            }
+            });
         }
 
         internal static TweakOperationLog VerifyNvidiaSave(string id, string targetValue, bool zh, Func<string> read)
@@ -871,8 +872,21 @@ namespace Untweak.Tweaks.Gpu
             return Ok(id, zh ? "已保存到 NVIDIA 驱动配置。" : "Saved to NVIDIA driver settings.");
         }
 
+        private static TweakOperationLog RestoreNvidiaSettings(string id, NvidiaDrs drs, TweakBackupRecord rec,
+            bool zh, string? backupPath, bool removeRecord)
+        {
+            int rc = rec.NvSettings.ConvertAll(drs.RestoreSetting).Find(r => r != NvidiaDrs.NVAPI_OK);
+            if (rc == NvidiaDrs.NVAPI_OK) rc = drs.Save();
+            if (rc != NvidiaDrs.NVAPI_OK)
+                return Fail(id, zh ? $"还原 NVIDIA 设置失败（错误码 {rc}），原始备份已保留。" : $"NVIDIA restore failed (code {rc}); the original backup was kept.");
+            using var verifyDrs = NvidiaDrs.Open();
+            if (verifyDrs == null)
+                return Fail(id, zh ? "无法重新读取 NVIDIA 设置，原始备份已保留。" : "Cannot reopen NVIDIA settings. The original backup was kept.");
+            return VerifyNvidiaRestore(id, rec, zh, backupPath, verifyDrs.CaptureSetting, removeRecord);
+        }
+
         internal static TweakOperationLog VerifyNvidiaRestore(string id, TweakBackupRecord rec, bool zh,
-            string? backupPath, Func<uint, NvDrsBackupEntry> read)
+            string? backupPath, Func<uint, NvDrsBackupEntry> read, bool removeRecord = true)
         {
             foreach (var original in rec.NvSettings)
             {
@@ -892,7 +906,7 @@ namespace Untweak.Tweaks.Gpu
                         : $"NVIDIA setting {original.SettingId:X8} was not restored. The original backup was kept.");
             }
 
-            BackupStore.RemoveRecord(id, backupPath);
+            if (removeRecord) BackupStore.RemoveRecord(id, backupPath);
             return Ok(id, zh ? "已还原 NVIDIA 设置。" : "NVIDIA setting restored.");
         }
 

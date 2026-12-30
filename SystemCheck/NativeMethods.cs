@@ -286,6 +286,42 @@ namespace Untweak.SystemCheck
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool SystemParametersInfo(uint uiAction, uint uiParam, IntPtr pvParam, uint fWinIni);
 
+        internal const uint MONITOR_DEFAULTTONEAREST = 2;
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool GetMonitorInfoW(IntPtr monitor, ref MONITORINFOEX info);
+
+        [DllImport("user32.dll")]
+        internal static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        internal struct MONITORINFOEX
+        {
+            public int Size;
+            public int Left, Top, Right, Bottom;
+            public int WorkLeft, WorkTop, WorkRight, WorkBottom;
+            public uint Flags;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+            public string Device;
+        }
+
+        internal static (int? Width, int? Height, int? Hz) WindowDisplay(IntPtr window)
+        {
+            static DEVMODEW? Current(string? device)
+            {
+                var mode = new DEVMODEW { dmSize = (ushort)Marshal.SizeOf<DEVMODEW>() };
+                return EnumDisplaySettingsExW(device, -1, ref mode, 0) &&
+                    mode.dmPelsWidth > 0 && mode.dmPelsHeight > 0 && mode.dmDisplayFrequency > 0 ? mode : null;
+            }
+
+            var info = new MONITORINFOEX { Size = Marshal.SizeOf<MONITORINFOEX>() };
+            var monitor = MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
+            var mode = monitor != IntPtr.Zero && GetMonitorInfoW(monitor, ref info) ? Current(info.Device) : null;
+            mode ??= Current(null); // Primary display
+            return ((int?)mode?.dmPelsWidth, (int?)mode?.dmPelsHeight, (int?)mode?.dmDisplayFrequency);
+        }
+
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         public static extern bool EnumDisplaySettingsExW(string? lpszDeviceName, int iModeNum, ref DEVMODEW lpDevMode, uint dwFlags);
 

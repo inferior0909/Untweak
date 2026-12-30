@@ -97,8 +97,15 @@ namespace Untweak.ViewModels
         public bool ShowChangedWarning => ShowRestoreAll && Warning == null;
         public string ChangedWarningStart => Main.BackupCount == 1
             ? Loc.Get("VerifyChangedWarnPreOne") : Loc.Format("VerifyChangedWarnPre", Main.BackupCount);
-        public string FirstLine => Loc.Get(VerifyStore.IsRebootStillPending(_loadStore()) ? "VerifyRebootFirst"
-            : IsBeforeStep ? "VerifyBeforeLine1" : "VerifyAfterLine1");
+        public string? RebootNote => VerifyStore.IsRebootStillPending(_loadStore()) ? Loc.Get("VerifyRebootFirst") : null;
+        public string FirstLine => Loc.Get(IsBeforeStep ? "VerifyBeforeLine1" : "VerifyAfterLine1");
+
+        // What the saved tests were run with. The After test shows the Before one too, as that is what it has to match.
+        public string? BeforeRunNote => RunNote("VerifyStep1Label", _loadStore().Before);
+        public string? AfterRunNote => IsBeforeStep ? null : RunNote("VerifyStep3Label", _loadStore().After);
+
+        private static string? RunNote(string stepKey, VerifyRunMetrics? run) =>
+            DisplayText.RunConditions(run) is { } conditions ? Loc.Format("VerifyRunFmt", Loc.Get(stepKey), conditions) : null;
 
         public string? SameDisplayNote => Main.Profile.HasSeveralDisplays ? Loc.Format("VerifySameDisplayFmt", Main.Profile.Displays.Count) : null;
 
@@ -113,19 +120,33 @@ namespace Untweak.ViewModels
         public List<VerifyMetricRowViewModel> Metrics { get; private set; } = new List<VerifyMetricRowViewModel>();
 
         internal VerifyComparison? Comparison { get; set; } // Null on the other steps
-        public bool IsDataInsufficient => Comparison?.OverallVerdict == VerifyVerdict.InsufficientData;
+        private bool IsDataInsufficient => Comparison?.OverallVerdict == VerifyVerdict.InsufficientData;
 
-        public string Verdict => Comparison?.OverallVerdict switch
+        private bool IsOtherGame => Comparison?.OverallVerdict == VerifyVerdict.ProcessMismatch;
+        public bool ShowMetrics => Metrics.Count > 0;
+
+        private string VerdictKey => Comparison?.OverallVerdict switch
         {
-            VerifyVerdict.Better => Loc.Format("VerifyOverallBetter", Math.Abs(Comparison.OverallDeltaRounded)),
-            VerifyVerdict.Worse => Loc.Format("VerifyOverallWorse", Math.Abs(Comparison.OverallDeltaRounded)),
-            VerifyVerdict.InsufficientData => Loc.Get("VerifyInsufficientData"),
-            _ => Loc.Get("VerifyOverallSame")
+            VerifyVerdict.Better => "VerifyOverallBetter",
+            VerifyVerdict.Worse => "VerifyOverallWorse",
+            VerifyVerdict.Mixed => "VerifyOverallMixed",
+            VerifyVerdict.ProcessMismatch => "VerifyOtherGame",
+            VerifyVerdict.InsufficientData => "VerifyInsufficientData",
+            _ => "VerifyOverallSame"
         };
+        public string Verdict => Loc.Get(VerdictKey);
+
+        /// <summary>What the verdict is based on, or what to do when there is none.</summary>
+        public string VerdictText => IsOtherGame
+            ? Loc.Format("VerifyOtherGameText", Comparison!.BeforeProcess ?? "—", Comparison.AfterProcess ?? "—") : Loc.Get(VerdictKey + "Text");
+
+        /// <summary>The numbers are still shown, unlike those of two different games.</summary>
+        public string? DisplayWarning => Comparison is { DisplayMismatch: true } c && !IsOtherGame
+            ? Loc.Format("VerifyDisplayMismatch", c.BeforeDisplaySummary ?? "—", c.AfterDisplaySummary ?? "—") : null;
 
         public HelpContent? ResultHelp => Comparison == null ? null : new HelpContent
         {
-            HeaderLine = IsDataInsufficient ? Verdict
+            HeaderLine = IsDataInsufficient || IsOtherGame ? Verdict
                 : Loc.Format("VerifyResultHelpLine1Fmt", HelpPhrase(Comparison.AvgFps), HelpPhrase(Comparison.OnePercentLow)),
             BodyLines = DisplayText.SplitParagraphs(Loc.Get("VerifyResultHelpBody"))
         };
@@ -214,7 +235,7 @@ namespace Untweak.ViewModels
             }
 
             Comparison = IsResultStep ? PresentMonService.Compare(store.Before!, store.After!) : null;
-            Metrics = Comparison is not { } c ? new List<VerifyMetricRowViewModel>() : new List<VerifyMetricRowViewModel>
+            Metrics = Comparison is not { } c || IsOtherGame ? new List<VerifyMetricRowViewModel>() : new List<VerifyMetricRowViewModel>
             {
                 new VerifyMetricRowViewModel("VerifyMetricAvgFps", c.AvgFps, isFps: true),
                 new VerifyMetricRowViewModel("VerifyMetric1Low", c.OnePercentLow, isFps: true),

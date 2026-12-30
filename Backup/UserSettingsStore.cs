@@ -27,9 +27,8 @@ namespace Untweak.Backup
             catch { }
         }
 
-        public static string ResolveInitialLanguage()
+        public static string ResolveInitialLanguage(UserSettings s)
         {
-            var s = Load();
             if (string.Equals(s.Language, "zh-CN", StringComparison.OrdinalIgnoreCase))
                 return "zh-CN";
             if (string.Equals(s.Language, "en-US", StringComparison.OrdinalIgnoreCase))
@@ -40,9 +39,8 @@ namespace Untweak.Backup
                 : "en-US";
         }
 
-        public static bool ResolveInitialDarkTheme()
+        public static bool ResolveInitialDarkTheme(UserSettings s)
         {
-            var s = Load();
             if (s.DarkTheme.HasValue)
                 return s.DarkTheme.Value;
 

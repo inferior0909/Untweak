@@ -15,7 +15,7 @@
     <SolidColorBrush x:Key="hot" Color="#3B669E" />
     <SolidColorBrush x:Key="onHot" Color="#FFFFFF" />
     <SolidColorBrush x:Key="desk" Color="#BCC7D4" />
-    <SolidColorBrush x:Key="scrollThumb" Color="#BCC7D4" />
+    <SolidColorBrush x:Key="scrollThumb" Color="#5F7490" />
     <SolidColorBrush x:Key="bub" Color="#364250" />
 
     <!-- Component & State Brushes -->

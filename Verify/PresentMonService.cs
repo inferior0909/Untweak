@@ -47,6 +47,7 @@ namespace Untweak.Verify
 
         private sealed class SwapChainGroup
         {
+            public string? ProcessName;
             public readonly List<double> FrameTimes = new List<double>();
             public readonly List<double> Latency = new List<double>();
             public readonly List<double> GpuBusy = new List<double>();
@@ -67,7 +68,7 @@ namespace Untweak.Verify
                 return null;
 
             var headers = headerLine!.Split(',');
-            bool appFirst = headers[0].Trim('\uFEFF', '"', ' ').Equals("Application", StringComparison.OrdinalIgnoreCase);
+            int appIdx = -1;
             int msIdx = -1;
             int swapIdx = -1;
             int latencyIdx = -1;
@@ -77,7 +78,8 @@ namespace Untweak.Verify
             for (int i = 0; i < headers.Length; i++)
             {
                 string col = headers[i].Trim().Trim('\uFEFF').Trim('"').Trim();
-                if (col.Equals("MsBetweenPresents", StringComparison.OrdinalIgnoreCase)) msIdx = i;
+                if (col.Equals("Application", StringComparison.OrdinalIgnoreCase)) appIdx = i;
+                else if (col.Equals("MsBetweenPresents", StringComparison.OrdinalIgnoreCase)) msIdx = i;
                 else if (col.Equals("SwapChainAddress", StringComparison.OrdinalIgnoreCase)) swapIdx = i;
                 // PresentMon calls it MsUntilDisplayed by default, DisplayLatency with --v2_metrics
                 else if (col.Equals("MsUntilDisplayed", StringComparison.OrdinalIgnoreCase) || col.Equals("DisplayLatency", StringComparison.OrdinalIgnoreCase)) latencyIdx = i;
@@ -97,13 +99,17 @@ namespace Untweak.Verify
 
                 var fields = line.Split(',');
                 // Only the application name can span extra columns in PresentMon output.
-                if (appFirst && fields.Length > headers.Length)
+                if (appIdx >= 0 && fields.Length > headers.Length)
                 {
                     int extra = fields.Length - headers.Length;
-                    while (extra > 0 && !fields[extra].EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
-                           !(fields[0].StartsWith("\"", StringComparison.Ordinal) && fields[extra].EndsWith("\"", StringComparison.Ordinal)))
+                    while (extra > 0 && !fields[appIdx + extra].EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
+                           !(fields[appIdx].StartsWith("\"", StringComparison.Ordinal) && fields[appIdx + extra].EndsWith("\"", StringComparison.Ordinal)))
                         extra--;
-                    if (extra > 0) Array.Copy(fields, extra, fields, 0, headers.Length);
+                    if (extra > 0)
+                    {
+                        fields[appIdx] = string.Join(",", fields, appIdx, extra + 1);
+                        Array.Copy(fields, appIdx + extra + 1, fields, appIdx + 1, fields.Length - appIdx - extra - 1);
+                    }
                 }
                 if (msIdx >= fields.Length)
                     continue;
@@ -125,6 +131,11 @@ namespace Untweak.Verify
                     groups[key] = group;
                 }
 
+                if (group.ProcessName == null && appIdx >= 0 && appIdx < fields.Length)
+                {
+                    string name = fields[appIdx].Trim().Trim('"').Replace("\"\"", "\"").Trim();
+                    if (name.Length > 0) group.ProcessName = name;
+                }
                 group.FrameTimes.Add(msBetween);
 
                 void AddField(List<double> to, int idx)
@@ -149,6 +160,7 @@ namespace Untweak.Verify
 
             return new VerifyRunMetrics
             {
+                ProcessName = best.ProcessName,
                 AvgFps = 1000.0 / best.FrameTimes.Average(),
                 OnePercentLowFps = 1000.0 / sortedAsc.Skip(n - slowest).Average(),
                 P99FrameTimeMs = sortedAsc[(int)Math.Ceiling(0.99 * n) - 1],
@@ -159,45 +171,61 @@ namespace Untweak.Verify
             };
         }
 
-        private static bool IsNoChange(int roundedPercent) => Math.Abs(roundedPercent) < 3;
+        internal static string? DisplaySummary(VerifyRunMetrics run) =>
+            run.DisplayWidth > 0 && run.DisplayHeight > 0 && run.DisplayHz > 0
+                ? $"{run.DisplayWidth}×{run.DisplayHeight} @ {run.DisplayHz}Hz" : null;
 
         public static VerifyComparison Compare(VerifyRunMetrics before, VerifyRunMetrics after)
         {
             var cmp = new VerifyComparison
             {
+                BeforeProcess = before.ProcessName,
+                AfterProcess = after.ProcessName,
+                ProcessMismatch = !string.IsNullOrWhiteSpace(before.ProcessName) && !string.IsNullOrWhiteSpace(after.ProcessName) &&
+                    !string.Equals(before.ProcessName, after.ProcessName, StringComparison.OrdinalIgnoreCase),
+                BeforeDisplaySummary = DisplaySummary(before),
+                AfterDisplaySummary = DisplaySummary(after),
                 AvgFps = BuildDiff(before.AvgFps, after.AvgFps, higherIsBetter: true),
                 OnePercentLow = BuildDiff(before.OnePercentLowFps, after.OnePercentLowFps, higherIsBetter: true),
                 P99FrameTime = BuildDiff(before.P99FrameTimeMs, after.P99FrameTimeMs, higherIsBetter: false),
                 DisplayLatency = BuildDiff(before.DisplayLatencyMs, after.DisplayLatencyMs, higherIsBetter: false),
-                GpuFrameTime = BuildDiff(before.GpuFrameTimeMs, after.GpuFrameTimeMs, higherIsBetter: false),
-                CpuFrameTime = BuildDiff(before.CpuFrameTimeMs, after.CpuFrameTimeMs, higherIsBetter: false)
+                GpuFrameTime = BuildDiff(before.GpuFrameTimeMs, after.GpuFrameTimeMs, higherIsBetter: false, isNeutral: true),
+                CpuFrameTime = BuildDiff(before.CpuFrameTimeMs, after.CpuFrameTimeMs, higherIsBetter: false, isNeutral: true)
             };
 
+            cmp.DisplayMismatch = cmp.BeforeDisplaySummary != null && cmp.AfterDisplaySummary != null &&
+                cmp.BeforeDisplaySummary != cmp.AfterDisplaySummary;
+            if (cmp.ProcessMismatch)
+            {
+                cmp.OverallVerdict = VerifyVerdict.ProcessMismatch;
+                return cmp;
+            }
             if (!cmp.AvgFps.Available || !cmp.OnePercentLow.Available)
             {
                 cmp.OverallVerdict = VerifyVerdict.InsufficientData;
                 return cmp;
             }
-            double overallExact = (cmp.AvgFps.DeltaPercentExact + cmp.OnePercentLow.DeltaPercentExact) / 2.0;
-            int overallRounded = (int)Math.Round(overallExact, MidpointRounding.AwayFromZero);
-            cmp.OverallDeltaRounded = overallRounded;
-            cmp.OverallVerdict = IsNoChange(overallRounded)
-                ? VerifyVerdict.NoChange
-                : (overallRounded > 0 ? VerifyVerdict.Better : VerifyVerdict.Worse);
-
+            static int Direction(VerifyMetricDiff diff) => diff.IsNoChange ? 0 : Math.Sign(diff.DeltaPercentExact);
+            cmp.OverallVerdict = (Direction(cmp.AvgFps), Direction(cmp.OnePercentLow)) switch
+            {
+                (0, 0) => VerifyVerdict.NoChange,
+                (>= 0, >= 0) => VerifyVerdict.Better,
+                (<= 0, <= 0) => VerifyVerdict.Worse,
+                _ => VerifyVerdict.Mixed
+            };
             return cmp;
         }
 
-        private static VerifyMetricDiff BuildDiff(double? before, double? after, bool higherIsBetter)
+        private static VerifyMetricDiff BuildDiff(double? before, double? after, bool higherIsBetter, bool isNeutral = false)
         {
             // Older reports used zero for missing samples. Damaged reports can overflow the displayed percentage.
             double b = before ?? 0, a = after ?? 0;
-            double exactPct = b > 0 && a > 0 ? (a / b - 1.0) * 100.0 : double.NaN;
+            double exactPct = b > 0 && a > 0 ? (a - b) / b * 100.0 : double.NaN;
             bool available = !double.IsInfinity(b) && exactPct is >= -100 and <= int.MaxValue;
             if (!available) exactPct = 0;
             int rounded = (int)Math.Round(exactPct, MidpointRounding.AwayFromZero);
-            bool isNoChange = !available || IsNoChange(rounded);
-            bool isWorse = !isNoChange && (higherIsBetter ? rounded < 0 : rounded > 0);
+            bool isNoChange = !available || Math.Abs(exactPct) < 3;
+            bool isWorse = !isNeutral && !isNoChange && (higherIsBetter ? rounded < 0 : rounded > 0);
 
             return new VerifyMetricDiff
             {
@@ -206,6 +234,7 @@ namespace Untweak.Verify
                 DeltaPercentExact = exactPct,
                 DeltaPercentRounded = rounded,
                 IsNoChange = isNoChange,
+                IsNeutral = isNeutral,
                 IsWorse = isWorse,
                 HigherIsBetter = higherIsBetter,
                 Available = available
@@ -832,13 +861,26 @@ namespace Untweak.Verify
             return true;
         }
 
-        private async Task ListenForResultAsync(StreamReader reader, CancellationToken ct)
+        internal async Task ListenForResultAsync(TextReader reader, CancellationToken ct,
+            int timeoutMs = (PresentMonService.CaptureDurationSeconds + 15 + 20) * 1000)
         {
+            using var timer = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            var deadline = Task.Delay(timeoutMs, timer.Token);
+            bool timedOut = false;
             try
             {
                 while (!ct.IsCancellationRequested)
                 {
-                    string? line = await reader.ReadLineAsync().ConfigureAwait(false);
+                    var read = reader.ReadLineAsync();
+                    if (await Task.WhenAny(deadline, read).ConfigureAwait(false) == deadline)
+                    {
+                        _ = read.ContinueWith(t => { _ = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
+                        if (ct.IsCancellationRequested) return;
+                        timedOut = true;
+                        RaiseFaultedIfActive("Timed out waiting for capture results.");
+                        return;
+                    }
+                    string? line = await read.ConfigureAwait(false);
                     if (line == null)
                     {
                         RaiseFaultedIfActive("Verify worker disconnected before reporting results.");
@@ -872,7 +914,8 @@ namespace Untweak.Verify
             }
             finally
             {
-                DisposeResources(sendCancel: false);
+                timer.Cancel();
+                DisposeResources(sendCancel: timedOut);
             }
         }
 

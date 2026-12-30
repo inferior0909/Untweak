@@ -27,6 +27,8 @@ namespace Untweak.ViewModels
     {
         private readonly List<TweakOperationLog> _lastLogs = new List<TweakOperationLog>();
         private readonly Func<bool, SystemProfile> _runChecks;
+        private readonly Func<SystemProfile, RestoreAllPreview> _previewRestore;
+        private bool _lastWasApply;
         private bool _checkFailed;
         private string _shownBackupErrors = string.Empty;
         private AppTab _activeTab;
@@ -50,10 +52,14 @@ namespace Untweak.ViewModels
         public ICommand ShowAboutCommand { get; }
 
         /// <param name="runChecks">Only for the self-check, to make reading the system fail.</param>
-        public MainViewModel(IDialogService dialogs, Func<bool, SystemProfile>? runChecks = null)
+        /// <param name="previewRestore">Only for the self-check, which must not depend on the saved backup.</param>
+        public MainViewModel(IDialogService dialogs, Func<bool, SystemProfile>? runChecks = null,
+            Func<SystemProfile, RestoreAllPreview>? previewRestore = null)
         {
             Dialogs = dialogs;
             _runChecks = runChecks ?? SystemChecker.RunAll;
+            // Strict: a backup that cannot be read must not look like "nothing to restore"
+            _previewRestore = previewRestore ?? (profile => BackupStore.PreviewRestoreAll(BackupStore.LoadStrict(), profile));
             CheckPage = new SystemCheckViewModel(this);
             WindowsPage = new TweaksPageViewModel(this, isGpu: false);
             GpuPage = new TweaksPageViewModel(this, isGpu: true);
@@ -208,7 +214,7 @@ namespace Untweak.ViewModels
         /// Runs one request with the pages locked and keeps its log for viewing, unless <see cref="RecordLogs"/> holds on to
         /// earlier failures. Returns null if another one is running or the user refused the UAC prompt. With a
         /// <paramref name="doneKey"/> (applies and restores) it also notes a pending reboot and outdated test results,
-        /// re-reads the system and shows the outcome on <paramref name="page"/>.
+        /// re-reads the system and shows the outcome on <paramref name="page"/>. If anything failed, the log opens by itself.
         /// </summary>
         internal async Task<WorkerResponse?> RunWorkerAsync(WorkerRequest req, string? doneKey = null, TweaksPageViewModel? page = null)
         {
@@ -244,7 +250,11 @@ namespace Untweak.ViewModels
                 // Also clears what an earlier request left on the other page
                 foreach (var each in new[] { WindowsPage, GpuPage })
                     each.SetStatus(each == page ? () => OutcomeText(doneKey, resp.Logs) : null);
-                if (page == null && resp.Logs.Any(l => !l.Success)) ShowLog(); // The Verify page has no status text
+                if (resp.Logs.Any(l => !l.Success))
+                {
+                    IsBusy = false; // The page behind the log would otherwise still say "Working…"
+                    ShowLog();
+                }
                 return resp;
             }
             catch (Exception ex)
@@ -267,6 +277,7 @@ namespace Untweak.ViewModels
                 _lastLogs.Any(old => !old.Success && resp.Logs.All(l => Subject(l) != Subject(old)))) return;
             _lastLogs.Clear();
             _lastLogs.AddRange(resp.Logs);
+            _lastWasApply = doneKey == "StatusDoneOk";
         }
 
         /// <summary>Without a <paramref name="page"/> there is no status text to put it in.</summary>
@@ -303,11 +314,36 @@ namespace Untweak.ViewModels
         internal async Task RestoreAllAsync(TweaksPageViewModel? page)
         {
             if (!CanRunWorker()) return; // Before the question, so that it is not answered for nothing
-            if (Dialogs.Confirm(Loc.Get("ConfirmRestoreTitle"), Loc.Get("ConfirmRestoreBody"), Loc.Get("BtnRestoreAll")))
+            RestoreAllPreview preview;
+            IsBusy = true; // Asking the graphics driver can take a moment
+            try
+            {
+                var profile = Profile;
+                preview = await Task.Run(() => _previewRestore(profile));
+            }
+            catch (Exception ex)
+            {
+                Dialogs.ShowError(Loc.Get("ErrorDialogTitle"), Loc.Format("RestorePreviewFailedBody", ex.Message));
+                return;
+            }
+            finally { IsBusy = false; }
+
+            string NameOf(string id) => TitleKeyOf(id) is { } key ? Loc.Get(key) : id;
+            var unreadable = preview.ReadErrors.Select(e => TweakOperationLog.Fail(NameOf(e.TweakId), e.Message)).ToList();
+            if (preview.TotalCount == 0)
+            {
+                // Nothing to write, so no UAC prompt either
+                string body = unreadable.Count == 0 ? Loc.Get("RestoreNothingBody")
+                    : Loc.Format("RestoreNothingReadableBody", string.Join(Environment.NewLine, unreadable.Select(e => $"{e.TweakId}: {e.Message}")));
+                Dialogs.ShowError(Loc.Get("BtnRestoreAll"), body);
+                return;
+            }
+            if (Dialogs.ConfirmRestoreAll(preview.ToolChangedIds.Select(NameOf).ToList(), preview.ExternalChangedIds.Select(NameOf).ToList(),
+                unreadable, AllTweaks.Any(t => t.IsDirty)))
                 await RunWorkerAsync(new WorkerRequest { Action = "restore_all" }, "StatusRestoredOk", page);
         }
 
-        internal void ShowLog() => Dialogs.ShowLog(WithTitles(_lastLogs));
+        internal void ShowLog() => Dialogs.ShowLog(WithTitles(_lastLogs), _lastWasApply && _lastLogs.Any(l => l.Success));
 
         /// <summary>Copies for display, with the title of the setting or action in front of its id.</summary>
         internal List<TweakOperationLog> WithTitles(IEnumerable<TweakOperationLog> logs) => logs.Select(log => new TweakOperationLog

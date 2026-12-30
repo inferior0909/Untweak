@@ -4,6 +4,7 @@ using System.Linq;
 using Untweak.Localization;
 using Untweak.Models;
 using Untweak.Tweaks.Gpu;
+using Untweak.Verify;
 
 namespace Untweak.ViewModels
 {
@@ -38,6 +39,14 @@ namespace Untweak.ViewModels
             string names = string.Join(Loc.Get("DisplaySeparator"), matches.Select(d => d.Name));
             string gap = char.IsDigit(names[names.Length - 1]) ? "\u2003" : " "; // Keeps the two numbers apart
             return $"{names}{gap}{matches[0].MaxHz} Hz";
+        }
+
+        /// <summary>The game and display of a test, such as "cs2.exe · 2560×1440 @ 240Hz". Without what was not recorded; null if that is everything.</summary>
+        internal static string? RunConditions(VerifyRunMetrics? run)
+        {
+            if (run == null) return null;
+            string text = string.Join(" · ", new[] { run.ProcessName, PresentMonService.DisplaySummary(run) }.Where(part => !string.IsNullOrWhiteSpace(part)));
+            return text.Length > 0 ? text : null;
         }
 
         public static string FormatTweakOptionLabel(TweakDescriptor t, string value)

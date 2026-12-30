@@ -1,0 +1,44 @@
+<Window x:Class="Untweak.Views.Dialogs.RestoreAllDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{StaticResource DialogWindow}"
+        Title="{DynamicResource ConfirmRestoreTitle}"
+        Width="520" MinHeight="188"
+        SizeToContent="Height"
+        ResizeMode="NoResize">
+    <Window.Resources>
+        <!-- One group of settings: its title and count, then one line for each -->
+        <DataTemplate x:Key="GroupCard">
+            <Border Background="{DynamicResource well}" CornerRadius="12" Padding="16,12" Margin="0,0,0,8">
+                <StackPanel>
+                    <TextBlock Text="{Binding Key, Mode=OneWay}" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource ink}" TextWrapping="Wrap" />
+                    <ItemsControl ItemsSource="{Binding Value, Mode=OneWay}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Style="{StaticResource DialogBody}" Text="{Binding Mode=OneWay}" Margin="0,4,0,0" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </Window.Resources>
+
+    <DockPanel Margin="26,22,26,24">
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource DialogTitle}" Text="{DynamicResource ConfirmRestoreTitle}" />
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource DialogBody}" Text="{DynamicResource ConfirmRestoreBody}" Margin="0,0,0,12" />
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+            <Button Style="{StaticResource SecondaryOnCardButton}" Content="{DynamicResource BtnCancel}" MinWidth="96" Margin="0,0,8,0" IsCancel="True" />
+            <Button Style="{StaticResource PrimaryButton}" Content="{DynamicResource BtnRestoreAll}" Height="44" MinWidth="104" Click="RestoreButton_Click" />
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <TextBlock x:Name="EditsNote" Style="{StaticResource DialogBody}" Text="{DynamicResource RestoreEditsNote}" Margin="0,0,0,6" />
+            <TextBlock Style="{StaticResource DialogBody}" Text="{DynamicResource RestoreKeptNote}" />
+        </StackPanel>
+        <!-- A long list must not push the buttons off the screen. It takes the keyboard focus, so that the arrow keys scroll it. -->
+        <ScrollViewer MaxHeight="280" VerticalScrollBarVisibility="Auto" FocusVisualStyle="{StaticResource UntweakFocusVisual}"
+                      AutomationProperties.Name="{DynamicResource ConfirmRestoreTitle}">
+            <ItemsControl x:Name="Groups" ItemTemplate="{StaticResource GroupCard}" Focusable="False" Margin="0,0,0,-8" />
+        </ScrollViewer>
+    </DockPanel>
+</Window>

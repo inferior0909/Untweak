@@ -355,6 +355,7 @@ namespace Untweak.Models
     [DataContract]
     public sealed class WorkerRequest
     {
+        [DataMember] public string RequestId { get; set; } = Guid.NewGuid().ToString("N");
         [DataMember] public string Action { get; set; } = string.Empty; // apply | restore | restore_all | create_restore_point | enable_trim
         [DataMember] public List<string> TweakIds { get; set; } = new List<string>();
         [DataMember] public Dictionary<string, string> TweakValues { get; set; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -365,6 +366,7 @@ namespace Untweak.Models
     [DataContract]
     public sealed class WorkerResponse
     {
+        [DataMember] public string RequestId { get; set; } = string.Empty;
         [DataMember] public bool Success { get; set; }
         [DataMember(EmitDefaultValue = false)] public bool CancelAll { get; set; }
         [DataMember] public List<TweakOperationLog> Logs { get; set; } = new List<TweakOperationLog>();
@@ -373,6 +375,10 @@ namespace Untweak.Models
     [DataContract]
     public sealed class VerifyRunMetrics
     {
+        [DataMember(EmitDefaultValue = false)] public string? ProcessName { get; set; }
+        [DataMember(EmitDefaultValue = false)] public int? DisplayWidth { get; set; }
+        [DataMember(EmitDefaultValue = false)] public int? DisplayHeight { get; set; }
+        [DataMember(EmitDefaultValue = false)] public int? DisplayHz { get; set; }
         [DataMember] public double AvgFps { get; set; }
         [DataMember] public double OnePercentLowFps { get; set; }
         [DataMember] public double P99FrameTimeMs { get; set; }
@@ -394,11 +400,21 @@ namespace Untweak.Models
         public bool HasResults => Before != null && After != null;
     }
 
+    public sealed class RestoreAllPreview
+    {
+        public List<string> ToolChangedIds { get; } = new List<string>();
+        public List<string> ExternalChangedIds { get; } = new List<string>();
+        public List<TweakOperationLog> ReadErrors { get; } = new List<TweakOperationLog>();
+        public int TotalCount => ToolChangedIds.Count + ExternalChangedIds.Count;
+    }
+
     public enum VerifyVerdict
     {
         Better,
         Worse,
+        Mixed,
         NoChange,
+        ProcessMismatch,
         InsufficientData
     }
 
@@ -409,6 +425,7 @@ namespace Untweak.Models
         public double DeltaPercentExact { get; set; }
         public int DeltaPercentRounded { get; set; }
         public bool IsNoChange { get; set; }
+        public bool IsNeutral { get; set; }
         public bool IsWorse { get; set; }
         public bool HigherIsBetter { get; set; }
         public bool Available { get; set; } = true;
@@ -416,13 +433,18 @@ namespace Untweak.Models
 
     public sealed class VerifyComparison
     {
+        public bool ProcessMismatch { get; set; }
+        public string? BeforeProcess { get; set; }
+        public string? AfterProcess { get; set; }
+        public bool DisplayMismatch { get; set; }
+        public string? BeforeDisplaySummary { get; set; }
+        public string? AfterDisplaySummary { get; set; }
         public VerifyMetricDiff AvgFps { get; set; } = new VerifyMetricDiff();
         public VerifyMetricDiff OnePercentLow { get; set; } = new VerifyMetricDiff();
         public VerifyMetricDiff P99FrameTime { get; set; } = new VerifyMetricDiff();
         public VerifyMetricDiff DisplayLatency { get; set; } = new VerifyMetricDiff();
         public VerifyMetricDiff GpuFrameTime { get; set; } = new VerifyMetricDiff();
         public VerifyMetricDiff CpuFrameTime { get; set; } = new VerifyMetricDiff();
-        public int OverallDeltaRounded { get; set; }
         public VerifyVerdict OverallVerdict { get; set; }
     }
 }

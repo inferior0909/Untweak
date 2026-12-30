@@ -83,6 +83,14 @@ namespace Untweak.Backup
 
         internal static bool IsValidSha256Hex(string? s) => s is { Length: 64 } && s.All(Uri.IsHexDigit);
 
+        internal static WorkerResponse ConfirmResponse(WorkerRequest req, WorkerResponse? response)
+        {
+            if (response != null && !string.IsNullOrWhiteSpace(response.RequestId) &&
+                string.Equals(req.RequestId, response.RequestId, StringComparison.Ordinal)) return response;
+            return Failed(req, Loc.IsChinese(req.Language)
+                ? "操作结果未确认，已保留备份。" : "Operation result unconfirmed. Backup kept.");
+        }
+
         private static WorkerResponse RunElevated(WorkerRequest req, out bool canceledUac)
         {
             canceledUac = false;
@@ -106,7 +114,15 @@ namespace Untweak.Backup
                 if (proc == null)
                     return Failed(req, "Failed to start elevated worker.");
                 proc.WaitForExit();
-                return JsonFile.Read<WorkerResponse>(resPath) ?? Failed(req, $"Worker exited with code {proc.ExitCode}.");
+                WorkerResponse? response;
+                try { response = JsonFile.Read<WorkerResponse>(resPath); }
+                catch (Exception) { response = null; }
+                var confirmed = ConfirmResponse(req, response);
+                if (req.Action is "restore" or "restore_all")
+                    foreach (var log in confirmed.Logs)
+                        if (log.Success && req.TweakIds.Contains(log.TweakId))
+                            BackupStore.RemoveRecord(log.TweakId, req.BackupFilePath);
+                return confirmed;
             }
             catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
             {
@@ -155,7 +171,21 @@ namespace Untweak.Backup
                 // Reopening the file would let a replacement bypass the hash check.
                 var req = JsonFile.FromBytes<WorkerRequest>(rawBytes);
                 if (req == null || !ValidBackupPath(req.BackupFilePath)) return 2;
-                var resp = ExecuteInProcess(req);
+                // Restore removes undo records. Work on a copy until the caller confirms the response.
+                string? copy = null;
+                WorkerResponse resp;
+                try
+                {
+                    if (req.Action is "restore" or "restore_all")
+                    {
+                        copy = Path.Combine(Path.GetTempPath(), $"untweak_restore_{Guid.NewGuid():N}.json");
+                        BackupStore.Save(BackupStore.LoadStrict(req.BackupFilePath), copy);
+                        req.BackupFilePath = copy;
+                    }
+                    resp = ExecuteInProcess(req);
+                }
+                finally { if (copy != null) JsonFile.TryDelete(copy); }
+                resp.RequestId = req.RequestId;
                 JsonFile.SaveAtomic(resPath, resp);
                 return resp.Success ? 0 : 1;
             }

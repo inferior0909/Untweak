@@ -21,7 +21,6 @@ namespace Untweak.Views
         {
             InitializeComponent();
             Icon = AppIcon.GetFrame(32);
-            UpdateLogoFrame(VisualTreeHelper.GetDpi(this));
             DataContext = _vm;
             _ = new FocusKeeper(this, _vm); // Kept alive by the events it listens to
             double layoutWidth = MinWidth, layoutHeight = MinHeight;
@@ -61,10 +60,10 @@ namespace Untweak.Views
         /// <summary>The part of the window's screen that the taskbar leaves free. That screen can be another size and scaling than the main one.</summary>
         internal static Rect WorkAreaOf(Window window, out double scale)
         {
-            var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
-            IntPtr monitor = MonitorFromWindow(new WindowInteropHelper(window).Handle, MONITOR_DEFAULTTONEAREST);
+            var info = new NativeMethods.MONITORINFOEX { Size = Marshal.SizeOf<NativeMethods.MONITORINFOEX>() };
+            IntPtr monitor = NativeMethods.MonitorFromWindow(new WindowInteropHelper(window).Handle, NativeMethods.MONITOR_DEFAULTTONEAREST);
             uint dpi = 0;
-            bool known = GetMonitorInfoW(monitor, ref info) && GetDpiForMonitor(monitor, 0, out dpi, out _) == 0 && dpi > 0;
+            bool known = NativeMethods.GetMonitorInfoW(monitor, ref info) && GetDpiForMonitor(monitor, 0, out dpi, out _) == 0 && dpi > 0;
             scale = known ? dpi / 96.0 : VisualTreeHelper.GetDpi(window).DpiScaleX;
             return !known ? SystemParameters.WorkArea : new Rect(info.WorkLeft / scale, info.WorkTop / scale,
                 (info.WorkRight - info.WorkLeft) / scale, (info.WorkBottom - info.WorkTop) / scale);
@@ -109,21 +108,7 @@ namespace Untweak.Views
 
         private void BtnClose_Click(object sender, RoutedEventArgs e) => Close();
 
-        private const uint MONITOR_DEFAULTTONEAREST = 2;
         private const uint SWP_NOSIZE = 1, SWP_NOZORDER = 4, SWP_NOACTIVATE = 16;
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct MonitorInfo
-        {
-            public int Size, Left, Top, Right, Bottom, WorkLeft, WorkTop, WorkRight, WorkBottom, Flags;
-        }
-
-        [DllImport("user32.dll")]
-        private static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
-
-        [DllImport("user32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool GetMonitorInfoW(IntPtr monitor, ref MonitorInfo info);
 
         [DllImport("shcore.dll")]
         private static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint dpiX, out uint dpiY);

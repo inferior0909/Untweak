@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using Untweak.Models;
 using Microsoft.Win32;
@@ -88,7 +89,40 @@ namespace Untweak.Tweaks.Windows
                 _ => false
             });
 
-        public static void Restore(RegistryBackupEntry entry)
+        internal static int? ReadDwordStrict(Func<RegistryBackupEntry> capture)
+        {
+            var entry = capture();
+            if (!entry.Existed) return null;
+            if (entry.Kind != "DWord" || !entry.DwordValue.HasValue)
+                throw new InvalidOperationException($"Expected DWORD: {entry.ValueName}");
+            return entry.DwordValue;
+        }
+
+        internal static bool SameValue(RegistryBackupEntry expected, RegistryBackupEntry actual) =>
+            expected.Existed == actual.Existed && (!expected.Existed || expected.Kind == actual.Kind && expected.Kind switch
+            {
+                "DWord" => expected.DwordValue == actual.DwordValue,
+                "QWord" => expected.QwordValue == actual.QwordValue,
+                "Binary" => expected.BinaryValue!.SequenceEqual(actual.BinaryValue!),
+                "MultiString" => expected.MultiStringValue!.SequenceEqual(actual.MultiStringValue!),
+                "String" or "ExpandString" => expected.StringValue == actual.StringValue,
+                _ => false
+            });
+
+        public static void Restore(RegistryBackupEntry entry) => Restore(entry, null);
+
+        internal static void Restore(RegistryBackupEntry entry, string? targetKey)
+        {
+            WriteOriginal(entry);
+            var actual = Capture(ParseHive(entry.Hive), entry.SubKey, entry.ValueName);
+            bool matches = targetKey == null ? SameValue(entry, actual) :
+                (!actual.Existed || actual.Kind is "String" or "ExpandString") &&
+                ReadSemicolonSetting(entry.StringValue, targetKey) == ReadSemicolonSetting(actual.StringValue, targetKey);
+            if (!matches)
+                throw new InvalidOperationException($"还原后校验失败 / Restore verification failed: {entry.ValueName}");
+        }
+
+        private static void WriteOriginal(RegistryBackupEntry entry)
         {
             if (!IsComplete(entry)) throw new InvalidOperationException("Incomplete registry backup.");
             var hive = ParseHive(entry.Hive);
@@ -156,59 +190,37 @@ namespace Untweak.Tweaks.Windows
             }
         }
 
-        /// <summary>
-        /// Safely parses semicolon-delimited DirectXUserGlobalSettings key=value pairs
-        /// and updates only one target key without wiping unrelated settings like VRROptimizeEnable.
-        /// </summary>
+        private static IEnumerable<(string Part, string? Value)> ParseSettings(string? existing, string targetKey)
+        {
+            if (string.IsNullOrWhiteSpace(existing)) yield break;
+            foreach (var raw in existing!.Split(';'))
+            {
+                var part = raw.Trim();
+                if (part.Length == 0) continue;
+                int eq = part.IndexOf('=');
+                bool match = eq > 0 && string.Equals(part.Substring(0, eq).Trim(), targetKey, StringComparison.OrdinalIgnoreCase);
+                yield return (part, match ? part.Substring(eq + 1).Trim() : null);
+            }
+        }
+
         public static string UpsertSemicolonSetting(string? existing, string targetKey, string? targetValue)
         {
             var pairs = new List<string>();
             bool updated = false;
-
-            if (!string.IsNullOrWhiteSpace(existing))
+            foreach (var (part, value) in ParseSettings(existing, targetKey))
             {
-                foreach (var raw in existing!.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+                if (value == null) pairs.Add(part);
+                else
                 {
-                    var part = raw.Trim();
-                    if (part.Length == 0) continue;
-                    var eq = part.IndexOf('=');
-                    if (eq > 0)
-                    {
-                        var k = part.Substring(0, eq).Trim();
-                        if (string.Equals(k, targetKey, StringComparison.OrdinalIgnoreCase))
-                        {
-                            if (targetValue != null) pairs.Add(targetKey + "=" + targetValue);
-                            updated = true;
-                            continue;
-                        }
-                    }
-                    pairs.Add(part);
+                    if (targetValue != null) pairs.Add(targetKey + "=" + targetValue);
+                    updated = true;
                 }
             }
-
-            if (!updated && targetValue != null)
-            {
-                pairs.Add(targetKey + "=" + targetValue);
-            }
-
+            if (!updated && targetValue != null) pairs.Add(targetKey + "=" + targetValue);
             return pairs.Count == 0 ? string.Empty : string.Join(";", pairs) + ";";
         }
 
-        public static string? ReadSemicolonSetting(string? existing, string targetKey)
-        {
-            if (string.IsNullOrWhiteSpace(existing)) return null;
-            foreach (var raw in existing!.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
-            {
-                var part = raw.Trim();
-                var eq = part.IndexOf('=');
-                if (eq <= 0) continue;
-                var k = part.Substring(0, eq).Trim();
-                if (string.Equals(k, targetKey, StringComparison.OrdinalIgnoreCase))
-                {
-                    return part.Substring(eq + 1).Trim();
-                }
-            }
-            return null;
-        }
+        public static string? ReadSemicolonSetting(string? existing, string targetKey) =>
+            ParseSettings(existing, targetKey).FirstOrDefault(pair => pair.Value != null).Value;
     }
 }

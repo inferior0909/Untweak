@@ -144,8 +144,11 @@ namespace Untweak.Backup
                 saved.Power.BatteryOverlayGuid = battery;
                 return true;
             }
-            // Do not replace an effective mode captured earlier with values from a different mode.
-            if (saved.DeliveryOptMode.HasValue && saved.DeliveryOptMode != current.DeliveryOptMode) return false;
+            // Only extend a known original mode. Neither undo nor live values can establish it later.
+            if (current.TweakId == WindowsTweaks.IdDeliveryOpt &&
+                (!WindowsTweaks.HasOriginal(current.TweakId, saved) ||
+                 WindowsTweaks.DeliveryMode(saved) is not int mode || mode != WindowsTweaks.DeliveryMode(current)))
+                return false;
             bool changed = false;
             if (!saved.DeliveryOptMode.HasValue && current.DeliveryOptMode.HasValue)
             {
@@ -162,15 +165,16 @@ namespace Untweak.Backup
         }
 
         // Compare raw values, including unrelated fields sharing the same registry value.
-        internal static List<string> RestoreAllIds(BackupSnapshot snapshot, SystemProfile profile, List<TweakOperationLog> errors)
+        internal static RestoreAllPreview PreviewRestoreAll(BackupSnapshot snapshot, SystemProfile profile)
         {
             // After switching to another brand of card, the old card's backups are kept but cannot be restored.
             bool Restorable(string id) => profile.GpuVendor == GpuVendor.Unknown ||
                 !(GpuTweaks.IsNvidiaId(id) && profile.GpuVendor != GpuVendor.Nvidia ||
                   GpuTweaks.IsAmdId(id) && profile.GpuVendor != GpuVendor.Amd);
-            var ids = snapshot.Records.Keys.Where(Restorable).ToList();
-            var others = snapshot.InitialRecords.Keys.Where(Restorable).Except(ids).ToList();
-            foreach (var current in CaptureSettings(profile, others, errors))
+            var preview = new RestoreAllPreview();
+            preview.ToolChangedIds.AddRange(snapshot.Records.Keys.Where(Restorable));
+            var others = snapshot.InitialRecords.Keys.Where(Restorable).Except(preview.ToolChangedIds).ToList();
+            foreach (var current in CaptureSettings(profile, others, preview.ReadErrors))
             {
                 var original = snapshot.InitialRecords[current.TweakId];
                 current.SavedAtUtc = original.SavedAtUtc;
@@ -190,8 +194,16 @@ namespace Untweak.Backup
                     : current.DeliveryOptMode.HasValue && current.RegistryEntries.Count == 0
                     ? current.DeliveryOptMode == original.DeliveryOptMode
                     : Comparable(current) == Comparable(original);
-                if (!same) ids.Add(current.TweakId);
+                if (!same) preview.ExternalChangedIds.Add(current.TweakId);
             }
+            return preview;
+        }
+
+        internal static List<string> RestoreAllIds(BackupSnapshot snapshot, SystemProfile profile, List<TweakOperationLog> errors)
+        {
+            var preview = PreviewRestoreAll(snapshot, profile);
+            errors.AddRange(preview.ReadErrors);
+            var ids = preview.ToolChangedIds.Concat(preview.ExternalChangedIds);
             // Legacy Anti-Lag may need to re-enable Boost after Cleanup is restored.
             return ids.OrderByDescending(id => id == GpuTweaks.IdAmdCleanup).ToList();
         }

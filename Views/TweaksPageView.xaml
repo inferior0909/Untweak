@@ -16,7 +16,7 @@
             <DockPanel>
                 <Ellipse DockPanel.Dock="Right" Width="10" Height="10" Margin="10,0,0,0" Fill="{DynamicResource hot}" Visibility="{Binding IsDirty, Converter={StaticResource Show}}" />
                 <!-- The title goes first and a long value gets the rest. The margin keeps 40 free for a short value, which takes it back with its own: 10 of space, 30 of text. -->
-                <TextBlock Text="{Binding Title}" FontSize="15" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,40,0" />
+                <TextBlock Text="{Binding Title}" FontSize="15" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" VerticalAlignment="Center" Margin="0,0,40,0" />
                 <TextBlock Text="{Binding DisplayValue}" FontSize="15" TextTrimming="CharacterEllipsis" ToolTip="{Binding DisplayValue}"
                            HorizontalAlignment="Right" VerticalAlignment="Center" Margin="-30,0,0,0">
                     <TextBlock.Style>
@@ -201,8 +201,11 @@
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="520">
                 <TextBlock Text="{Binding EmptyTitle}" FontSize="25" FontWeight="Bold" Foreground="{DynamicResource ink}"
                            TextAlignment="Center" TextWrapping="Wrap" />
-                <TextBlock Text="{Binding EmptyText}" FontSize="16" LineHeight="24" Foreground="{DynamicResource mute}"
-                           TextAlignment="Center" TextWrapping="Wrap" Margin="0,12,0,0" Visibility="{Binding EmptyText, Converter={StaticResource Show}}" />
+                <!-- A text box, so that an error can be copied. The margin takes back the 2 that it always leaves beside its text. -->
+                <TextBox Text="{Binding EmptyText, Mode=OneWay}" IsReadOnly="True" FontSize="16" TextBlock.LineHeight="24" Foreground="{DynamicResource mute}"
+                         Background="Transparent" BorderThickness="0" Padding="0" FocusVisualStyle="{StaticResource UntweakFocusVisual}"
+                         AutomationProperties.Name="{Binding EmptyTitle}"
+                         TextAlignment="Center" TextWrapping="Wrap" Margin="-2,12,-2,0" Visibility="{Binding EmptyText, Converter={StaticResource Show}}" />
                 <Button Style="{StaticResource PrimaryButton}" Content="{DynamicResource BtnOpenIntelApp}" Command="{Binding OpenIntelAppCommand}" Padding="24,0" Margin="0,26,0,0"
                         HorizontalAlignment="Center" Visibility="{Binding IsIntelGpu, Converter={StaticResource Show}}" />
             </StackPanel>
@@ -361,10 +364,21 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <Button Style="{StaticResource SecondaryOnBgButton}" Content="{DynamicResource BtnLog}" Command="{Binding ViewLogCommand}" />
-            <Button Grid.Column="1" Style="{StaticResource SecondaryOnBgButton}" Content="{DynamicResource BtnRestoreAll}" Command="{Binding RestoreAllCommand}"
-                    IsEnabled="{Binding CanRestoreAll}" Margin="8,0,0,0" />
+            <Button Grid.Column="1" Content="{DynamicResource BtnRestoreAll}" Command="{Binding RestoreAllCommand}"
+                    IsEnabled="{Binding CanRestoreAll}" Margin="8,0,0,0">
+                <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource SecondaryOnBgButton}">
+                        <Style.Triggers>
+                            <!-- Its long English name would leave the status text too little room -->
+                            <DataTrigger Binding="{Binding Main.IsCompactLayout}" Value="True">
+                                <Setter Property="Padding" Value="12,0" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Button.Style>
+            </Button>
             <TextBlock Grid.Column="2" Text="{Binding StatusText}" FontWeight="SemiBold" Foreground="{DynamicResource ink}"
-                       HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0" TextTrimming="CharacterEllipsis"
+                       HorizontalAlignment="Right" VerticalAlignment="Center" Margin="12,0" TextWrapping="Wrap"
                        ToolTip="{Binding StatusText}">
                 <TextBlock.Style>
                     <Style TargetType="TextBlock">
@@ -372,7 +386,6 @@
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding Main.IsCompactLayout}" Value="True">
                                 <Setter Property="FontSize" Value="14" />
-                                <Setter Property="TextWrapping" Value="Wrap" />
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>

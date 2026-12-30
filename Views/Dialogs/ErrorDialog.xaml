@@ -9,9 +9,21 @@
         <TextBlock DockPanel.Dock="Top" Style="{StaticResource DialogTitle}" Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" />
         <Button DockPanel.Dock="Bottom" Style="{StaticResource PrimaryButton}" Content="{DynamicResource BtnOk}" Height="44" MinWidth="100"
                 HorizontalAlignment="Right" Margin="0,20,0,0" IsCancel="True" IsDefault="True" />
-        <!-- A long text must not push the button off the screen. Focusable, so that the arrow keys can scroll it. -->
-        <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto" FocusVisualStyle="{StaticResource UntweakFocusVisual}">
-            <TextBlock x:Name="BodyText" Style="{StaticResource DialogBody}" />
-        </ScrollViewer>
+        <!-- A long text must not push the button off the screen. A text box, so that it can be copied, that looks like DialogBody.
+             The margin takes back the 2 that a text box always leaves beside its text. -->
+        <TextBox x:Name="BodyText"
+                 IsReadOnly="True"
+                 TextWrapping="Wrap"
+                 MaxHeight="240"
+                 VerticalScrollBarVisibility="Auto"
+                 AutomationProperties.Name="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
+                 FocusVisualStyle="{StaticResource UntweakFocusVisual}"
+                 FontSize="15"
+                 TextBlock.LineHeight="22"
+                 Margin="-2,0"
+                 Padding="0"
+                 BorderThickness="0"
+                 Background="Transparent"
+                 Foreground="{DynamicResource mute}" />
     </DockPanel>
 </Window>

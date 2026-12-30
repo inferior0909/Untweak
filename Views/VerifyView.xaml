@@ -123,19 +123,25 @@
                             <TextBlock Text="{Binding Warning}" Visibility="{Binding Warning, Converter={StaticResource Show}}" />
                             <TextBlock Text="{Binding OutdatedNote}" Visibility="{Binding OutdatedNote, Converter={StaticResource Show}}" />
                             <TextBlock Visibility="{Binding ShowChangedWarning, Converter={StaticResource Show}}"><Run Text="{Binding ChangedWarningStart, Mode=OneWay}" /><Run Text="{DynamicResource BtnRestoreAll}" FontWeight="Bold" /><Run Text="{DynamicResource VerifyChangedWarnPost}" /></TextBlock>
+                            <TextBlock Text="{Binding RebootNote}" Visibility="{Binding RebootNote, Converter={StaticResource Show}}" />
                             <TextBlock Text="{Binding FirstLine}" />
                             <TextBlock><Run Text="{DynamicResource VerifyBeforeLine2Pre}" /><Run Text="{DynamicResource BtnStartTest}" FontWeight="Bold" /><Run Text="{DynamicResource VerifyBeforeLine2Mid}" /><Run Text="F11" FontWeight="Bold" /><Run Text="{DynamicResource VerifyBeforeLine2Post}" /></TextBlock>
                             <TextBlock Text="{DynamicResource VerifyLine3}" />
                             <TextBlock Text="{Binding SameDisplayNote}" FontSize="17" LineHeight="26" Foreground="{DynamicResource warn}" Margin="0,8,0,0"
                                        Visibility="{Binding SameDisplayNote, Converter={StaticResource Show}}" />
+                            <TextBlock Text="{Binding BeforeRunNote}" FontSize="17" LineHeight="26" Foreground="{DynamicResource mute}" Margin="0,8,0,0"
+                                       Visibility="{Binding BeforeRunNote, Converter={StaticResource Show}}" />
+                            <TextBlock Text="{Binding AfterRunNote}" FontSize="17" LineHeight="26" Foreground="{DynamicResource mute}"
+                                       Visibility="{Binding AfterRunNote, Converter={StaticResource Show}}" />
                         </StackPanel>
                     </ScrollViewer>
 
-                    <StackPanel Grid.Row="2" Orientation="Horizontal">
-                        <Button Style="{StaticResource BigSecondary}" MinWidth="180" Content="{DynamicResource BtnCancel}" Command="{Binding CancelCommand}"
+                    <Grid Grid.Row="2">
+                        <Button Style="{StaticResource BigSecondary}" MinWidth="180" Content="{DynamicResource BtnCancel}" Command="{Binding CancelCommand}" HorizontalAlignment="Left"
                                 Visibility="{Binding IsTestActive, Converter={StaticResource Show}}" />
-                        <StackPanel Orientation="Horizontal" IsEnabled="{Binding CanStart}" Visibility="{Binding IsTestActive, Converter={StaticResource Hide}}">
-                            <Button Content="{DynamicResource BtnStartTest}" Command="{Binding StartCommand}">
+                        <!-- All three do not fit on one line in English. The negative margin takes back the space after the last ones. -->
+                        <WrapPanel Margin="0,0,-8,-8" IsEnabled="{Binding CanStart}" Visibility="{Binding IsTestActive, Converter={StaticResource Hide}}">
+                            <Button Content="{DynamicResource BtnStartTest}" Command="{Binding StartCommand}" Margin="0,0,8,8">
                                 <Button.Style>
                                     <Style TargetType="Button" BasedOn="{StaticResource BigPrimary}">
                                         <Style.Triggers>
@@ -147,12 +153,12 @@
                                     </Style>
                                 </Button.Style>
                             </Button>
-                            <Button Style="{StaticResource BigSecondary}" Padding="20,0" Content="{DynamicResource BtnRestoreAll}" Command="{Binding RestoreAllCommand}" Margin="8,0,0,0"
+                            <Button Style="{StaticResource BigSecondary}" Padding="20,0" Content="{DynamicResource BtnRestoreAll}" Command="{Binding RestoreAllCommand}" Margin="0,0,8,8"
                                     Visibility="{Binding ShowRestoreAll, Converter={StaticResource Show}}" />
-                            <Button Style="{StaticResource BigSecondary}" Padding="20,0" Content="{Binding SeeResultsText}" Command="{Binding SeeResultsCommand}" Margin="8,0,0,0"
+                            <Button Style="{StaticResource BigSecondary}" Padding="20,0" Content="{Binding SeeResultsText}" Command="{Binding SeeResultsCommand}" Margin="0,0,8,8"
                                     Visibility="{Binding HasResults, Converter={StaticResource Show}}" />
-                        </StackPanel>
-                    </StackPanel>
+                        </WrapPanel>
+                    </Grid>
                 </Grid>
 
                 <Border Grid.Column="1" Margin="12" CornerRadius="12">
@@ -291,7 +297,7 @@
 
         <!-- Comparison. The header and every row share the widths of the text columns. -->
         <DataTemplate x:Key="MetricRow">
-            <Grid TextBlock.FontSize="17">
+            <Grid TextBlock.FontSize="17" MinHeight="30">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" MinWidth="124" SharedSizeGroup="Name" />
                     <ColumnDefinition Width="*" />
@@ -320,6 +326,11 @@
                                 <DataTrigger Binding="{Binding IsWorse, Mode=OneWay}" Value="True">
                                     <Setter Property="Foreground" Value="{DynamicResource bad}" />
                                 </DataTrigger>
+                                <!-- Last, so that it wins: the busy times are neither good nor bad -->
+                                <DataTrigger Binding="{Binding IsNeutral, Mode=OneWay}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource mute}" />
+                                    <Setter Property="FontWeight" Value="Normal" />
+                                </DataTrigger>
                             </Style.Triggers>
                         </Style>
                     </TextBlock.Style>
@@ -330,7 +341,6 @@
         <DataTemplate x:Key="ResultCard">
             <Grid Style="{StaticResource CardContent}">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
@@ -344,14 +354,16 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="{Binding Verdict}" FontSize="36" FontWeight="Bold" LineHeight="45" LineStackingStrategy="BlockLineHeight"
-                                   Foreground="{DynamicResource ink}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Verdict}" FontWeight="Bold" LineStackingStrategy="BlockLineHeight"
+                                   Foreground="{DynamicResource ink}" TextWrapping="Wrap" VerticalAlignment="Center">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
+                                    <Setter Property="FontSize" Value="36" />
+                                    <Setter Property="LineHeight" Value="45" />
                                     <Style.Triggers>
-                                        <!-- A whole sentence; cut off, it would lose the advice at its end -->
-                                        <DataTrigger Binding="{Binding IsDataInsufficient}" Value="True">
-                                            <Setter Property="TextWrapping" Value="Wrap" />
+                                        <DataTrigger Binding="{Binding Main.IsCompactLayout}" Value="True">
+                                            <Setter Property="FontSize" Value="28" />
+                                            <Setter Property="LineHeight" Value="35" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -362,39 +374,63 @@
                     <Button Grid.Column="1" Style="{StaticResource BigSecondary}" Content="{DynamicResource BtnTestAgain}" Command="{Binding TestAgainCommand}" Margin="12,0,0,0" />
                 </Grid>
 
-                <TextBlock Grid.Row="1" Text="{Binding OutdatedNote}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource ink}" TextWrapping="Wrap"
-                           Margin="0,10,0,0" Visibility="{Binding OutdatedNote, Converter={StaticResource Show}}" />
+                <!-- The table fills the space that is left. In a small window with several notes there is not enough, so everything scrolls. -->
+                <ScrollViewer x:Name="ResultBody" Grid.Row="1" Margin="0,8,0,0" VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <Grid MinHeight="{Binding ViewportHeight, ElementName=ResultBody}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <StackPanel>
+                            <!-- Different resolution or refresh rate -->
+                            <Border Background="{DynamicResource TagRebootBg}" CornerRadius="12" Padding="16,10" Margin="0,0,0,8" Visibility="{Binding DisplayWarning, Converter={StaticResource Show}}">
+                                <DockPanel TextBlock.Foreground="{DynamicResource ink}">
+                                    <Path Style="{StaticResource LineIcon}" Data="M9 1.5 L17 16 H1 Z M9 6.5 V10.5 M9 13 V13.2" Width="18" Height="18" Margin="0,0,12,0" />
+                                    <TextBlock Text="{Binding DisplayWarning}" FontSize="16" FontWeight="SemiBold" LineHeight="23" TextWrapping="Wrap" />
+                                </DockPanel>
+                            </Border>
+                            <TextBlock Text="{Binding OutdatedNote}" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource ink}" TextWrapping="Wrap"
+                                       Margin="0,0,0,6" Visibility="{Binding OutdatedNote, Converter={StaticResource Show}}" />
+                            <TextBlock Text="{Binding VerdictText}" FontSize="17" LineHeight="25" Foreground="{DynamicResource mute}" TextWrapping="Wrap" />
+                            <!-- The game and display of each test -->
+                            <WrapPanel Margin="0,4,0,0" TextBlock.FontSize="15" TextBlock.Foreground="{DynamicResource mute}">
+                                <TextBlock Text="{Binding BeforeRunNote}" TextWrapping="Wrap" Margin="0,0,24,0" Visibility="{Binding BeforeRunNote, Converter={StaticResource Show}}" />
+                                <TextBlock Text="{Binding AfterRunNote}" TextWrapping="Wrap" Visibility="{Binding AfterRunNote, Converter={StaticResource Show}}" />
+                            </WrapPanel>
+                        </StackPanel>
 
-                <Grid Grid.Row="2" Grid.IsSharedSizeScope="True" Margin="0,14,0,12">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="34" />
-                        <RowDefinition Height="*" MaxHeight="312" />
-                    </Grid.RowDefinitions>
-                    <Grid TextBlock.FontSize="16" TextBlock.Foreground="{DynamicResource mute}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" SharedSizeGroup="Name" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" SharedSizeGroup="Before" />
-                            <ColumnDefinition Width="Auto" SharedSizeGroup="After" />
-                            <ColumnDefinition Width="Auto" SharedSizeGroup="Change" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                            <Border Width="10" Height="10" CornerRadius="3" Background="{DynamicResource ResultBeforeBar}" Margin="0,0,8,0" />
-                            <TextBlock Text="{DynamicResource VerifyStep1Label}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="3" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="16,0,0,0">
-                            <Border Width="10" Height="10" CornerRadius="3" Background="{DynamicResource inv}" Margin="0,0,8,0" />
-                            <TextBlock Text="{DynamicResource VerifyStep3Label}" />
-                        </StackPanel>
+                        <Grid Grid.Row="1" Grid.IsSharedSizeScope="True" Margin="0,6,0,0" Visibility="{Binding ShowMetrics, Converter={StaticResource Show}}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="34" />
+                                <RowDefinition Height="*" MaxHeight="312" />
+                            </Grid.RowDefinitions>
+                            <Grid TextBlock.FontSize="16" TextBlock.Foreground="{DynamicResource mute}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Name" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Before" />
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="After" />
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="Change" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <Border Width="10" Height="10" CornerRadius="3" Background="{DynamicResource ResultBeforeBar}" Margin="0,0,8,0" />
+                                    <TextBlock Text="{DynamicResource VerifyStep1Label}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="3" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="16,0,0,0">
+                                    <Border Width="10" Height="10" CornerRadius="3" Background="{DynamicResource inv}" Margin="0,0,8,0" />
+                                    <TextBlock Text="{DynamicResource VerifyStep3Label}" />
+                                </StackPanel>
+                            </Grid>
+                            <ItemsControl Grid.Row="1" ItemsSource="{Binding Metrics}" ItemTemplate="{StaticResource MetricRow}" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="1" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </Grid>
                     </Grid>
-                    <ItemsControl Grid.Row="1" ItemsSource="{Binding Metrics}" ItemTemplate="{StaticResource MetricRow}" Focusable="False">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <UniformGrid Columns="1" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                    </ItemsControl>
-                </Grid>
+                </ScrollViewer>
             </Grid>
         </DataTemplate>
     </UserControl.Resources>

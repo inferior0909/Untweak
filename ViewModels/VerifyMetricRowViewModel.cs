@@ -28,7 +28,8 @@ namespace Untweak.ViewModels
         public double AfterRatio => Ratio(_diff.After);
 
         public bool IsChanged => _diff.Available && !_diff.IsNoChange;
-        public bool IsWorse => IsChanged && _diff.IsWorse;
+        public bool IsNeutral => _diff.IsNeutral; // Neither direction is better, so the change is not emphasized
+        public bool IsWorse => IsChanged && !IsNeutral && _diff.IsWorse;
 
         public string ChangeText
         {

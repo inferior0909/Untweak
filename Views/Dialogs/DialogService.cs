@@ -13,9 +13,13 @@ namespace Untweak.Views.Dialogs
     {
         public bool Confirm(string title, string body, string confirmText) => Show(new ConfirmDialog(title, body, confirmText));
 
+        public bool ConfirmRestoreAll(IReadOnlyList<string> toolChanged, IReadOnlyList<string> changedElsewhere,
+            IReadOnlyList<TweakOperationLog> unreadable, bool discardsEdits) =>
+            Show(new RestoreAllDialog(toolChanged, changedElsewhere, unreadable, discardsEdits));
+
         public void ShowError(string title, string message) => Show(new ErrorDialog(title, message));
 
-        public void ShowLog(IReadOnlyList<TweakOperationLog> logs) => Show(new OperationLogDialog(logs));
+        public void ShowLog(IReadOnlyList<TweakOperationLog> logs, bool canUndoRest) => Show(new OperationLogDialog(logs, canUndoRest));
 
         public void ShowAbout() => Show(new AboutDialog(this));
 
