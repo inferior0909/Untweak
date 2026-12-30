@@ -17,13 +17,13 @@
 
 ### 1.1 为什么用「平衡计划 + 最佳性能模式」，不用「高性能 / 卓越性能」
 
-- **现代电源模式只在「平衡」计划下可用**：换成传统的「高性能」或「卓越性能」后，Windows 设置里的电源模式滑块就会失效 [1] [2]。
-- **保留 EcoQoS 后台调度**：Windows 会根据 EcoQoS 标记把后台服务、更新和索引放到更省电的核心和频率上，给前台游戏留出散热余量 [3] [4] [5] [6]。
-- **不会多出帧率，待机反而更费电**：Windows 11 24H2 的新版电源管理包已经修复了早期「平衡」模式掉帧的问题，继续用传统「高性能」只会抬高待机功耗 [12] [13]。
+- **现代电源模式只在「平衡」计划下可用**：按微软官方文档，切换到传统的「高性能」「卓越性能」或自定义电源计划后，Windows 设置里的电源模式滑块会失效，同时也会影响 EcoQoS 后台调度 [1] [2] [3] [4]。
+- **兼顾响应、待机功耗与现代调度的默认方案**：「平衡」计划搭配「最佳性能」模式，目的是在保持游戏响应的同时，让后台服务、更新和索引仍可由系统按 EcoQoS 标记放到更省电的核心和频率上，给前台游戏留出散热余量 [3] [4] [5] [6]。这是面向大多数现代 Windows 设备的通用默认推荐。
+- **关于具体平台实测的参考范围**：以 Tom's Hardware 与 TechPowerUp 对 Intel Core Ultra 200S 系列桌面处理器在 Windows 11 24H2 与新 BIOS 下的复测 [12]，以及 Puget Systems 的功耗与能效实测 [13] 作为参考案例，补丁更新后「平衡」模式的早期调度偏差已修正，长期全局固定传统「高性能」并未带来普遍帧率收益，反而会抬高待机功耗。不同代际平台表现仍有差异，建议用「效果验证」以本机实测为准。
 
 ### 1.2 为什么 AMD 双 CCD X3D 处理器要额外保护
 
-AMD 的双 CCD X3D 处理器，需要平衡电源计划 + 游戏模式 + Game Bar 一起配合，才能把游戏优先放到大缓存核心上 [7] [8]。所以在这类处理器上，软件会：
+参考 GamersNexus 与 TechPowerUp 在双 CCD 锐龙处理器评测中的实测结果 [7] [8]，AMD 的双 CCD 锐龙 X3D 处理器需要「平衡」电源计划、游戏模式和 Game Bar 一起配合，才能把游戏优先放到大缓存核心上。所以在这类处理器上，软件会：
 
 - 自动隐藏「高性能 / 卓越性能」选项。
 - 如果「游戏模式」已开启，软件会自动锁定，防止误关。
@@ -31,7 +31,7 @@ AMD 的双 CCD X3D 处理器，需要平衡电源计划 + 游戏模式 + Game Ba
 
 ### 1.3 为什么不建议关闭 Intel 能效核（E-Core）
 
-Intel 从 Core Ultra 200 系列（如桌面端 Core Ultra 200S）开始取消了性能核超线程，而新的 Skymont 架构能效核同频效率提升明显，能够接管不少多线程任务 [9]。在 Chips and Cheese 的实测里，这种架构的处理器只用能效核也能流畅跑游戏 [10]。就算把能效核全关掉，对提升游戏帧率也没什么帮助，反而会明显拖慢多线程性能 [11]。
+目前常见处理器里，调度机制最需要单独留意的，除了上面的 AMD 双 CCD 锐龙 X3D 处理器，就是采用大小核架构的 Intel 处理器。在正常配合 Windows 11 调度器使用时，能效核负责分担后台和多线程任务，不必手动关闭。以较新的 Intel Core Ultra 200 系列为例，按 TechPowerUp 的架构分析 [9]，这一代取消了性能核超线程，转而依靠能效核补足多线程算力；在 Chips and Cheese 的游戏实测中，哪怕只用能效核也能流畅运行不少游戏 [10]；PC Gamer 的评测结果也显示，关掉能效核对提升游戏帧率并无普遍帮助，反而会明显拖慢多线程性能 [11]。
 
 ### 1.4 为什么保留全屏优化（FSO）
 
@@ -39,7 +39,9 @@ Intel 从 Core Ultra 200 系列（如桌面端 Core Ultra 200S）开始取消了
 
 ### 1.5 为什么台式机和笔记本的显卡功耗推荐方案不同
 
-笔记本厂商具备独立的功耗和散热策略，所以 Untweak 会先看有没有电池来区分设备形态 [14]。台式机默认推荐「最高性能优先」，避免轻载降频。笔记本默认推荐「正常」，从而兼顾续航和温度。
+笔记本厂商具备独立的功耗和散热策略，所以 Untweak 会先看有没有电池来区分设备形态 [14]。不少竞技网游或开启限帧后显卡负载只有 20%–50%，驱动在「正常」模式下可能为了省电频繁升降频率状态，在轻重场景切换瞬间带来帧时间波动；插电台式机没有续航限制且散热余量更充足，作为游戏向工具默认把更稳定的频率响应放在待机省电前面，因此台式机默认推荐「最高性能优先」。笔记本默认推荐「正常」，从而兼顾续航和温度。
+
+**注意**：全局开启「最高性能优先」后，桌面待机功耗通常会高一些（随显卡型号与多屏/高刷配置不同，约多 15–40W）。如果日常以办公/挂机为主、更在意待机省电与低温，可直接选回「正常」，或改为在 NVIDIA App 里仅对轻负载竞技游戏单独开启「最高性能优先」。
 
 ### 1.6 为什么这几项默认锁定，不能改？
 
@@ -103,11 +105,11 @@ Intel 从 Core Ultra 200 系列（如桌面端 Core Ultra 200S）开始取消了
 | # | 设置项 | 默认推荐 | 理由与说明 | 依据 |
 | :--- | :--- | :--- | :--- | :--- |
 | 1 | **低延迟模式** | 开 | 缩短操作到画面的延迟。游戏里开了 Reflex 时以游戏为准。驱动限制第三方同步写入时会自动锁定，并指引去 NVIDIA App 里改。 | [25] [30] |
-| 2 | **电源管理模式** | 台式机：最高性能优先<br>笔记本：正常 | 避免显卡在轻载场景降频。台式机待机功耗会多约 30–40W。 | [14] [30] |
+| 2 | **电源管理模式** | 台式机：最高性能优先<br>笔记本：正常 | 避免显卡在轻载场景频繁升降频率带来帧时间波动。全局开启后待机功耗会变高（约 15-40W），在意待机省电可改为「正常」，并在 NVIDIA App 里为特定竞技游戏单独开启「最高性能优先」。 | [14] [30] |
 | 3 | **着色器缓存大小** | 系统盘剩余空间 ≥ 50 GB：无限制<br>否则：驱动程序默认值 | 硬盘空间够用时可以保留更多游戏的着色器缓存，避免换游戏时旧缓存被清掉导致重新卡顿。 | [30] |
 | 4 | **G-SYNC** | 全屏模式（显示器支持时） | 让显示器刷新率跟着帧率走，显示器不支持时隐藏该项。切换后会自动联动下面「垂直同步」和「最大帧速率」的推荐值。 | [28] [30] |
 | 5 | **垂直同步** | 无 G-SYNC：使用 3D 应用程序设置<br>有 G-SYNC：开 | 含「快（Fast Sync）」「自适应」「自适应（半刷新率）」选项，方便按刷新率和帧率场景选择。 | [28] [30] |
-| 6 | **最大帧速率** | 无 G-SYNC：关<br>有 G-SYNC：主屏最高刷新率减 3（仅副屏支持时按该副屏算） | 配合 G-SYNC 使用，防止帧率顶到上限后触发传统垂直同步延迟。 | [28] |
+| 6 | **最大帧速率** | 无 G-SYNC：关<br>有 G-SYNC：主屏最高刷新率减 3（仅副屏支持时按该副屏算） | 参考 Blur Busters 的 G-SYNC 实测，配合 G-SYNC 限帧可防止帧率顶到上限后触发传统垂直同步延迟。**如果某款游戏支持 NVIDIA Reflex 或自带更稳定的帧率上限，可优先使用游戏内设置，不强求一定全局限帧**。 | [28] |
 | 7 | **首选刷新率** | 最高可用 | 驱动默认是「应用程序控制的」，改成最高可用能避免全屏游戏误跑低刷新率。 | [26] |
 | 8 | **缩放模式** | 锁定，按个人习惯 | 官方没开放修改接口，软件里给出纵横比 / 无缩放 / 全屏幕 / 整数缩放 4 项说明和设置位置。 | [30] |
 | 9 | **缩放设备** | 锁定，推荐 GPU | 官方没开放修改接口。具体原因见下面说明。 | [28] [30] [31] |
@@ -119,8 +121,8 @@ Intel 从 Core Ultra 200 系列（如桌面端 Core Ultra 200S）开始取消了
 
 #### 三个常见疑问
 
-- **G-SYNC 怎么搭配最好**：开启 G-SYNC 时，推荐在驱动里把垂直同步设为「开」，同时把最大帧速率限制在显示器最高刷新率减 3 帧 [28]。
-- **缩放设备为什么推荐 GPU**：原生分辨率下不会触发缩放，GPU 和显示器延迟完全一样。非原生分辨率（比如 4:3 拉伸、低分辨率或整数缩放）下，现代 GPU 硬件缩放延迟低于 1 ms，画面清晰，还能避开切屏（Alt+Tab）时的长时间黑屏。只有需要使用显示器机身菜单（OSD）自带的模拟小尺寸或缩放模式（比如部分电竞屏的 Display Mode）时，才需要切回「显示器」 [28] [30] [31]。
+- **G-SYNC 怎么搭配最好**：参考显示器测试网站 Blur Busters 在《G-SYNC 101》中的实测结论，开启 G-SYNC 时，推荐在驱动里把垂直同步设为「开」，同时把最大帧速率限制在显示器最高刷新率减 3 帧 [28]。
+- **缩放设备为什么推荐 GPU**：原生分辨率下不会触发缩放，GPU 和显示器延迟完全一样。非原生分辨率（比如 4:3 拉伸、低分辨率或整数缩放）下，按 Blur Busters 的实测与厂商说明 [28] [30] [31]，现代 GPU 硬件缩放延迟低于 1 ms，画面清晰，还能避开切屏（Alt+Tab）时的长时间黑屏。只有需要使用显示器机身菜单（OSD）自带的模拟小尺寸或缩放模式（比如部分电竞屏的 Display Mode）时，才需要切回「显示器」。
 - **纹理过滤为什么只调「质量」一项**：NVIDIA 把「质量」做成了总控开关，三线性优化和各向异性采样优化会跟着它自动调整。而在开着 DLSS 的游戏里，负 LOD 偏移必须保持默认的「允许」，如果强行改成「锁定」，贴图会明显变糊 [29] [30]。
 
 ### 3.2 AMD（10 项 · 实验性支持）
@@ -133,14 +135,14 @@ Intel 从 Core Ultra 200 系列（如桌面端 Core Ultra 200S）开始取消了
 | 2 | **关闭常见副作用选项** | 开 | 一键关掉 Radeon Boost（动态降分辨率）、RSR（Radeon Super Resolution 超分辨率）和 AFMF（AMD Fluid Motion Frames 插帧）这些容易让画面发糊或延迟波动的附加特效。若三项原本就全关且没有可恢复的备份，会禁用「关」并提示去 AMD Software 开启。 | [27] |
 | 3 | **FreeSync** | 开（显示器支持时） | 开启后会自动联动下面「等待垂直刷新」和「帧率目标控制」的推荐值。 | [27] [28] |
 | 4 | **等待垂直刷新** | 无 FreeSync：除非应用指定，否则关闭<br>有 FreeSync：始终开启 | 普通显示器开垂直同步会增加延迟，只有在开启 FreeSync 时才建议配合限帧打开。 | [27] [28] |
-| 5 | **帧率目标控制（FRTC）** | 无 FreeSync：关<br>有 FreeSync：主屏最高刷新率减 3 | 配合 FreeSync 和等待垂直刷新一起使用。 | [27] [28] |
+| 5 | **帧率目标控制（FRTC）** | 无 FreeSync：关<br>有 FreeSync：主屏最高刷新率减 3 | 参考 Blur Busters 的可变刷新率实测，配合 FreeSync 和等待垂直刷新一起使用。如果某款游戏自带更稳定的帧率上限，可优先使用游戏内设置，不强求一定全局限帧。 | [27] [28] |
 | 6 | **Radeon Enhanced Sync** | 关 | 帧率接近或低于刷新率时容易出现卡顿。 | [27] |
 | 7 | **缩放模式** | 按个人习惯 | 提供保持纵横比 / 全屏 / 居中三种选项；显卡缩放关闭时会显示「显卡缩放已关闭」，选定任一模式后应用会自动开启，还原时恢复原状态。 | [27] |
 | 8 | **各向异性过滤** | 使用应用程序设置 | 游戏里自带这个选项时，建议优先在游戏里调。 | [27] |
 | 9 | **形态抗锯齿（MLAA）** | 关 | 会降低整体画面清晰度，不利于辨认远处目标。 | [27] |
 | 10 | **曲面细分模式** | AMD 优化 | 交给驱动自动平衡画质和性能就好。 | [27] |
 
-AMD 驱动里有几项功能互相排斥（Anti-Lag 与 Chill、等待垂直刷新与 Enhanced Sync），开了一项会影响另一项 [27]。修改前会连同互斥项一并保存原始状态；应用和还原时都会按驱动要求的顺序写入（先启用功能再写数值，FRTC 会先检查允许的帧率范围；还原时只恢复当前单项，以及应用它时一并改动的互斥项）并立刻读回核对，未生效或读回失败时会保留备份。驱动升级后新增了原本不支持的功能时，只补录新功能的原始值，不覆盖旧备份。同时有 AMD 独显和核显时，只读写独显；只有核显时照常改核显。FreeSync 和缩放模式跟着屏幕走，RSR 和 AFMF 是驱动的全局开关，都不按显卡区分。任何一项写入失败或核对不上时，会自动退回到这次修改之前的状态并报告失败；这两点目前只用模拟驱动测过，还没有在真实 AMD 显卡上测试。
+AMD 驱动里有几项功能互相排斥（Anti-Lag 与 Chill、等待垂直刷新与 Enhanced Sync），开了一项会影响另一项 [27]。修改前会连同互斥项一并保存原始状态；应用和还原时都会按驱动要求的顺序写入（先启用功能再写数值，FRTC 会先检查允许的帧率范围；还原时只恢复当前单项，以及应用它时一并改动的互斥项）并立刻读回核对，未生效或读回失败时会保留备份。驱动升级后新增了原本不支持的功能时，只补录新功能的原始值，不覆盖旧备份。同时有 AMD 独显和核显时，只读写独显；只有核显时照常改核显。FreeSync 和缩放模式跟着屏幕走，RSR 和 AFMF 是驱动的全局开关，都不按显卡区分。任何一项写入失败或核对不上时，会自动退回到这次修改之前的状态并报告失败；多显卡筛选（优先独显）与写入失败自动退回这两点目前只用模拟驱动测过，作者暂时没有 AMD 独显实机可以测试。
 
 ### 3.3 接了几块屏幕时怎么算
 
@@ -164,7 +166,9 @@ AMD 驱动里有几项功能互相排斥（Anti-Lag 与 Chill、等待垂直刷�
 5. <a id="ref-5"></a>Microsoft. *Heterogeneous Power Scheduling — SchedulingPolicy*. Microsoft Learn. [原文链接](https://learn.microsoft.com/en-us/windows-hardware/customize/power-settings/configuration-for-hetero-power-scheduling-schedulingpolicy)
 6. <a id="ref-6"></a>Microsoft. *Heterogeneous Power Scheduling — ShortSchedulingPolicy*. Microsoft Learn. [原文链接](https://learn.microsoft.com/en-us/windows-hardware/customize/power-settings/configuration-for-hetero-power-scheduling-shortschedulingpolicy)
 
-### 4.2 现代处理器架构与游戏调度实测（硬件媒体评测）
+### 4.2 现代处理器架构与游戏调度实测（参考案例）
+
+> 以下具体处理器型号的硬件媒体评测仅用于佐证常见特殊架构（AMD 双 CCD 锐龙 X3D、Intel 大小核）的调度行为参考，不作为所有处理器的绝对结论。
 
 7. <a id="ref-7"></a>GamersNexus (2024, September). *AMD Ryzen 9 9950X CPU Review & Benchmarks*. [原文链接](https://gamersnexus.net/cpus/amd-ryzen-9-9950x-cpu-review-benchmarks-vs-7950x-9700x-14900k-more)
 8. <a id="ref-8"></a>TechPowerUp (2025, March). *AMD Ryzen 9 9950X3D Review — Test Setup & Conclusion*. [测试环境页](https://www.techpowerup.com/review/amd-ryzen-9-9950x3d/5.html) · [结论页](https://www.techpowerup.com/review/amd-ryzen-9-9950x3d/29.html)
@@ -177,14 +181,14 @@ AMD 驱动里有几项功能互相排斥（Anti-Lag 与 Chill、等待垂直刷�
 ### 4.3 Windows 系统机制与图形接口（Microsoft 官方文档）
 
 14. <a id="ref-14"></a>Microsoft. *SYSTEM_POWER_STATUS structure*. Microsoft Learn. [原文链接](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-system_power_status)
-15. <a id="ref-15"></a>Microsoft. *SRSetRestorePointW function*. Microsoft Learn. [原文链接](https://learn.microsoft.com/en-us/windows/win32/api/srrestoreptapi/nf-srrestoreptapi-srsetrestorepointw)
+15. Microsoft. *SRSetRestorePointW function*. Microsoft Learn. [原文链接](https://learn.microsoft.com/en-us/windows/win32/api/srrestoreptapi/nf-srrestoreptapi-srsetrestorepointw)
 16. <a id="ref-16"></a>Microsoft. *Disabling Shortcut Keys in Games*. Microsoft Learn. [原文链接](https://learn.microsoft.com/en-us/windows/win32/dxtecharts/disabling-shortcut-keys-in-games)
 17. <a id="ref-17"></a>Microsoft. *Disabling the Default Ducking Experience*. Microsoft Learn. [原文链接](https://learn.microsoft.com/en-us/windows/win32/coreaudio/disabling-the-ducking-experience)
 18. <a id="ref-18"></a>Microsoft DirectX Team. *Updates in Graphics and Gaming*. Microsoft DirectX DevBlog. [原文链接](https://devblogs.microsoft.com/directx/updates-in-graphics-and-gaming/)
 19. <a id="ref-19"></a>Microsoft DirectX Team. *Demystifying Fullscreen Optimizations*. Microsoft DirectX DevBlog. [原文链接](https://devblogs.microsoft.com/directx/demystifying-full-screen-optimizations/)
 20. <a id="ref-20"></a>Microsoft. *Delivery Optimization reference*. Microsoft Learn. [原文链接](https://learn.microsoft.com/en-us/windows/deployment/update/waas-delivery-optimization-reference)
 21. <a id="ref-21"></a>Microsoft. *Service host grouping in Windows 10*. Microsoft Learn. [原文链接](https://learn.microsoft.com/en-us/windows/application-management/svchost-service-refactoring)
-22. <a id="ref-22"></a>Microsoft. *Windows System Diagnostics & Settings Reference Set*. Microsoft Learn. [Introduction to the page file](https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/introduction-to-the-page-file) · [GetPerformanceInfo](https://learn.microsoft.com/en-us/windows/win32/api/psapi/nf-psapi-getperformanceinfo) · [CM_Get_First_Log_Conf](https://learn.microsoft.com/en-us/windows/win32/api/cfgmgr32/nf-cfgmgr32-cm_get_first_log_conf) · [fsutil behavior](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/fsutil-behavior) · [Variable refresh rate displays](https://learn.microsoft.com/en-us/windows/win32/direct3ddxgi/variable-refresh-rate-displays) · [Launch Windows Settings](https://learn.microsoft.com/en-us/windows/apps/develop/launch/launch-settings-app) · [Enable memory integrity](https://learn.microsoft.com/en-us/windows/security/hardware-security/enable-virtualization-based-protection-of-code-integrity)
+22. Microsoft. *Windows System Diagnostics & Settings Reference Set*. Microsoft Learn. [Introduction to the page file](https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/introduction-to-the-page-file) · [GetPerformanceInfo](https://learn.microsoft.com/en-us/windows/win32/api/psapi/nf-psapi-getperformanceinfo) · [CM_Get_First_Log_Conf](https://learn.microsoft.com/en-us/windows/win32/api/cfgmgr32/nf-cfgmgr32-cm_get_first_log_conf) · [fsutil behavior](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/fsutil-behavior) · [Variable refresh rate displays](https://learn.microsoft.com/en-us/windows/win32/direct3ddxgi/variable-refresh-rate-displays) · [Launch Windows Settings](https://learn.microsoft.com/en-us/windows/apps/develop/launch/launch-settings-app) · [Enable memory integrity](https://learn.microsoft.com/en-us/windows/security/hardware-security/enable-virtualization-based-protection-of-code-integrity)
 23. <a id="ref-23"></a>Microsoft DirectX Team. *Hardware Accelerated GPU Scheduling*. Microsoft DirectX DevBlog. [原文链接](https://devblogs.microsoft.com/directx/hardware-accelerated-gpu-scheduling/)
 24. <a id="ref-24"></a>Microsoft. *SystemParametersInfoW function*. Microsoft Learn. [原文链接](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-systemparametersinfow)
 
@@ -213,14 +217,12 @@ AMD 驱动里有几项功能互相排斥（Anti-Lag 与 Chill、等待垂直刷�
 [12]: #ref-12
 [13]: #ref-13
 [14]: #ref-14
-[15]: #ref-15
 [16]: #ref-16
 [17]: #ref-17
 [18]: #ref-18
 [19]: #ref-19
 [20]: #ref-20
 [21]: #ref-21
-[22]: #ref-22
 [23]: #ref-23
 [24]: #ref-24
 [25]: #ref-25
