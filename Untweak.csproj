@@ -9,7 +9,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>Untweak</AssemblyName>
     <RootNamespace>Untweak</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Product>Untweak</Product>
     <Description>Open-source, reversible, evidence-based Windows gaming optimizer (GPL-3.0-only)</Description>
     <Copyright>Copyright (C) 2026 Untweak contributors (GPL-3.0-only)</Copyright>
